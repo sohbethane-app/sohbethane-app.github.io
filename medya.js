@@ -102,7 +102,7 @@ function css(){
 .my-chk{position:absolute;top:.35rem;left:.35rem;z-index:3;background:rgba(0,0,0,.6);border-radius:6px;padding:.1rem .25rem;display:flex}.my-chk input{width:18px;height:18px;cursor:pointer}
 #ai-inline{display:none;padding:.45rem .6rem;border-top:1px solid rgba(255,255,255,.1);background:rgba(10,10,25,.92);max-height:38vh;overflow:auto}
 .ai-in-h{display:flex;gap:.4rem;align-items:center;margin-bottom:.35rem}.ai-in-h b{flex:1;font-size:.82rem}.ai-in-h select{background:var(--bg3,#161b22);color:inherit;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.15rem .3rem;font-size:.78rem}
-.ai-in-row{display:flex;gap:.4rem;align-items:center;margin:.25rem 0;font-size:.85rem}.ai-in-t{flex:1;white-space:pre-wrap}.ai-in-row.err{color:#f85149;font-size:.76rem}.ai-in-warn{margin-top:.3rem;font-size:.7rem;color:#e3b341;opacity:.9}
+.ai-in-row{display:flex;gap:.4rem;align-items:center;margin:.25rem 0;font-size:.85rem}.ai-in-t{flex:1;white-space:pre-wrap}.ai-in-row.err{color:#f85149;font-size:.76rem}.ai-in-n{font-weight:700;font-size:.72rem;opacity:.75;user-select:none;-webkit-user-select:none;margin-bottom:.1rem}.ai-in-x{user-select:text;-webkit-user-select:text;line-height:1.4}.ai-in-warn{margin-top:.3rem;font-size:.7rem;color:#e3b341;opacity:.9}
 .ai-in-media{display:flex;gap:.35rem;overflow:auto;margin-top:.3rem}.ai-in-m{border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:0;background:#000;width:64px;height:64px;flex:none;overflow:hidden;cursor:pointer}.ai-in-m img,.ai-in-m video{width:100%;height:100%;object-fit:cover}
 `;
   document.head.appendChild(st);
@@ -1324,7 +1324,7 @@ MY.inline=async function(tonArg){
     const _okAny=res.some(r=>!r.err);
     box.innerHTML=inlineHead(ton)+(_okAny?'':'<div class="ai-in-row err">Hiçbir servisten cevap alınamadı.</div>')+res.map((r,i)=>r.err
       ?''
-      :`<div class="ai-in-row"><div class="ai-in-t"><b>${esc(r.p.ad)}</b> ${esc(r.cevap)}</div><button class="btn btn-secondary btn-sm" onclick="MY.useSug(${i})" title="Mesaj kutusuna yaz">✎ Yaz</button><button class="btn btn-primary btn-sm" onclick="MY.sendSug(${i})" title="Hemen gönder">➤ Gönder</button></div>`).join('')
+      :`<div class="ai-in-row"><div class="ai-in-t"><div class="ai-in-n">${esc(r.p.ad)}</div><div class="ai-in-x">${esc(r.cevap)}</div></div><button class="btn btn-secondary btn-sm" onclick="MY.useSug(${i})" title="Mesaj kutusuna yaz">✎ Yaz</button><button class="btn btn-primary btn-sm" onclick="MY.sendSug(${i})" title="Hemen gönder">➤ Gönder</button></div>`).join('')
       +aiWarnLine(res)
       +(items.length?'<div class="ai-in-media">'+items.map(it=>{ const u=ST.urls[it.dosya_yolu]||''; const prev=it.tur==='video'?`<video src="${esc(u)}" muted playsinline preload="metadata"></video>`:(it.tur==='gif'||it.tur==='resim')?`<img src="${esc(u)}" alt="">`:`<span>${esc((it.metin||'').slice(0,40))}</span>`; return `<button type="button" class="ai-in-m" onclick="MY.send('${it.id}')" title="Gönder">${prev}</button>`; }).join('')+'</div>':'');
   }catch(e){ box.innerHTML=inlineHead(ton)+'<div class="ai-in-row err">'+esc(e.message||e)+'</div>'; }
