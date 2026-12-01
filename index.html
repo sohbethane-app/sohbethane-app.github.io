@@ -4304,6 +4304,7 @@ function renderMessages(msgs){
   }
 }
 function appendMessageEl(m, container, lastDate, setDate){
+  if(m&&m.oda_id) _roomTypingEnd(m.oda_id);
   if(m&&m.gonderen_id!==S.user?.id){ try{_hideTyping();}catch(e){} }
   const own = m.gonderen_id===S.user.id;
   const prof = S.profiles[m.gonderen_id];
@@ -4577,12 +4578,12 @@ async function sendTextMessage(text, overrideRoom){
 let _enterToSend = true;
 function setEnterToSend(val){
   _enterToSend=val;
-  try{ localStorage.setItem('enterToSend', val?'1':'0'); } catch(x){}
+  try{ localStorage.setItem('enterToSend2', val?'1':'0'); } catch(x){}
   const hint=document.getElementById('enter-send-hint');
   if(hint) hint.textContent=val?'(açık: sadece Enter gönderir)':'(kapalı: Shift+Enter gönderir)';
 }
 function initEnterToSend(){
-  try{ const _v=localStorage.getItem('enterToSend'); _enterToSend=(_v===null)?true:_v==='1'; } catch(x){ _enterToSend=true; }
+  try{ const _v=localStorage.getItem('enterToSend2'); _enterToSend=(_v===null)?true:_v==='1'; } catch(x){ _enterToSend=true; }
   const chk=document.getElementById('enter-send-chk');
   if(chk){ chk.checked=_enterToSend; setEnterToSend(_enterToSend); }
 }
@@ -4596,7 +4597,7 @@ let _typLast=0;
 async function sendTyping(){
   if(!S.currentRoom) return;
   const now=Date.now(); if(now-_typLast<1500) return; _typLast=now;
-  const ch=S.typCh; if(!ch||S.typChRoom!==S.currentRoom.id) return;
+  const ch=S.bcChannels?.[S.currentRoom.id]||((S.typCh&&S.typChRoom===S.currentRoom.id)?S.typCh:null); if(!ch) return;
   try{ ch.send({type:'broadcast',event:'typing',payload:{uid:S.user.id,name:S.profile.goruntu_adi||S.profile.kullanici_adi}}); }catch(e){}
 }
 function _showTyping(roomId,name){
@@ -4605,6 +4606,20 @@ function _showTyping(roomId,name){
   const sub=document.getElementById('chat-header-sub'); if(sub){ if(!sub.dataset.old) sub.dataset.old=sub.textContent; sub.textContent='✍️ yazıyor...'; }
   clearTimeout(S.typing[roomId]); S.typing[roomId]=setTimeout(()=>_hideTyping(),3500);
 }
+const _rtTimers={};
+function _roomTyping(roomId,name){
+  _showTyping(roomId,name);
+  const el=document.querySelector(`.room-item[data-id="${roomId}"] .room-preview`); if(!el) return;
+  if(el.dataset.old===undefined) el.dataset.old=el.innerHTML;
+  el.innerHTML='<span class="typ-dots" style="vertical-align:middle"><i></i><i></i><i></i></span> <b style="color:#3ddc84">yazıyor...</b>';
+  clearTimeout(_rtTimers[roomId]);
+  _rtTimers[roomId]=setTimeout(()=>_roomTypingEnd(roomId),3500);
+}
+function _roomTypingEnd(roomId){
+  const el=document.querySelector(`.room-item[data-id="${roomId}"] .room-preview`);
+  if(el&&el.dataset.old!==undefined){ el.innerHTML=el.dataset.old; delete el.dataset.old; }
+}
+
 function _hideTyping(){
   const ti=document.getElementById('typing-indicator'); if(ti) ti.innerHTML='';
   const sub=document.getElementById('chat-header-sub'); if(sub&&sub.dataset.old!==undefined){ sub.textContent=sub.dataset.old; delete sub.dataset.old; }
@@ -4694,6 +4709,7 @@ function subscribeRooms(){
   // ── Primary: per-room broadcast channel (bypasses RLS) ─────────────────
   S.rooms.forEach(room=>{
     const bcCh=sb.channel('room_bc_'+room.id)
+      .on('broadcast',{event:'typing'},({payload})=>{ if(payload&&payload.uid!==S.user.id) _roomTyping(room.id,payload.name||'Biri'); })
       .on('broadcast',{event:'msg'},async({payload})=>{
         const{from,oda_id,msg_id}=payload||{};
         if(!from||from===S.user.id) return;
@@ -4817,8 +4833,6 @@ function subscribeMessages(roomId){
   // Typing channel
   const typCh=sb.channel('typing_'+roomId)
     .on('broadcast',{event:'typing'},payload=>{
-      if(payload.payload?.uid===S.user.id) return;
-      _showTyping(roomId,payload.payload?.name||'Biri');
     }).subscribe();
   S.typCh=typCh; S.typChRoom=roomId;
   S.subs.push(typCh);
