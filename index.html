@@ -1001,6 +1001,10 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .rx-picker button:hover{transform:scale(1.3)}
 .rx-small .rx-chip,.rx-small .rx-add{font-size:.72rem;padding:.05rem .4rem}
 .rx-small{margin-top:.25rem}
+
+#messages,.msg-bubble,.msg-bubble *{-webkit-user-select:text;user-select:text}
+.msg-bubble{-webkit-touch-callout:default}
+.msg-more-btn,.msg-translate-btn,.msg-meta button{-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -3083,6 +3087,25 @@ function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o) o.classList.remove('open');}));
 function autoResize(ta){ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,120)+'px'; }
+// Sohbet kutusu hep hazır: sohbet açıkken yazmaya başlayınca / boşluğa tıklayınca imleç kutuya gelir
+function _focusChatInput(){
+  if(!S.currentRoom) return;
+  const i=document.getElementById('chat-input'); if(!i||i.offsetParent===null||i.disabled) return;
+  if(document.activeElement!==i) i.focus({preventScroll:true});
+}
+document.addEventListener('keydown',e=>{
+  if(!S.currentRoom||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1) return;
+  const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return;
+  if(document.querySelector('.modal-overlay.show,.modal.show')) return;
+  _focusChatInput();
+},true);
+document.addEventListener('mouseup',e=>{
+  if(!S.currentRoom||!e.target.closest||!e.target.closest('#messages')) return;
+  if(String(window.getSelection&&window.getSelection()).trim()) return; // seçim yapılıyorsa dokunma (kopyalama)
+  if(e.target.closest('button,a,input,textarea,video,audio,img,.msg-sender')) return;
+  if(window.innerWidth>768) _focusChatInput();
+});
+
 function closeChat(){
   if(!S.currentRoom) return;
   S.currentRoom=null; S.messages=[];
@@ -4087,6 +4110,7 @@ async function openRoom(room){
   }
   S.currentRoom=room;
   S.messages=[];
+  setTimeout(()=>{ if(window.innerWidth>768) _focusChatInput(); },600);
   // Clear unread badge for this room — both data and DOM
   room._unread=0;
   updateTabBadge();
@@ -4324,7 +4348,7 @@ function appendMessageEl(m, container, lastDate, setDate){
   // Edit
   const editedHtml = m.duzenle_tarihi?`<span class="msg-edited">(düzenlendi)</span>`:'';
   // Context menu
-  wrap.oncontextmenu=e=>{e.preventDefault();showMsgMenu(e,m);};
+  wrap.oncontextmenu=e=>{ if(String(window.getSelection&&window.getSelection()).trim()) return; e.preventDefault();showMsgMenu(e,m);};
   wrap.innerHTML=`${avatarHtml}<div style="position:relative">
     ${!own&&S.currentRoom?.tur!=='dm'?`<div class="msg-sender" style="cursor:pointer" onclick="viewProfile('${m.gonderen_id}')">${senderName}</div>`:''}
     <div class="msg-bubble">
@@ -4891,6 +4915,8 @@ function showMsgMenu(e,m){
   const items=[];
   items.push({label:'↩️ Yanıtla',fn:()=>setReply(m)});
   items.push({label:'😊 Tepki ekle',fn:()=>showReactionPicker(e,m)});
+  { let _ct=''; try{ const _p=JSON.parse(m._text||''); _ct=_p&&_p.caption||''; }catch(_){ _ct=(m.mesaj_tipi==='dosya'||m.mesaj_tipi==='ses')?'':(m._text||''); }
+    if(_ct) items.push({label:'📋 Kopyala',fn:()=>{ navigator.clipboard.writeText(_ct).then(()=>toast('Kopyalandı','success'),()=>toast('Kopyalanamadı','error')); }}); }
   if(m.mesaj_tipi==='dosya'){
     const _mime=m.dosya_tipi||mimeFromFilename(m.dosya_adi||'');
     const _isImgMsg=_mime.startsWith('image/')||/\.(jpe?g|png|gif|webp|bmp|svg|heic)$/i.test(m.dosya_adi||'');
