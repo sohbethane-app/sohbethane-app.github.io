@@ -10,3 +10,13 @@ self.addEventListener('fetch',e=>{
   e.respondWith(fetch(req).then(r=>{ if(r&&r.ok&&(req.mode==='navigate'||/\.(js|css|png|svg|json|webmanifest)$/.test(u.pathname))){ const c=r.clone(); caches.open(CACHE).then(ch=>ch.put(req,c)).catch(()=>{}); } return r; })
     .catch(()=>caches.match(req).then(m=>m||(req.mode==='navigate'?caches.match('/index.html'):undefined))));
 });
+// Bildirime tıklayınca siteyi öne getir ve ilgili sohbeti aç
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  const room=e.notification.data&&e.notification.data.room;
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
+    const c=cs[0];
+    if(c){ c.focus(); if(room) c.postMessage({type:'open-room',room}); return; }
+    return self.clients.openWindow('/'+(room?('?room='+room):''));
+  }));
+});

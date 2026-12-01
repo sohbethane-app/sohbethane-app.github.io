@@ -1040,6 +1040,16 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .msg-wrap .msg-translation{background:rgba(255,255,255,.95)!important;color:#1b1030!important;font-style:normal!important;font-size:.9rem!important;font-weight:500;line-height:1.5;border-left:3px solid #7c5cff!important;border-radius:8px!important;padding:.4rem .65rem!important;margin-top:.45rem;text-shadow:none!important;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .msg-wrap .msg-translation span{color:#6b5f85!important;opacity:1!important}
 .post-translation{background:rgba(255,255,255,.95)!important;color:#1b1030!important;font-weight:500}
+
+#notif-bubbles{position:fixed;top:12px;right:12px;z-index:99999;display:flex;flex-direction:column;gap:.5rem;max-width:min(340px,92vw)}
+.notif-bubble{display:flex;align-items:center;gap:.6rem;background:linear-gradient(135deg,#2a1745,#4a1d6e);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:.6rem .75rem;box-shadow:0 8px 28px rgba(0,0,0,.5);cursor:pointer;animation:nbIn .25s ease-out;transition:opacity .4s,transform .4s}
+.notif-bubble.out{opacity:0;transform:translateX(30px)}
+.nb-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#e0268f,#8a2be2);display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+.nb-tx{display:flex;flex-direction:column;min-width:0;flex:1;font-size:.82rem}
+.nb-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-tx span{opacity:.8;font-size:.76rem}
+.nb-x{background:none;border:0;color:#fff;opacity:.6;cursor:pointer;font-size:.9rem}
+@keyframes nbIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.nt-row{display:flex;align-items:center;gap:.5rem;font-size:.85rem;margin:.35rem 0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1676,6 +1686,12 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     <div id="blocked-list"><p class="text-muted">Engellenen kişi yok.</p></div>
   </div>
   <div id="settings-hesap" style="display:none">
+    <h4>🔔 Bildirim ayarları</h4>
+    <label class="nt-row"><input type="checkbox" id="nt-off" onchange="_notifSave('off',this.checked)"> Tüm bildirimleri kapat (gizle)</label>
+    <label class="nt-row"><input type="checkbox" id="nt-bubble" onchange="_notifSave('bubble',this.checked)"> Sitede gezinirken baloncuk göster</label>
+    <label class="nt-row"><input type="checkbox" id="nt-sys" onchange="_notifSave('sys',this.checked)"> Telefon / bilgisayar bildirimi (site arka plandayken)</label>
+    <label class="nt-row"><input type="checkbox" id="nt-hide" onchange="_notifSave('hideName',this.checked)"> Gönderen adını gizle ("Biri: Yeni mesaj")</label>
+    <div style="display:flex;align-items:center;gap:.6rem;margin:.4rem 0 1.2rem;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" onclick="notifPermClick()">🔔 Bildirim izni iste</button><span id="nt-perm" style="font-size:.78rem;color:var(--txt2)"></span></div>
     <h4>📦 Verilerimi indir</h4>
     <p style="font-size:.82rem;color:var(--txt2);line-height:1.5">Profilin, gönderilerin, yorumların ve sohbet mesajların (şifresi çözülmüş olarak) tek bir JSON dosyasına kaydedilir. Dosya yalnızca bu cihazda oluşur, kimseye gönderilmez.</p>
     <button class="btn btn-secondary" id="export-btn" style="width:100%" onclick="exportMyData()">⬇️ Verilerimi indir</button>
@@ -4368,6 +4384,44 @@ function renderMessages(msgs){
   }
 }
 // Karşı taraf bir mesaj yazdıysa, ondan önceki mesajlarımı görmüş demektir → ✓✓ yeşil
+// ===== Bildirimler: uygulama içi baloncuk + telefon/PC bildirimi + ayarlar =====
+function _notifCfg(){ let c={}; try{ c=JSON.parse(localStorage.getItem('sh_notif_cfg')||'{}'); }catch(e){} return {off:!!c.off,bubble:c.bubble!==false,sys:c.sys!==false,hideName:!!c.hideName}; }
+function _notifSave(k,v){ const c=_notifCfg(); c[k]=v; try{ localStorage.setItem('sh_notif_cfg',JSON.stringify(c)); }catch(e){} }
+const _notifLast={};
+function notifyMsg(r,name){
+  const cfg=_notifCfg(); if(cfg.off||!r) return;
+  const now=Date.now(); if(now-(_notifLast[r.id]||0)<2500) return; _notifLast[r.id]=now;
+  const who=cfg.hideName?'Biri':name;
+  const viewing=S.currentRoom?.id===r.id&&!document.hidden&&document.hasFocus();
+  if(viewing) return;
+  if(cfg.bubble&&!document.hidden) _notifBubble(r,who);
+  if(cfg.sys&&'Notification' in window&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
+    const opts={body:who+': Yeni mesaj',tag:'sh_'+r.id,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true,data:{room:r.id}};
+    const fallback=()=>{ try{ const n=new Notification('SohbetHane',opts); n.onclick=()=>{ window.focus(); openRoom(r); n.close(); }; }catch(_){} };
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){ navigator.serviceWorker.ready.then(reg=>reg.showNotification('SohbetHane',opts)).catch(fallback); } else fallback();
+  }
+}
+try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',ev=>{ if(ev.data&&ev.data.type==='open-room'){ const r=(S.rooms||[]).find(x=>x.id===ev.data.room); if(r) openRoom(r); } }); }catch(_){}
+function _notifBubble(r,who){
+  let box=document.getElementById('notif-bubbles');
+  if(!box){ box=document.createElement('div'); box.id='notif-bubbles'; document.body.appendChild(box); }
+  const b=document.createElement('div'); b.className='notif-bubble';
+  b.innerHTML=`<div class="nb-av">${escHtml((who||'?').charAt(0).toUpperCase())}</div><div class="nb-tx"><b>${escHtml(who)}</b><span>💬 Yeni mesaj</span></div><button class="nb-x" title="Kapat">✕</button>`;
+  b.onclick=ev=>{ if(ev.target.classList.contains('nb-x')){ b.remove(); return; } b.remove(); try{ if(document.getElementById('tunel-area')) document.getElementById('tunel-area').classList.remove('visible'); document.getElementById('chat-area').style.display=''; }catch(_){} openRoom(r); };
+  box.appendChild(b); while(box.children.length>3) box.firstChild.remove();
+  setTimeout(()=>b.classList.add('out'),6000); setTimeout(()=>b.remove(),6400);
+}
+async function notifPermClick(){
+  if(!('Notification' in window)){ toast('Bu tarayıcı bildirim desteklemiyor','error'); return; }
+  const r=await Notification.requestPermission(); _notifUI();
+  toast(r==='granted'?'Bildirimler açıldı ✓':'Bildirim izni verilmedi — tarayıcı ayarlarından açabilirsin', r==='granted'?'success':'error');
+}
+function _notifUI(){
+  const c=_notifCfg(); const g=id=>document.getElementById(id); if(!g('nt-off')) return;
+  g('nt-off').checked=c.off; g('nt-bubble').checked=c.bubble; g('nt-sys').checked=c.sys; g('nt-hide').checked=c.hideName;
+  const st=g('nt-perm'); if(st) st.textContent=!('Notification' in window)?'desteklenmiyor':Notification.permission==='granted'?'✓ izin verildi':Notification.permission==='denied'?'✕ engellendi (tarayıcı ayarlarından aç)':'izin istenmedi';
+}
+
 function _markMySeenUpTo(upTo){
   if(!S.currentRoom||S.currentRoom.tur!=='dm'||!upTo) return;
   S.messages.forEach(m=>{
@@ -4805,7 +4859,7 @@ function subscribeRooms(){
         if(document.hidden&&_dedupNotify(r)){
           r._unread=(r._unread||0)+1;
           renderRoomList(S.rooms);
-          if(Notification.permission==='granted') try{new Notification('SohbetHane',{body:`${name}: Yeni mesaj`,icon:'data:,'});}catch(_){}
+          notifyMsg(r,name);
           updateTabBadge();
         }
         return;
@@ -4813,8 +4867,7 @@ function subscribeRooms(){
       if(_dedupNotify(r)){
         r._unread=(r._unread||0)+1;
         renderRoomList(S.rooms);
-        if(Notification.permission==='granted') try{new Notification('SohbetHane',{body:`${name}: Yeni mesaj`,icon:'data:,'});}catch(_){}
-        else if(Notification.permission==='default') Notification.requestPermission();
+        notifyMsg(r,name);
         updateTabBadge();
       }
     })
@@ -4860,7 +4913,7 @@ function subscribeRooms(){
           if(document.hidden&&_dedupNotify(r)){
             r._unread=(r._unread||0)+1;
             renderRoomList(S.rooms);
-            if(Notification.permission==='granted') try{new Notification('SohbetHane',{body:`${name}: Yeni mesaj`,icon:'data:,'});}catch(_){}
+            notifyMsg(r,name);
           }
         } else {
           // Inactive room: update preview + unread count
@@ -4869,8 +4922,7 @@ function subscribeRooms(){
           if(_dedupNotify(r)){
             r._unread=(r._unread||0)+1;
             renderRoomList(S.rooms);
-            if(Notification.permission==='granted') try{new Notification('SohbetHane',{body:`${name}: Yeni mesaj`,icon:'data:,'});}catch(_){}
-            else if(Notification.permission==='default') Notification.requestPermission();
+            notifyMsg(r,name);
           }
         }
         updateTabBadge();
@@ -4933,9 +4985,9 @@ function subscribeMessages(roomId){
       const r=S.rooms.find(r=>r.id===roomId);
       if(r){r._lastMsg=m; renderRoomList(S.rooms);}
       // Notification
-      if(document.hidden&&m.gonderen_id!==S.user.id&&Notification.permission==='granted'){
+      if(document.hidden&&m.gonderen_id!==S.user.id&&r){
         const name=S.profiles[m.gonderen_id]?.goruntu_adi||S.profiles[m.gonderen_id]?.kullanici_adi||'Biri';
-        try{new Notification('SohbetHane',{body:`${name}: Yeni mesaj`,icon:'data:,'});}catch(_){}
+        notifyMsg(r,name);
       }
       // Mark son_gorulme + broadcast seen (so sender's ticks turn green)
       if(!document.hidden && m.gonderen_id!==S.user.id && S.currentRoom?.tur==='dm'){
@@ -7344,6 +7396,7 @@ function settingsTab(tab){
   if(tab==='muted') loadMutedList();
   if(tab==='blocked') loadBlockedList();
   if(tab==='tema') renderThemePicker('settings-theme-grid');
+  if(tab==='hesap') _notifUI();
 }
 async function loadMutedList(){
   const el=document.getElementById('muted-list');
