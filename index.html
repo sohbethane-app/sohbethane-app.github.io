@@ -1056,6 +1056,11 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 
 .post-media-box{position:relative}
 .post-18-badge{position:absolute;top:.5rem;right:.5rem;z-index:3;background:#d9272e;color:#fff;font-weight:800;font-size:.78rem;padding:.2rem .55rem;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none;letter-spacing:.02em}
+
+.s-tab{position:relative}
+.sec-badge{position:absolute;top:2px;right:6px;background:#ff4d6d;color:#fff;border-radius:999px;font-size:.62rem;font-weight:700;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px;box-shadow:0 1px 4px rgba(0,0,0,.4);pointer-events:none}
+.tunel-subtab{position:relative}
+.tunel-subtab .sec-badge{top:0;right:2px}
 </style>
 </head>
 <body>
@@ -3135,6 +3140,7 @@ function _rrect(cx,x,y,w,h,r){
   cx.closePath();
 }
 function updateTabBadge(){
+  try{ updateNavBadges(); }catch(_){}
   const n=(S.rooms||[]).reduce((s,r)=>s+(r._unread||0),0);
   document.title=n>0?`(${n}) SohbetHane`:'SohbetHane';
   try{
@@ -4430,8 +4436,8 @@ function _bubble(who,sub,onopen){
 async function _notifFromRow(n){
   const cfg=_notifCfg(); if(cfg.off) return;
   const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=cfg.hideName?'Biri':(p?.goruntu_adi||p?.kullanici_adi||'Biri');
-  const sub=n.tur==='tunel'?'🔗 İkili Tünel\'de paylaşım yaptı':n.tur==='yorum'?'💬 Gönderine yorum yazdı':n.tur==='cevap'?'↩ Yorumuna cevap verdi':'😊 '+(n.ozet||'')+' tepkisi verdi';
-  const open=()=>{ if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
+  const sub=n.tur==='takip'?'➕ Seni takip etti':n.tur==='grup'?'👥 Seni "'+(n.ozet||'')+'" grubuna ekledi':n.tur==='tunel'?'🔗 İkili Tünel\'de paylaşım yaptı':n.tur==='yorum'?'💬 Gönderine yorum yazdı':n.tur==='cevap'?'↩ Yorumuna cevap verdi':'😊 '+(n.ozet||'')+' tepkisi verdi';
+  const open=()=>{ if(n.tur==='takip'&&n.gonderen_id){ viewProfile(n.gonderen_id); } else if(n.tur==='grup'){ const gt=document.getElementById('stab-grup'); if(gt) switchSideTab(gt,'grup'); } else if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
   if(cfg.bubble&&!document.hidden) _bubble(nm,sub,open);
   if(cfg.sys&&'Notification' in window&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
     try{ const o={body:nm+': '+sub,tag:'shn_'+n.id,icon:'icons/icon-192.png'}; if(navigator.serviceWorker&&navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(reg=>reg.showNotification('SohbetHane',o)).catch(()=>{}); else new Notification('SohbetHane',o); }catch(_){}
@@ -6673,10 +6679,31 @@ async function editPost(postId){
 // ===== Bildirimler =====
 async function updateNotifBadge(){
   if(!S.user) return;
-  const {count}=await sb.from('bildirimler').select('id',{count:'exact',head:true}).eq('alici_id',S.user.id).eq('okundu',false);
-  const b=document.getElementById('notif-badge'); if(!b) return;
-  b.textContent=count>99?'99+':count; b.style.display=count>0?'block':'none';
-  return count||0;
+  const {data}=await sb.from('bildirimler').select('tur').eq('alici_id',S.user.id).eq('okundu',false).limit(300);
+  const rows=data||[]; const count=rows.length;
+  S.notifBy={}; rows.forEach(r=>S.notifBy[r.tur]=(S.notifBy[r.tur]||0)+1);
+  const b=document.getElementById('notif-badge');
+  if(b){ b.textContent=count>99?'99+':count; b.style.display=count>0?'block':'none'; }
+  try{ updateNavBadges(); }catch(_){}
+  return count;
+}
+// Sol menüdeki bölümlere (Sohbetler, Gruplar, Zaman Tüneli, İkili) okunmamış rozetleri
+function _setSecBadge(el,n){
+  if(!el) return; let b=el.querySelector('.sec-badge');
+  if(!n){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('span'); b.className='sec-badge'; el.appendChild(b); }
+  b.textContent=n>99?'99+':n;
+}
+function updateNavBadges(){
+  const rooms=S.rooms||[], nb=S.notifBy||{};
+  const dm=rooms.filter(r=>r.tur==='dm').reduce((a,r)=>a+(r._unread||0),0);
+  const gr=rooms.filter(r=>r.tur==='grup').reduce((a,r)=>a+(r._unread||0),0)+(nb.grup||0);
+  const tl=(nb.tepki||0)+(nb.yorum||0)+(nb.cevap||0)+(nb.tunel||0)+(nb.takip||0);
+  _setSecBadge(document.getElementById('stab-dm'),dm);
+  _setSecBadge(document.getElementById('stab-grup'),gr);
+  _setSecBadge(document.getElementById('stab-duvar'),tl);
+  _setSecBadge(document.getElementById('tstab-ikili'),nb.tunel||0);
+  _setSecBadge(document.getElementById('tstab-takip'),nb.takip||0);
 }
 let _notifPrev=-1;
 function initNotifs(){
@@ -6693,11 +6720,11 @@ async function openNotifs(){
   el.innerHTML='';
   for(const n of data){
     const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=escHtml(p?.goruntu_adi||p?.kullanici_adi||'Biri');
-    const txt=n.tur==='tunel'?`${nm} İkili Tünel'de paylaştı: “${escHtml(n.ozet||'')}”`:n.tur==='tepki'?`${nm} tepki verdi ${escHtml(n.ozet||'')}`:n.tur==='yorum'?`${nm} gönderine yorum yaptı: “${escHtml(n.ozet||'')}”`:`${nm} yorumuna cevap verdi: “${escHtml(n.ozet||'')}”`;
+    const txt=n.tur==='takip'?`${nm} seni takip etti`:n.tur==='grup'?`${nm} seni “${escHtml(n.ozet||'')}” grubuna ekledi`:n.tur==='tunel'?`${nm} İkili Tünel'de paylaştı: “${escHtml(n.ozet||'')}”`:n.tur==='tepki'?`${nm} tepki verdi ${escHtml(n.ozet||'')}`:n.tur==='yorum'?`${nm} gönderine yorum yaptı: “${escHtml(n.ozet||'')}”`:`${nm} yorumuna cevap verdi: “${escHtml(n.ozet||'')}”`;
     const d=document.createElement('div');
     d.style.cssText='padding:.6rem .5rem;border-bottom:1px solid var(--brd);cursor:pointer;font-size:.85rem;line-height:1.4'+(n.okundu?';opacity:.6':';background:rgba(124,92,255,.08)');
     d.innerHTML=`${txt}<div style="font-size:.72rem;color:var(--txt2);margin-top:.15rem">${fmtTime(n.olusturma_tarihi)}</div>`;
-    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
+    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); if(n.tur==='takip'&&n.gonderen_id){ viewProfile(n.gonderen_id); } else if(n.tur==='grup'){ const gt=document.getElementById('stab-grup'); if(gt) switchSideTab(gt,'grup'); } else if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
     el.appendChild(d);
   }
 }
