@@ -1690,6 +1690,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     <label class="nt-row"><input type="checkbox" id="nt-off" onchange="_notifSave('off',this.checked)"> Tüm bildirimleri kapat (gizle)</label>
     <label class="nt-row"><input type="checkbox" id="nt-bubble" onchange="_notifSave('bubble',this.checked)"> Sitede gezinirken baloncuk göster</label>
     <label class="nt-row"><input type="checkbox" id="nt-sys" onchange="_notifSave('sys',this.checked)"> Telefon / bilgisayar bildirimi (site arka plandayken)</label>
+    <label class="nt-row"><input type="checkbox" id="nt-ftr" onchange="setFeedAutoTr(this.checked)"> Zaman tüneli, ikili tünel gönderi ve yorumlarını otomatik çevir</label>
     <label class="nt-row"><input type="checkbox" id="nt-hide" onchange="_notifSave('hideName',this.checked)"> Gönderen adını gizle ("Biri: Yeni mesaj")</label>
     <div style="display:flex;align-items:center;gap:.6rem;margin:.4rem 0 1.2rem;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" onclick="notifPermClick()">🔔 Bildirim izni iste</button><span id="nt-perm" style="font-size:.78rem;color:var(--txt2)"></span></div>
     <h4>📦 Verilerimi indir</h4>
@@ -4403,13 +4404,27 @@ function notifyMsg(r,name){
 }
 try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',ev=>{ if(ev.data&&ev.data.type==='open-room'){ const r=(S.rooms||[]).find(x=>x.id===ev.data.room); if(r) openRoom(r); } }); }catch(_){}
 function _notifBubble(r,who){
+  _bubble(who,'💬 Yeni mesaj',()=>{ try{ if(document.getElementById('tunel-area')) document.getElementById('tunel-area').classList.remove('visible'); document.getElementById('chat-area').style.display=''; }catch(_){} openRoom(r); });
+}
+function _bubble(who,sub,onopen){
   let box=document.getElementById('notif-bubbles');
   if(!box){ box=document.createElement('div'); box.id='notif-bubbles'; document.body.appendChild(box); }
   const b=document.createElement('div'); b.className='notif-bubble';
-  b.innerHTML=`<div class="nb-av">${escHtml((who||'?').charAt(0).toUpperCase())}</div><div class="nb-tx"><b>${escHtml(who)}</b><span>💬 Yeni mesaj</span></div><button class="nb-x" title="Kapat">✕</button>`;
-  b.onclick=ev=>{ if(ev.target.classList.contains('nb-x')){ b.remove(); return; } b.remove(); try{ if(document.getElementById('tunel-area')) document.getElementById('tunel-area').classList.remove('visible'); document.getElementById('chat-area').style.display=''; }catch(_){} openRoom(r); };
+  b.innerHTML=`<div class="nb-av">${escHtml((who||'?').charAt(0).toUpperCase())}</div><div class="nb-tx"><b>${escHtml(who)}</b><span>${escHtml(sub)}</span></div><button class="nb-x" title="Kapat">✕</button>`;
+  b.onclick=ev=>{ b.remove(); if(!ev.target.classList.contains('nb-x')) onopen&&onopen(); };
   box.appendChild(b); while(box.children.length>3) box.firstChild.remove();
   setTimeout(()=>b.classList.add('out'),6000); setTimeout(()=>b.remove(),6400);
+}
+// Veritabanından gelen bildirim (tepki/yorum/cevap/ikili tünel paylaşımı) için anlık baloncuk + sistem bildirimi
+async function _notifFromRow(n){
+  const cfg=_notifCfg(); if(cfg.off) return;
+  const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=cfg.hideName?'Biri':(p?.goruntu_adi||p?.kullanici_adi||'Biri');
+  const sub=n.tur==='tunel'?'🔗 İkili Tünel\'de paylaşım yaptı':n.tur==='yorum'?'💬 Gönderine yorum yazdı':n.tur==='cevap'?'↩ Yorumuna cevap verdi':'😊 '+(n.ozet||'')+' tepkisi verdi';
+  const open=()=>{ if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
+  if(cfg.bubble&&!document.hidden) _bubble(nm,sub,open);
+  if(cfg.sys&&'Notification' in window&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
+    try{ const o={body:nm+': '+sub,tag:'shn_'+n.id,icon:'icons/icon-192.png'}; if(navigator.serviceWorker&&navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(reg=>reg.showNotification('SohbetHane',o)).catch(()=>{}); else new Notification('SohbetHane',o); }catch(_){}
+  }
 }
 async function notifPermClick(){
   if(!('Notification' in window)){ toast('Bu tarayıcı bildirim desteklemiyor','error'); return; }
@@ -4418,7 +4433,7 @@ async function notifPermClick(){
 }
 function _notifUI(){
   const c=_notifCfg(); const g=id=>document.getElementById(id); if(!g('nt-off')) return;
-  g('nt-off').checked=c.off; g('nt-bubble').checked=c.bubble; g('nt-sys').checked=c.sys; g('nt-hide').checked=c.hideName;
+  g('nt-off').checked=c.off; g('nt-bubble').checked=c.bubble; g('nt-sys').checked=c.sys; g('nt-hide').checked=c.hideName; if(g('nt-ftr')) g('nt-ftr').checked=_feedAutoTr();
   const st=g('nt-perm'); if(st) st.textContent=!('Notification' in window)?'desteklenmiyor':Notification.permission==='granted'?'✓ izin verildi':Notification.permission==='denied'?'✕ engellendi (tarayıcı ayarlarından aç)':'izin istenmedi';
 }
 
@@ -6382,6 +6397,7 @@ async function buildPostEl(post){
       </div>
     </div>`;
   try{ rxLoad('post',post.id); }catch(e){}
+  try{ autoTrNode(el.querySelector('.post-text'),el.querySelector('#post-tr-'+post.id),()=>{ const tb=el.querySelector('.post-action-btn[onclick^="translatePost"]'); if(tb){ tb.textContent='🌐 Kapat'; tb.style.color='var(--acc2)'; } }); }catch(e){}
   return el;
 }
 
@@ -6450,6 +6466,25 @@ function clearPostMedia(){
   if(fi) fi.value='';
 }
 
+// ===== Paylaşım ve yorumları otomatik çevir (kullanıcının diline) =====
+function _feedAutoTr(){ try{ return localStorage.getItem('sh_feed_autotr')!=='0'; }catch(e){ return true; } }
+const _ftCache=new Map(); let _ftBusy=0; const _ftQ=[];
+function _ftRun(){ while(_ftBusy<2&&_ftQ.length){ const job=_ftQ.shift(); _ftBusy++; job().finally(()=>{ _ftBusy--; _ftRun(); }); } }
+function autoTrNode(srcEl,outEl,onShown){
+  if(!_feedAutoTr()||!srcEl||!outEl) return;
+  const txt=(srcEl.textContent||'').trim(); if(txt.length<3) return;
+  const to=_myLang||'tr'; const key=to+'|'+txt;
+  const show=(out,eng)=>{ outEl.innerHTML='🌐 '+escHtml(out)+(eng?` <span style="opacity:.55;font-size:.72em">· ${eng}</span>`:''); outEl.style.display='block'; onShown&&onShown(); };
+  if(_ftCache.has(key)){ const c=_ftCache.get(key); if(c) show(c.out,c.eng); return; }
+  _ftQ.push(async()=>{
+    try{ const out=await myMemoryTranslate(txt,'autodetect',to); const eng=window._trEngine||'';
+      if(out&&out!==txt){ _ftCache.set(key,{out,eng}); show(out,eng); } else _ftCache.set(key,null);
+    }catch(_){}
+  });
+  _ftRun();
+}
+function setFeedAutoTr(v){ try{ localStorage.setItem('sh_feed_autotr',v?'1':'0'); }catch(e){} toast(v?'Paylaşım ve yorumlar otomatik çevrilecek':'Otomatik çeviri kapatıldı','success'); }
+
 async function translatePost(postId, btn){
   const trEl = document.getElementById('post-tr-'+postId);
   if(!trEl) return;
@@ -6464,7 +6499,7 @@ async function translatePost(postId, btn){
     const toLang = _myLang || 'tr';
     const out = await myMemoryTranslate(txt, 'autodetect', toLang);
     if(out && out !== txt){
-      trEl.innerHTML='🌐 <em>'+escHtml(out)+'</em>';
+      trEl.innerHTML='🌐 '+escHtml(out)+(window._trEngine?` <span style="opacity:.55;font-size:.72em">· ${window._trEngine}</span>`:'');
       trEl.style.display='block';
       btn.style.color='var(--acc2)';
       btn.textContent='🌐 Kapat';
@@ -6611,9 +6646,9 @@ async function updateNotifBadge(){
 let _notifPrev=-1;
 function initNotifs(){
   if(!S.user||window._notifInit) return; window._notifInit=true;
-  const tick=async()=>{ const n=await updateNotifBadge(); if(_notifPrev>=0&&n>_notifPrev) toast('🔔 Yeni bildirim','success'); _notifPrev=n??0; };
+  const tick=async()=>{ const n=await updateNotifBadge(); _notifPrev=n??0; };
   tick(); setInterval(tick,60000);
-  try{ sb.channel('notif_'+S.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'bildirimler',filter:'alici_id=eq.'+S.user.id},()=>tick()).subscribe(); }catch(e){}
+  try{ sb.channel('notif_'+S.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'bildirimler',filter:'alici_id=eq.'+S.user.id},pl=>{ _notifPrev=(_notifPrev<0?0:_notifPrev)+1; updateNotifBadge(); try{ _notifFromRow(pl.new); }catch(_){} }).subscribe(); }catch(e){}
 }
 async function openNotifs(){
   openModal('notif-modal');
@@ -6623,11 +6658,11 @@ async function openNotifs(){
   el.innerHTML='';
   for(const n of data){
     const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=escHtml(p?.goruntu_adi||p?.kullanici_adi||'Biri');
-    const txt=n.tur==='tepki'?`${nm} tepki verdi ${escHtml(n.ozet||'')}`:n.tur==='yorum'?`${nm} gönderine yorum yaptı: “${escHtml(n.ozet||'')}”`:`${nm} yorumuna cevap verdi: “${escHtml(n.ozet||'')}”`;
+    const txt=n.tur==='tunel'?`${nm} İkili Tünel'de paylaştı: “${escHtml(n.ozet||'')}”`:n.tur==='tepki'?`${nm} tepki verdi ${escHtml(n.ozet||'')}`:n.tur==='yorum'?`${nm} gönderine yorum yaptı: “${escHtml(n.ozet||'')}”`:`${nm} yorumuna cevap verdi: “${escHtml(n.ozet||'')}”`;
     const d=document.createElement('div');
     d.style.cssText='padding:.6rem .5rem;border-bottom:1px solid var(--brd);cursor:pointer;font-size:.85rem;line-height:1.4'+(n.okundu?';opacity:.6':';background:rgba(124,92,255,.08)');
     d.innerHTML=`${txt}<div style="font-size:.72rem;color:var(--txt2);margin-top:.15rem">${fmtTime(n.olusturma_tarihi)}</div>`;
-    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); viewUserFeed(S.user.id); };
+    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
     el.appendChild(d);
   }
 }
@@ -6700,9 +6735,10 @@ async function loadComments(postId){
     const item=document.createElement('div');
     item.className='comment-item';
     if(isReply) item.style.marginLeft='1.6rem';
-    item.innerHTML=`<div class="comment-bubble"><span class="comment-author" style="font-weight:700;font-size:.8rem;color:var(--acc2);margin-right:.4rem">${escHtml(name)}</span><span class="comment-text" style="font-size:.85rem;line-height:1.4">${escHtml(c.metin)}</span><div class="rx-bar rx-small" id="rx-c-${c.id}"></div><button onclick="replyToComment('${postId}','${parentId}','${escHtml(name).replace(/'/g,"")}')" style="background:none;border:none;color:var(--txt2);cursor:pointer;font-size:.72rem;padding:0 .2rem;margin-top:.2rem">↩ Cevapla</button>${canDel?`<button onclick="deleteComment('${c.id}','${postId}')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.75rem;margin-left:.4rem;padding:0 .2rem;opacity:.7">✕</button>`:''}</div>`;
+    item.innerHTML=`<div class="comment-bubble"><span class="comment-author" style="font-weight:700;font-size:.8rem;color:var(--acc2);margin-right:.4rem">${escHtml(name)}</span><span class="comment-text" style="font-size:.85rem;line-height:1.4">${escHtml(c.metin)}</span><div class="comment-tr post-translation" id="ctr-${c.id}" style="display:none;margin-top:.25rem;font-size:.82rem;border-radius:8px;padding:.3rem .55rem;line-height:1.45"></div><div class="rx-bar rx-small" id="rx-c-${c.id}"></div><button onclick="replyToComment('${postId}','${parentId}','${escHtml(name).replace(/'/g,"")}')" style="background:none;border:none;color:var(--txt2);cursor:pointer;font-size:.72rem;padding:0 .2rem;margin-top:.2rem">↩ Cevapla</button>${canDel?`<button onclick="deleteComment('${c.id}','${postId}')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.75rem;margin-left:.4rem;padding:0 .2rem;opacity:.7">✕</button>`:''}</div>`;
     list.appendChild(item);
     rxLoad('c',c.id);
+    autoTrNode(item.querySelector('.comment-text'),item.querySelector('#ctr-'+c.id));
   }
 }
 const _cReply={};
