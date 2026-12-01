@@ -4361,7 +4361,14 @@ function renderMessages(msgs){
     incoming.slice(-10).forEach((m,i)=>setTimeout(()=>autoTranslateMsg(m),i*120));
   }
 }
+function scrollChatBottom(){
+  const c=document.getElementById('messages'); if(!c) return;
+  const go=()=>{ c.scrollTop=c.scrollHeight; };
+  go(); requestAnimationFrame(go); [120,400,900,1800].forEach(t=>setTimeout(go,t));
+  c.querySelectorAll('img,video').forEach(el=>{ if(!el.complete) el.addEventListener('load',go,{once:true}); });
+}
 function appendMessageEl(m, container, lastDate, setDate){
+  if(m&&m.gonderen_id===S.user?.id&&container&&container.id==='messages') setTimeout(scrollChatBottom,0);
   if(m&&m.oda_id) _roomTypingEnd(m.oda_id);
   if(m&&m.gonderen_id!==S.user?.id){ try{_hideTyping();}catch(e){} }
   const own = m.gonderen_id===S.user.id;
@@ -4568,13 +4575,16 @@ async function sendMessage(){
     if(text) inp.value=''; // clear caption input
     await sendFileDirectly(file, text||null);
     if(text) autoResize(inp);
+    scrollChatBottom();
     return;
   }
   if(!text) return;
   if(!S.currentRoom){ toast('Önce bir sohbet seçin','error'); return; }
   inp.value=''; autoResize(inp);
+  scrollChatBottom();
   try{
     await sendTextMessage(text);
+    scrollChatBottom();
   } catch(e){
     inp.value=text; autoResize(inp);
     toast(e.message||'Mesaj gönderilemedi','error');
