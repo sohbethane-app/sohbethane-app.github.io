@@ -529,6 +529,7 @@ a{color:var(--acc2);text-decoration:none}
 ::-webkit-scrollbar-thumb{background:var(--brd);border-radius:2px}
 /* MOBILE */
 @media(max-width:640px){
+  .feed-menu-btn{display:inline-flex!important}
   #sidebar{width:100%;position:absolute;z-index:10;height:100%}
   #sidebar.hidden{display:none}
   #chat-area{width:100%}
@@ -1050,6 +1051,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .nb-x{background:none;border:0;color:#fff;opacity:.6;cursor:pointer;font-size:.9rem}
 @keyframes nbIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 .nt-row{display:flex;align-items:center;gap:.5rem;font-size:.85rem;margin:.35rem 0;cursor:pointer}
+.feed-menu-btn{display:none}
 </style>
 </head>
 <body>
@@ -1183,10 +1185,10 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     </div>
     <!-- Sub-tabs for Zaman Tüneli -->
     <div id="tunel-subtabs">
-      <button class="tunel-subtab active" id="tstab-akis" onclick="switchTunelSubTab('akis')">🌐 SohbetHane Akışı</button>
-      <button class="tunel-subtab" id="tstab-takip" onclick="switchTunelSubTab('takip')">👥 Takip</button>
-      <button class="tunel-subtab" id="tstab-kendi" onclick="switchTunelSubTab('kendi')">📰 Tünelim</button>
-      <button class="tunel-subtab" id="tstab-ikili" onclick="switchTunelSubTab('ikili')">🔗 İkili</button>
+      <button class="tunel-subtab" id="tstab-ikili" onclick="switchTunelSubTab('ikili',true)">🔗 İkili</button>
+      <button class="tunel-subtab active" id="tstab-akis" onclick="switchTunelSubTab('akis',true)">🌐 SohbetHane Akışı</button>
+      <button class="tunel-subtab" id="tstab-takip" onclick="switchTunelSubTab('takip',true)">👥 Takip</button>
+      <button class="tunel-subtab" id="tstab-kendi" onclick="switchTunelSubTab('kendi',true)">📰 Tünelim</button>
     </div>
     <!-- İkili Tünel contacts list (shown when tstab-ikili is active) -->
     <div id="ikili-tunel-sidebar-list"></div>
@@ -1341,6 +1343,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   <!-- ZAMAN TÜNELİ AREA (Social Wall) -->
   <div id="tunel-area">
     <div class="feed-header">
+      <button class="btn btn-sm btn-secondary feed-menu-btn" onclick="feedShowMenu()" title="Menü">☰</button>
       <span class="feed-header-title" id="feed-title">📰 Zaman Tüneli</span>
       <button class="btn btn-sm btn-secondary" id="feed-back-btn" style="display:none" onclick="closeFeedProfile()">← Geri</button>
       <button class="btn btn-sm btn-primary" id="feed-follow-btn" style="display:none" onclick="toggleFollowFeedUser()">➕ Takip Et</button>
@@ -3934,8 +3937,8 @@ function switchSideTab(el, tab){
     roomList.style.display='none';
     document.getElementById('chat-area').style.display='none';
     document.getElementById('tunel-area').classList.add('visible');
-    // Default to last active subtab or akis
-    const activeSub = S.tunelSubTab || 'akis';
+    // Telefonda ilk açılışta İkili (kişi listesi) gelir; masaüstünde son sekme / akış
+    const activeSub = S.tunelSubTab || (window.innerWidth<=640?'ikili':'akis');
     switchTunelSubTab(activeSub);
   } else {
     subtabs.classList.remove('show');
@@ -3949,7 +3952,9 @@ function switchSideTab(el, tab){
   }
 }
 
-function switchTunelSubTab(sub){
+function _mobileHideSidebar(){ if(window.innerWidth<=640){ const sb_=document.getElementById('sidebar'); if(sb_) sb_.classList.add('hidden'); } }
+function feedShowMenu(){ const sb_=document.getElementById('sidebar'); if(sb_) sb_.classList.remove('hidden'); }
+function switchTunelSubTab(sub,byUser){
   S.tunelSubTab = sub;
   ['akis','takip','kendi','ikili'].forEach(t=>{
     const btn = document.getElementById('tstab-'+t);
@@ -3970,6 +3975,7 @@ function switchTunelSubTab(sub){
     if(sub==='akis') showGlobalFeed();
     else if(sub==='takip') showFollowFeed();
     else showFeed(null); // kendi = personal timeline
+    if(byUser) _mobileHideSidebar();
   }
 }
 
@@ -4028,6 +4034,7 @@ async function openIkiliTunelById(tunelId, otherId, prof){
   S.feedMode={tunelId, otherUserId:otherId}; S.feedUserId=null; _feedFollowUI('none');
   document.getElementById('chat-area').style.display='none';
   document.getElementById('tunel-area').classList.add('visible');
+  _mobileHideSidebar();
   const titleEl=document.getElementById('feed-title');
   const backBtn=document.getElementById('feed-back-btn');
   const postWrap=document.getElementById('post-create-wrap');
@@ -6042,6 +6049,7 @@ async function openUserTunel(){
   const tabEl=document.getElementById('stab-duvar');
   if(tabEl) switchSideTab(tabEl,'duvar');
   showFeed(uid);
+  _mobileHideSidebar();
 }
 
 // ============================================================
