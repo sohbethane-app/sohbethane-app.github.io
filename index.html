@@ -675,7 +675,7 @@ hr{border:none;border-top:1px solid var(--brd);margin:.5rem 0}
 /* Blur zone wrapper */
 .post-blur-zone{position:relative;border-radius:10px;overflow:hidden;min-height:60px}
 .post-card.blurred .post-blur-zone > .post-text,
-.post-card.blurred .post-blur-zone > .post-media-wrap{filter:blur(18px);transition:.3s;pointer-events:none;user-select:none;display:block}
+.post-card.blurred .post-media-wrap{filter:blur(18px);transition:.3s;pointer-events:none;user-select:none;display:block}
 /* Overlay floats on top of blurred content */
 .post-card.blurred .post-blur-zone{min-height:160px}
 .post-unblur-overlay{display:none}
@@ -1053,6 +1053,9 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 @keyframes nbIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 .nt-row{display:flex;align-items:center;gap:.5rem;font-size:.85rem;margin:.35rem 0;cursor:pointer}
 .feed-menu-btn{display:none}
+
+.post-media-box{position:relative}
+.post-18-badge{position:absolute;top:.5rem;right:.5rem;z-index:3;background:#d9272e;color:#fff;font-weight:800;font-size:.78rem;padding:.2rem .55rem;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -1371,12 +1374,9 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
           <input type="file" id="post-file-input" accept="image/*,video/*,audio/*,.gif" style="display:none" onchange="handlePostFile(this)">
         </label>
         <span style="flex:1"></span>
-        <button id="post-privacy-btn" class="privacy-toggle" onclick="togglePostPrivacy()" title="Paylaşım gizliliği">🔒 Sadece bende</button>
+        <button id="post-onsekiz-btn" class="onsekiz-toggle" onclick="toggleOnsekiz()" title="Bu gönderide yetişkinlere yönelik içerik varsa işaretle: resmin köşesine +18 yazılır ve buzlanır">🔞 +18</button>
+        <button id="post-privacy-btn" class="privacy-toggle" onclick="togglePostPrivacy()" title="Paylaşım gizliliği">🔒 Sadece ben</button>
         <button class="btn btn-primary btn-sm" onclick="createPost()">Paylaş</button>
-      </div>
-      <div style="margin-top:.35rem;padding:.3rem .4rem;border-radius:8px;background:rgba(248,81,73,.05);border:1px dashed rgba(248,81,73,.18);display:flex;align-items:center;gap:.5rem">
-        <button id="post-onsekiz-btn" class="onsekiz-toggle" onclick="toggleOnsekiz()" style="font-size:.8rem;padding:.3rem .65rem">🔞 +18 içerik işaretle</button>
-        <span id="onsekiz-label" style="font-size:.73rem;color:var(--txt2)">Bu gönderide yetişkinlere yönelik içerik var mı?</span>
       </div>
     </div>
     <div id="feed-list"></div>
@@ -4046,7 +4046,7 @@ async function openIkiliTunelById(tunelId, otherId, prof){
   if(backBtn){ backBtn.style.display='inline-flex'; backBtn.onclick=()=>{ S.feedMode=null; switchTunelSubTab('ikili'); }; }
   if(postWrap){
     postWrap.style.display='block';
-    _postIkiliTunelId=tunelId;
+    _postIkiliTunelId=tunelId; _tunelOnlyMe=false;
     updatePrivacyToggle();
     const myAv=document.getElementById('my-feed-avatar');
     if(myAv && S.profile){
@@ -6274,16 +6274,17 @@ async function setFollowersHidden(v){
 let _postGenel=false;
 let _postIkiliTunelId=null;
 let _postOnsekiz=false;
+let _tunelOnlyMe=false;
 function toggleOnsekiz(){
   _postOnsekiz=!_postOnsekiz;
   const btn=document.getElementById('post-onsekiz-btn');
-  if(btn) btn.classList.toggle('on',_postOnsekiz);
+  if(btn){ btn.classList.toggle('on',_postOnsekiz); btn.textContent=_postOnsekiz?'🔞 +18 ✓':'🔞 +18'; }
   const lbl=document.getElementById('onsekiz-label');
   if(lbl) lbl.textContent=_postOnsekiz?'✅ İşaretlendi — bu gönderi buzlanacak':'Bu gönderide yetişkinlere yönelik içerik var mı?';
   if(lbl) lbl.style.color=_postOnsekiz?'#f85149':'var(--txt2)';
 }
 function togglePostPrivacy(){
-  if(_postIkiliTunelId) return;
+  if(_postIkiliTunelId){ _tunelOnlyMe=!_tunelOnlyMe; updatePrivacyToggle(); toast(_tunelOnlyMe?'Sadece sen göreceksin (karşı tarafa gitmez)':'Tünelde karşı tarafla birlikte görünür','info'); return; }
   _postGenel=!_postGenel;
   updatePrivacyToggle();
 }
@@ -6291,15 +6292,16 @@ function updatePrivacyToggle(){
   const btn=document.getElementById('post-privacy-btn');
   if(!btn) return;
   if(_postIkiliTunelId){
-    btn.textContent='🔗 İkili Tünel';
-    btn.className='privacy-toggle pub';
-    btn.style.cursor='default';
+    btn.textContent=_tunelOnlyMe?'🔒 Sadece ben':'🔗 İkili görünüm';
+    btn.className=_tunelOnlyMe?'privacy-toggle':'privacy-toggle pub';
+    btn.style.cursor='pointer';
+    btn.title=_tunelOnlyMe?'Tıkla: ikili tünelde karşı tarafla paylaş':'Tıkla: sadece ben göreyim';
   } else if(_postGenel){
     btn.textContent='🌐 SohbetHane\'de paylaş';
     btn.className='privacy-toggle pub';
     btn.style.cursor='pointer';
   } else {
-    btn.textContent='🔒 Sadece bende';
+    btn.textContent='🔒 Sadece ben';
     btn.className='privacy-toggle';
     btn.style.cursor='pointer';
   }
@@ -6412,7 +6414,7 @@ async function buildPostEl(post){
         <button class="unblur-btn" onclick="unblurPost('${post.id}')">🔓 Buzlanmayı Devre Dışı Bırak</button>
       </div>
       ${displayMetin?`<div class="post-text" style="font-size:.9rem;line-height:1.55;margin-bottom:.5rem;white-space:pre-wrap;word-break:break-word">${escHtml(displayMetin)}</div>`:''}
-      <div class="post-media-wrap">${mediaHtml}</div>
+      <div class="post-media-box"><div class="post-media-wrap">${mediaHtml}</div>${(isOnsekiz&&mediaHtml)?'<span class="post-18-badge">🔞 +18</span>':''}</div>
     </div>
     <div class="post-actions">
       <div class="rx-bar" id="rx-post-${post.id}"></div>
@@ -6573,12 +6575,12 @@ async function createPost(){
       }catch(te){}
     }
     const insertData={kullanici_id:S.user.id,metin:finalText,medya_url,medya_tip,medya_adi,genel:_postGenel||false};
-    if(_postIkiliTunelId) insertData.ikili_tunel_id=_postIkiliTunelId;
+    if(_postIkiliTunelId&&!_tunelOnlyMe) insertData.ikili_tunel_id=_postIkiliTunelId;
     const {error}=await sb.from('gonderiler').insert(insertData);
     if(error) throw error;
     if(document.getElementById('post-input')) document.getElementById('post-input').value='';
     clearPostMedia();
-    if(_postOnsekiz){ _postOnsekiz=false; const ob=document.getElementById('post-onsekiz-btn'); if(ob) ob.classList.remove('on'); const lbl=document.getElementById('onsekiz-label'); if(lbl){lbl.textContent='Bu gönderide yetişkinlere yönelik içerik var mı?';lbl.style.color='var(--txt2)';} }
+    if(_postOnsekiz){ _postOnsekiz=false; const ob=document.getElementById('post-onsekiz-btn'); if(ob){ ob.classList.remove('on'); ob.textContent='🔞 +18'; } const lbl=document.getElementById('onsekiz-label'); if(lbl){lbl.textContent='Bu gönderide yetişkinlere yönelik içerik var mı?';lbl.style.color='var(--txt2)';} }
     toast('Gönderi paylaşıldı! 🎉','success');
     loadFeed(true);
   } catch(e){toast(e.message||'Paylaşım başarısız','error');}
