@@ -4517,8 +4517,8 @@ function renderFileContent(m){
         </div>
       </div>
       ${captionHtml}
-      <div style="display:flex;align-items:center;gap:.5rem;margin-top:.3rem">
-        <span style="font-size:.72rem;color:var(--txt2);flex:1">${escHtml(name)} · ${size}</span>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-top:.3rem;justify-content:flex-end">
+        <span style="flex:1"></span>
         <button class="msg-file-dl" onclick="downloadFile('${m.id}')">⬇️ İndir</button>
       </div>
     </div>`;
@@ -4531,7 +4531,7 @@ function renderFileContent(m){
       <div class="msg-video-loading" id="vidload_${m.id}">⏳ Video şifresi çözülüyor...</div>
       ${captionHtml}
       <div style="display:flex;align-items:center;gap:.5rem;margin-top:.2rem">
-        <span style="font-size:.72rem;color:var(--txt2);flex:1">${escHtml(name)} · ${size}</span>
+        <span style="flex:1"></span>
         <button class="msg-file-dl" onclick="downloadFile('${m.id}')">⬇️ İndir</button>
       </div>
     </div>`;
