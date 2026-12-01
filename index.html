@@ -4536,7 +4536,7 @@ async function sendTextMessage(text, overrideRoom){
       const _tgtLang = (op?.dil_secildi && op.dil) ? op.dil : _targetLang;
       if(_autoSendTranslate && _myLang && _tgtLang && _myLang !== _tgtLang){
         try{
-          const translated = await myMemoryTranslate(text, _myLang, _tgtLang);
+          const translated = await myMemoryTranslate(text, 'autodetect', _tgtLang);
           if(translated && translated !== text) sendText = translated;
         }catch(te){ /* silently ignore translation errors */ }
       }
@@ -6270,7 +6270,7 @@ async function createPost(){
     let finalText = _postOnsekiz ? '[🔞] '+(text||'') : (text||null);
     if(finalText && _autoSendTranslate && _myLang && _targetLang && _myLang!==_targetLang){
       try{
-        const translated = await myMemoryTranslate(finalText, _myLang, _targetLang);
+        const translated = await myMemoryTranslate(finalText, 'autodetect', _targetLang);
         if(translated && translated!==finalText) finalText=translated;
       }catch(te){}
     }
