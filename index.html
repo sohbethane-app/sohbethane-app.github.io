@@ -1010,6 +1010,14 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 #messages,.msg-bubble,.msg-bubble *{-webkit-user-select:text;user-select:text}
 .msg-bubble{-webkit-touch-callout:default}
 .msg-more-btn,.msg-translate-btn,.msg-meta button{-webkit-user-select:none;user-select:none}
+
+.room-item{flex-wrap:wrap}
+.room-actions{flex:0 0 100%;display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.15rem;padding-left:calc(42px + .7rem)}
+.ra-btn{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:var(--txt);border-radius:999px;padding:.22rem .65rem;font-size:.72rem;font-weight:600;cursor:pointer;transition:transform .12s,background .12s;white-space:nowrap}
+.ra-btn:hover{background:rgba(255,255,255,.16);transform:translateY(-1px)}
+.ra-follow{background:linear-gradient(135deg,#7c5cff,#c2208f);border-color:transparent;color:#fff}
+.ra-follow.on{background:rgba(63,185,80,.18);border-color:#3fb950;color:#3fb950}
+.room-item.active .ra-follow.on{color:#fff;border-color:#fff}
 </style>
 </head>
 <body>
@@ -4037,6 +4045,7 @@ async function renderRoomList(rooms){
     list.innerHTML+=`<div class="empty-state"><span class="icon">${emptyIcons[tab]||'💬'}</span><p>${emptyTexts[tab]||'Boş'}</p></div>`;
   }
   // Yardımcı: oda öğesi oluştur
+  try{ await _loadFollowSet(); }catch(_){}
   const buildRoomEl = async (r, extraClass='', fromKasa=false) => {
     const el = document.createElement('div');
     el.className='room-item'+(S.currentRoom?.id===r.id?' active':'')+( extraClass?' '+extraClass:'');
@@ -4094,7 +4103,12 @@ async function renderRoomList(rooms){
         <div class="room-time">${r._lastMsg?fmtTime(r._lastMsg.olusturma_tarihi):''}</div>
         ${(r._unread>0&&S.currentRoom?.id!==r.id)?`<div class="unread-badge">${r._unread>99?'99+':r._unread}</div>`:''}
       </div>
-      <button class="room-ctx-btn" title="Seçenekler" onclick="showRoomMenu(event,'${r.id}',${fromKasa})">⋮</button>`;
+      <button class="room-ctx-btn" title="Seçenekler" onclick="showRoomMenu(event,'${r.id}',${fromKasa})">⋮</button>
+      ${(r.tur==='dm'&&r._otherUserId)?`<div class="room-actions" onclick="event.stopPropagation()">
+        <button class="ra-btn ra-follow${_followSet.has(r._otherUserId)?' on':''}" data-uid="${r._otherUserId}" onclick="roomFollow('${r._otherUserId}',this)">${_followSet.has(r._otherUserId)?'✓ Takiptesin':'➕ Takip Et'}</button>
+        <button class="ra-btn" onclick="viewUserFeed('${r._otherUserId}')">📰 Zaman Tüneli</button>
+        <button class="ra-btn" onclick="roomIkili('${r._otherUserId}')">🔗 İkili Tünel</button>
+      </div>`:''}`;
     return el;
   };
   // Normal odaları ekle
@@ -4124,6 +4138,31 @@ async function renderRoomList(rooms){
   // Render online dots after list is built
   setTimeout(renderOnlineDots, 50);
 }
+// ===== Sohbet kartındaki hızlı butonlar =====
+let _followSet=new Set(), _followSetLoaded=false;
+async function _loadFollowSet(){
+  if(_followSetLoaded||!S.user) return; _followSetLoaded=true;
+  try{
+    const {data}=await sb.rpc('takip_listesi',{p_id:S.user.id});
+    _followSet=new Set((data||[]).map(x=>x.id));
+    document.querySelectorAll('.ra-follow').forEach(b=>_paintRaFollow(b));
+  }catch(e){ _followSetLoaded=false; }
+}
+function _paintRaFollow(b){ const on=_followSet.has(b.dataset.uid); b.classList.toggle('on',on); b.textContent=on?'✓ Takiptesin':'➕ Takip Et'; }
+async function roomFollow(uid,btn){
+  btn.disabled=true; const on=_followSet.has(uid);
+  const {error}=await sb.rpc(on?'takip_birak':'takip_et',{p_id:uid});
+  btn.disabled=false;
+  if(error){ toast(error.message||'İşlem başarısız','error'); return; }
+  if(on) _followSet.delete(uid); else _followSet.add(uid);
+  document.querySelectorAll(`.ra-follow[data-uid="${uid}"]`).forEach(_paintRaFollow);
+  toast(on?'Takip bırakıldı':'Takip edildi ✓','success');
+}
+async function roomIkili(uid){
+  const b=document.getElementById('pm-ikili-tunel-btn'); if(b) b.dataset.uid=uid;
+  await openIkiliTunel();
+}
+
 async function openRoom(room){
   // Check local password lock
   const lockHash = localStorage.getItem('conv_lock_'+room.id);
