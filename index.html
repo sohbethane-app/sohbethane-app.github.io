@@ -6515,7 +6515,7 @@ function autoTrNode(srcEl,outEl,onShown){
   if(!_feedAutoTr()||!srcEl||!outEl) return;
   const txt=(srcEl.textContent||'').trim(); if(txt.length<3) return;
   const to=_myLang||'tr'; const key=to+'|'+txt;
-  const show=(out,eng)=>{ outEl.innerHTML='🌐 '+escHtml(out)+(eng?` <span style="opacity:.55;font-size:.72em">· ${eng}</span>`:''); outEl.style.display='block'; onShown&&onShown(); };
+  const show=(out,eng)=>{ outEl.innerHTML='🌐 '+escHtml(out); outEl.style.display='block'; onShown&&onShown(); };
   if(_ftCache.has(key)){ const c=_ftCache.get(key); if(c) show(c.out,c.eng); return; }
   _ftQ.push(async()=>{
     try{ const out=await myMemoryTranslate(txt,'autodetect',to); const eng=window._trEngine||'';
@@ -6540,7 +6540,7 @@ async function translatePost(postId, btn){
     const toLang = _myLang || 'tr';
     const out = await myMemoryTranslate(txt, 'autodetect', toLang);
     if(out && out !== txt){
-      trEl.innerHTML='🌐 '+escHtml(out)+(window._trEngine?` <span style="opacity:.55;font-size:.72em">· ${window._trEngine}</span>`:'');
+      trEl.innerHTML='🌐 '+escHtml(out);
       trEl.style.display='block';
       btn.style.color='var(--acc2)';
       btn.textContent='🌐 Kapat';
@@ -8523,7 +8523,7 @@ async function myMemoryTranslate(text, from, to){
   return text;
 }
 function _trShow(trEl,out){
-  trEl.innerHTML='🌐 '+escHtml(out)+(window._trEngine?` <span style="opacity:.55;font-size:.72em">· ${window._trEngine}</span>`:'');
+  trEl.innerHTML='🌐 '+escHtml(out);
 }
 async function autoTranslateMsg(m){
   if(!_autoRecvTranslate&&!(_autoSendTranslate&&m&&m.gonderen_id===S.user.id)) return;
