@@ -1116,6 +1116,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
       <div id="my-avatar" class="room-avatar" style="width:32px;height:32px;font-size:.8rem"></div>
       <h2>SohbetHane</h2>
       <button id="davet-invite-btn" title="Davet linkini paylaş" onclick="toggleInviteLinkPopup()">🔗</button>
+      <button class="icon-btn" id="notif-btn" title="Bildirimler" onclick="openNotifs()" style="position:relative">🔔<span id="notif-badge" style="display:none;position:absolute;top:-2px;right:-2px;background:#ff4d6d;color:#fff;border-radius:999px;font-size:.62rem;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 3px"></span></button>
       <button class="icon-btn" title="Yeni sohbet" onclick="openModal('new-room-modal')">✏️</button>
       <button class="icon-btn" title="Davet" onclick="openModal('invite-modal')">✉️</button>
       <button class="icon-btn" title="Ayarlar" onclick="openModal('settings-modal');populateSettingsProfile()">⚙️</button>
@@ -1523,6 +1524,13 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   <div id="fm-list" style="max-height:50vh;overflow:auto"></div>
 </div>
 </div>
+<div class="modal-overlay" id="notif-modal">
+<div class="modal">
+  <div class="modal-header"><span class="modal-title">🔔 Bildirimler</span><button class="modal-close" onclick="closeModal('notif-modal')">✕</button></div>
+  <div id="notif-list" style="max-height:60vh;overflow:auto"></div>
+  <button class="btn btn-secondary btn-sm" style="margin-top:.6rem;width:100%" onclick="markNotifsRead()">✓ Hepsini okundu işaretle</button>
+</div>
+</div>
 <div class="modal-overlay" id="settings-modal">
 <div class="modal">
   <div class="modal-header"><span class="modal-title">⚙️ Ayarlar</span><button class="modal-close" onclick="closeModal('settings-modal')">✕</button></div>
@@ -1531,6 +1539,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     <button class="modal-tab" onclick="settingsTab('tema')">🎨 Tema</button>
     <button class="modal-tab" onclick="settingsTab('muted')">Sessize Alınanlar</button>
     <button class="modal-tab" onclick="settingsTab('blocked')">Engellediklerim</button>
+    <button class="modal-tab" onclick="settingsTab('hesap')">🧾 Hesap</button>
     <button class="modal-tab" id="admin-tab-btn" style="display:none" onclick="settingsTab('admin')">👑 Yönetici</button>
     <button class="modal-tab" id="lang-tab-btn" onclick="settingsTab('lang')">🌐 Çeviri</button>
   </div>
@@ -1628,6 +1637,14 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   </div>
   <div id="settings-blocked" style="display:none">
     <div id="blocked-list"><p class="text-muted">Engellenen kişi yok.</p></div>
+  </div>
+  <div id="settings-hesap" style="display:none">
+    <h4>📦 Verilerimi indir</h4>
+    <p style="font-size:.82rem;color:var(--txt2);line-height:1.5">Profilin, gönderilerin, yorumların ve sohbet mesajların (şifresi çözülmüş olarak) tek bir JSON dosyasına kaydedilir. Dosya yalnızca bu cihazda oluşur, kimseye gönderilmez.</p>
+    <button class="btn btn-secondary" id="export-btn" style="width:100%" onclick="exportMyData()">⬇️ Verilerimi indir</button>
+    <h4 style="margin-top:1.4rem;color:var(--danger)">🗑️ Hesabımı sil</h4>
+    <p style="font-size:.82rem;color:var(--txt2);line-height:1.5">Hesabın, profilin, gönderilerin ve yorumların silinir. Mesajların şifreli olduğu için geri getirilemez. <b>Bu işlem geri alınamaz.</b> Şifreni unuttuysan da yeni hesap açman gerekir: şifre mesaj anahtarlarını oluşturduğu için sıfırlanamaz.</p>
+    <button class="btn btn-danger" style="width:100%" onclick="deleteMyAccount()">Hesabımı kalıcı olarak sil</button>
   </div>
   <div id="settings-tema">
     <h4>🎨 Uygulama Teması</h4>
@@ -3529,6 +3546,7 @@ function _medyaButtons(){
 async function startApp(){
   try{ if(S.profile&&S.profile.yonetici) localStorage.setItem('sh_no_track','1'); }catch(e){}
   setTimeout(_medyaButtons,0);
+  setTimeout(()=>{try{initNotifs();}catch(e){}},1500);
   // Ülke/IP: oturum otomatik devam ettiğinde de (şifre girilmeden) güncelle; günde en fazla bir kez, ülke boşsa hemen
   try{
     const _gk='sh_geo_'+S.user.id, _today=new Date().toISOString().slice(0,10);
@@ -6120,12 +6138,12 @@ async function buildPostEl(post){
       <div class="post-author" style="cursor:pointer" onclick="viewUserFeed('${post.kullanici_id}')">
         <div style="font-weight:700;font-size:.9rem">${escHtml(name)}</div>
         <div style="display:flex;align-items:center;gap:.3rem;flex-wrap:wrap">
-          <span style="font-size:.73rem;color:var(--txt2)">${dateStr}</span>
+          <span style="font-size:.73rem;color:var(--txt2)">${dateStr}${post.duzenlendi?' · düzenlendi':''}</span>
           ${isOnsekiz?`<span class="post-privacy-label" style="background:rgba(248,81,73,.12);color:#f85149;border:1px solid rgba(248,81,73,.25);border-radius:6px;padding:.1rem .4rem;font-size:.7rem">🔞 +18</span>`:''}
           ${post.ikili_tunel_id?`<span class="post-privacy-label pub">🔗 İkili Tünel</span>`:post.genel?`<span class="post-privacy-label pub">🌐 Herkese açık</span>`:''}
         </div>
       </div>
-      ${canDelete?`<button class="icon-btn" onclick="deletePost('${post.id}',this)" title="Sil" style="font-size:.85rem;color:var(--danger)">🗑️</button>`:''}
+      ${post.kullanici_id===S.user?.id&&post.metin?`<button class="icon-btn" onclick="editPost('${post.id}')" title="Düzenle" style="font-size:.85rem">✏️</button>`:''}${canDelete?`<button class="icon-btn" onclick="deletePost('${post.id}',this)" title="Sil" style="font-size:.85rem;color:var(--danger)">🗑️</button>`:''}
     </div>
     <div class="post-blur-zone">
       <div class="post-unblur-overlay">
@@ -6320,6 +6338,95 @@ async function rxSet(kind,id,emoji){
   }catch(e){ toast('Tepki kaydedilemedi','error'); rxLoad(kind,id); }
 }
 
+// ===== Gönderi düzenleme =====
+async function editPost(postId){
+  const card=document.querySelector(`.post-card[data-post-id="${postId}"]`); const t=card?.querySelector('.post-text'); if(!t) return;
+  const cur=t.textContent; const hasPrefix=/^\[🔞\]/.test(''); 
+  const box=document.createElement('div');
+  box.innerHTML=`<textarea class="post-input" style="width:100%;min-height:80px">${escHtml(cur)}</textarea><div style="display:flex;gap:.4rem;margin-top:.3rem"><button class="btn btn-primary btn-sm" data-ok>Kaydet</button><button class="btn btn-secondary btn-sm" data-no>Vazgeç</button></div>`;
+  t.style.display='none'; t.after(box);
+  box.querySelector('[data-no]').onclick=()=>{box.remove();t.style.display='';};
+  box.querySelector('[data-ok]').onclick=async()=>{
+    let v=box.querySelector('textarea').value.trim(); if(!v){toast('Metin boş olamaz','error');return;}
+    if(card.classList.contains('blurred')||card.querySelector('.post-privacy-label[style*="248,81,73"]')) v='[🔞] '+v;
+    const {error}=await sb.from('gonderiler').update({metin:v,duzenlendi:true}).eq('id',postId);
+    if(error){toast('Kaydedilemedi','error');return;}
+    t.textContent=v.replace(/^\[🔞\]\s*/,''); box.remove(); t.style.display=''; toast('Güncellendi ✓','success');
+  };
+}
+
+// ===== Bildirimler =====
+async function updateNotifBadge(){
+  if(!S.user) return;
+  const {count}=await sb.from('bildirimler').select('id',{count:'exact',head:true}).eq('alici_id',S.user.id).eq('okundu',false);
+  const b=document.getElementById('notif-badge'); if(!b) return;
+  b.textContent=count>99?'99+':count; b.style.display=count>0?'block':'none';
+  return count||0;
+}
+let _notifPrev=-1;
+function initNotifs(){
+  if(!S.user||window._notifInit) return; window._notifInit=true;
+  const tick=async()=>{ const n=await updateNotifBadge(); if(_notifPrev>=0&&n>_notifPrev) toast('🔔 Yeni bildirim','success'); _notifPrev=n??0; };
+  tick(); setInterval(tick,60000);
+  try{ sb.channel('notif_'+S.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'bildirimler',filter:'alici_id=eq.'+S.user.id},()=>tick()).subscribe(); }catch(e){}
+}
+async function openNotifs(){
+  openModal('notif-modal');
+  const el=document.getElementById('notif-list'); el.innerHTML='<p class="text-muted">⏳ Yükleniyor...</p>';
+  const {data,error}=await sb.from('bildirimler').select('*').eq('alici_id',S.user.id).order('olusturma_tarihi',{ascending:false}).limit(50);
+  if(error||!data||!data.length){el.innerHTML='<p class="text-muted">Henüz bildirim yok.</p>';return;}
+  el.innerHTML='';
+  for(const n of data){
+    const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=escHtml(p?.goruntu_adi||p?.kullanici_adi||'Biri');
+    const txt=n.tur==='tepki'?`${nm} tepki verdi ${escHtml(n.ozet||'')}`:n.tur==='yorum'?`${nm} gönderine yorum yaptı: “${escHtml(n.ozet||'')}”`:`${nm} yorumuna cevap verdi: “${escHtml(n.ozet||'')}”`;
+    const d=document.createElement('div');
+    d.style.cssText='padding:.6rem .5rem;border-bottom:1px solid var(--brd);cursor:pointer;font-size:.85rem;line-height:1.4'+(n.okundu?';opacity:.6':';background:rgba(124,92,255,.08)');
+    d.innerHTML=`${txt}<div style="font-size:.72rem;color:var(--txt2);margin-top:.15rem">${fmtTime(n.olusturma_tarihi)}</div>`;
+    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); viewUserFeed(S.user.id); };
+    el.appendChild(d);
+  }
+}
+async function markNotifsRead(){
+  await sb.from('bildirimler').update({okundu:true}).eq('alici_id',S.user.id).eq('okundu',false);
+  updateNotifBadge(); openNotifs();
+}
+
+// ===== Hesap: veri indirme / silme =====
+async function exportMyData(){
+  const btn=document.getElementById('export-btn'); btn.disabled=true; btn.textContent='⏳ Hazırlanıyor...';
+  const uid=S.user.id, out={olusturma:new Date().toISOString(),profil:S.profile,gonderiler:[],yorumlar:[],sohbetler:[]};
+  const keep=S.currentRoom;
+  try{
+    out.gonderiler=(await sb.from('gonderiler').select('*').eq('kullanici_id',uid)).data||[];
+    out.yorumlar=(await sb.from('yorumlar').select('*').eq('kullanici_id',uid)).data||[];
+    for(const r of (S.rooms||[])){
+      const {data}=await sb.from('mesajlar').select('*').eq('oda_id',r.id).order('olusturma_tarihi').limit(5000);
+      S.currentRoom=r; const msgs=[];
+      for(const m of (data||[])){
+        let t=null; try{ t=await decryptMessage({...m}); }catch(e){}
+        if(t&&m.mesaj_tipi==='dosya'){ try{ t='[dosya] '+(JSON.parse(t).caption||''); }catch(e){} }
+        msgs.push({tarih:m.olusturma_tarihi,gonderen:m.gonderen_id===uid?'ben':m.gonderen_id,tip:m.mesaj_tipi||'metin',metin:t});
+      }
+      out.sohbetler.push({oda:r.isim||r._otherName||r.id,tur:r.tur,mesajlar:msgs});
+    }
+  }catch(e){ toast('Bazı veriler alınamadı','error'); }
+  S.currentRoom=keep;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+  a.download='sohbethane-verilerim.json'; document.body.appendChild(a); a.click(); a.remove();
+  btn.disabled=false; btn.textContent='⬇️ Verilerimi indir'; toast('Dosya indirildi ✓','success');
+}
+async function deleteMyAccount(){
+  if(S.profile?.yonetici){ toast('Yönetici hesabı buradan silinemez','error'); return; }
+  if(!confirm('Hesabın KALICI olarak silinecek. Mesajların geri getirilemez. Devam edilsin mi?')) return;
+  const u=prompt('Onaylamak için kullanıcı adını yaz: '+S.profile.kullanici_adi);
+  if(u!==S.profile.kullanici_adi){ toast('Kullanıcı adı eşleşmedi, iptal edildi'); return; }
+  const {error}=await sb.rpc('hesabimi_sil');
+  if(error){ toast(error.message||'Silinemedi','error'); return; }
+  try{ localStorage.clear(); }catch(e){}
+  try{ await sb.auth.signOut(); }catch(e){}
+  location.reload();
+}
+
 async function toggleComments(postId,btn){
   const box=document.getElementById('comments-'+postId);
   if(!box) return;
@@ -6336,16 +6443,29 @@ async function loadComments(postId){
   if(error||!comments){list.innerHTML='';return;}
   if(!comments.length){list.innerHTML='<div style="padding:.5rem;font-size:.8rem;color:var(--txt2)">Henüz yorum yok. İlk yorumu siz yapın!</div>';return;}
   list.innerHTML='';
-  for(const c of comments){
+  const ids=new Set(comments.map(c=>c.id));
+  const tops=comments.filter(c=>!c.ust_id||!ids.has(c.ust_id));
+  const ordered=[];
+  tops.forEach(t=>{ ordered.push([t,false]); comments.filter(c=>c.ust_id===t.id).forEach(r=>ordered.push([r,true])); });
+  for(const [c,isReply] of ordered){
     const p=await getProfile(c.kullanici_id);
     const name=p?.goruntu_adi||p?.kullanici_adi||'?';
     const canDel=c.kullanici_id===S.user?.id||S.profile?.yonetici;
+    const parentId=isReply?c.ust_id:c.id;
     const item=document.createElement('div');
     item.className='comment-item';
-    item.innerHTML=`<div class="comment-bubble"><span class="comment-author" style="font-weight:700;font-size:.8rem;color:var(--acc2);margin-right:.4rem">${escHtml(name)}</span><span class="comment-text" style="font-size:.85rem;line-height:1.4">${escHtml(c.metin)}</span><div class="rx-bar rx-small" id="rx-c-${c.id}"></div>${canDel?`<button onclick="deleteComment('${c.id}','${postId}')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.75rem;margin-left:.4rem;padding:0 .2rem;opacity:.7">✕</button>`:''}</div>`;
+    if(isReply) item.style.marginLeft='1.6rem';
+    item.innerHTML=`<div class="comment-bubble"><span class="comment-author" style="font-weight:700;font-size:.8rem;color:var(--acc2);margin-right:.4rem">${escHtml(name)}</span><span class="comment-text" style="font-size:.85rem;line-height:1.4">${escHtml(c.metin)}</span><div class="rx-bar rx-small" id="rx-c-${c.id}"></div><button onclick="replyToComment('${postId}','${parentId}','${escHtml(name).replace(/'/g,"")}')" style="background:none;border:none;color:var(--txt2);cursor:pointer;font-size:.72rem;padding:0 .2rem;margin-top:.2rem">↩ Cevapla</button>${canDel?`<button onclick="deleteComment('${c.id}','${postId}')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.75rem;margin-left:.4rem;padding:0 .2rem;opacity:.7">✕</button>`:''}</div>`;
     list.appendChild(item);
     rxLoad('c',c.id);
   }
+}
+const _cReply={};
+function replyToComment(postId,parentId,name){
+  _cReply[postId]=parentId;
+  const inp=document.getElementById('comment-input-'+postId); if(!inp) return;
+  inp.placeholder='↩ '+name+' kişisine cevap yaz… (iptal: boş bırak)';
+  inp.focus();
 }
 
 async function addComment(postId){
@@ -6354,7 +6474,7 @@ async function addComment(postId){
   if(!text) return;
   input.disabled=true;
   try{
-    await sb.from('yorumlar').insert({gonderi_id:postId,kullanici_id:S.user.id,metin:text});
+    { const row={gonderi_id:postId,kullanici_id:S.user.id,metin:text}; if(_cReply[postId]) row.ust_id=_cReply[postId]; const {error:_ce}=await sb.from('yorumlar').insert(row); if(_ce) throw _ce; delete _cReply[postId]; input.placeholder='Yorum yaz...'; }
     input.value='';
     // Update count in UI
     const card=document.querySelector(`.post-card[data-post-id="${postId}"]`);
@@ -7022,7 +7142,7 @@ async function deleteUser(uid){
 // SETTINGS TABS
 // ============================================================
 function settingsTab(tab){
-  ['profile','tema','muted','blocked','admin','lang'].forEach(t=>{const el=document.getElementById('settings-'+t);if(el) el.style.display=t===tab?'block':'none';});
+  ['profile','tema','muted','blocked','hesap','admin','lang'].forEach(t=>{const el=document.getElementById('settings-'+t);if(el) el.style.display=t===tab?'block':'none';});
   document.querySelectorAll('#settings-modal .modal-tab').forEach(b=>b.classList.remove('active'));
   event?.target?.classList.add('active');
   if(tab==='lang') populateLangSelects();
