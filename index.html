@@ -4367,6 +4367,17 @@ function renderMessages(msgs){
     incoming.slice(-10).forEach((m,i)=>setTimeout(()=>autoTranslateMsg(m),i*120));
   }
 }
+// Karşı taraf bir mesaj yazdıysa, ondan önceki mesajlarımı görmüş demektir → ✓✓ yeşil
+function _markMySeenUpTo(upTo){
+  if(!S.currentRoom||S.currentRoom.tur!=='dm'||!upTo) return;
+  S.messages.forEach(m=>{
+    if(m.gonderen_id===S.user.id&&!m._seen&&m.olusturma_tarihi&&new Date(m.olusturma_tarihi)<=upTo){
+      m._seen=true;
+      const tk=document.getElementById('msg_'+m.id)?.querySelector('.msg-ticks');
+      if(tk&&!tk.classList.contains('seen')){ tk.textContent='✓✓'; tk.classList.add('seen'); }
+    }
+  });
+}
 function scrollChatBottom(){
   const c=document.getElementById('messages'); if(!c) return;
   const go=()=>{ c.scrollTop=c.scrollHeight; };
@@ -4375,6 +4386,7 @@ function scrollChatBottom(){
 }
 function appendMessageEl(m, container, lastDate, setDate){
   if(m&&m.gonderen_id===S.user?.id&&container&&container.id==='messages') setTimeout(scrollChatBottom,0);
+  if(m&&m.gonderen_id!==S.user?.id&&m.olusturma_tarihi&&container&&container.id==='messages') setTimeout(()=>_markMySeenUpTo(new Date(m.olusturma_tarihi)),0);
   if(m&&m.oda_id) _roomTypingEnd(m.oda_id);
   if(m&&m.gonderen_id!==S.user?.id){ try{_hideTyping();}catch(e){} }
   const own = m.gonderen_id===S.user.id;
@@ -4387,6 +4399,7 @@ function appendMessageEl(m, container, lastDate, setDate){
   const wrap=document.createElement('div');
   wrap.className='msg-wrap '+(own?'own':'other');
   wrap.dataset.msgId=m.id;
+  wrap.id='msg_'+m.id;
   // Avatar (only for others in group)
   let avatarHtml='';
   if(!own&&S.currentRoom?.tur!=='dm'){
