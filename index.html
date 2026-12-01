@@ -1251,6 +1251,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
           <span id="lang-auto-badge" class="lang-auto-badge" style="display:none">OTO</span>
         </button>
         <span style="font-size:.7rem;color:var(--txt2)">otomatik çeviri</span>
+        <button class="lang-indicator-btn" id="unc-btn" onclick="toggleUncensored()" title="Sansürsüz çeviri (+18)" style="margin-left:.4rem">🔞 <span id="unc-lbl">Sansürsüz: kapalı</span></button>
       </div>
     </div>
     <div id="emoji-panel">
@@ -4606,6 +4607,24 @@ function _showTyping(roomId,name){
   const sub=document.getElementById('chat-header-sub'); if(sub){ if(!sub.dataset.old) sub.dataset.old=sub.textContent; sub.textContent='✍️ yazıyor...'; }
   clearTimeout(S.typing[roomId]); S.typing[roomId]=setTimeout(()=>_hideTyping(),3500);
 }
+// ===== Sansürsüz çeviri modu (+18) =====
+let _uncTr=false; try{ _uncTr=localStorage.getItem('sh_unc_tr')==='1'; }catch(e){}
+function _uncUI(){
+  const b=document.getElementById('unc-btn'), l=document.getElementById('unc-lbl'); if(!b||!l) return;
+  l.textContent=_uncTr?'Sansürsüz: açık':'Sansürsüz: kapalı';
+  b.style.color=_uncTr?'#ff6b81':''; b.style.borderColor=_uncTr?'#ff6b81':'';
+}
+function toggleUncensored(){
+  if(!_uncTr){
+    if(!confirm('🔞 SANSÜRSÜZ ÇEVİRİ\n\nBu mod açık sözlü ifadeleri yumuşatmadan çevirmeye çalışır ve yalnızca +18 sohbetlerde, karşılıklı rızayla ve yetişkinler arasında kullanım içindir.\n\nBu içeriği kullanmak için 18 yaşından büyük olduğunu onaylıyorsun. Karşı tarafı rahatsız etmek veya taciz için kullanılamaz.\n\nAçılsın mı?')) return;
+    _uncTr=true;
+  } else _uncTr=false;
+  try{ localStorage.setItem('sh_unc_tr',_uncTr?'1':'0'); }catch(e){}
+  _uncUI();
+  toast(_uncTr?'🔞 Sansürsüz çeviri açık — yalnızca +18 sohbetlerde, yetişkinler arası kullan':'Sansürsüz çeviri kapalı','info');
+}
+setTimeout(_uncUI,800);
+
 const _rtTimers={};
 function _roomTyping(roomId,name){
   _showTyping(roomId,name);
@@ -8143,7 +8162,8 @@ function toggleLangQuick(){
 function _trBad(src,out,detected,to){
   if(!out||!out.trim()) return true;
   if(/\*{3,}|\[(redacted|censored)\]|MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID (LANGUAGE|TARGET)|PLEASE SELECT TWO DISTINCT/i.test(out)) return true;
-  if(src.length>25 && out.length<src.length*0.25) return true;
+  if(src.length>25 && out.length<src.length*(_uncTr?0.4:0.25)) return true;
+  if(_uncTr && /(\w)\1{0,}\*+\w|\w\*{2,}|\*\*|\[\s*(?:profanity|explicit|nsfw)\s*\]/i.test(out)) return true;
   if(out.trim()===src.trim() && detected && detected!==to) return true;
   return false;
 }
@@ -8172,8 +8192,8 @@ async function myMemoryTranslate(text, from, to){
       if(!_trBad(text,d.translation,det,to)){ window._trEngine='Lingva'; return d.translation; }
     }catch(_){}
   }
-  // 3) MyMemory (yedek, kalite düşük olabilir)
-  try{
+  // 3) MyMemory (yedek, kalite düşük olabilir) — sansürsüz modda kapalı: yumuşatılmış/bozuk çıktı verebilir
+  if(!_uncTr) try{
     const r2=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0,450))}&langpair=${sl==='auto'?'autodetect':sl}|${to}`);
     const d2=await r2.json(); const out2=d2.responseData?.translatedText;
     if(!_trBad(text,out2,det,to)){ window._trEngine='MyMemory'; return out2; }
