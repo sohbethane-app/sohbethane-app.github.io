@@ -4771,7 +4771,7 @@ async function sendTextMessage(text, overrideRoom){
     }catch(_){}
     // Broadcast to room channel so other party gets instant notification (bypasses RLS)
     // Include msg_id so receiver can fetch the exact message instead of just latest
-    try{const bc=S.bcChannels?.[room.id];if(bc)bc.send({type:'broadcast',event:'msg',payload:{from:S.user.id,oda_id:room.id,msg_id:ins?.id}});}catch(_){}
+    _bcMsg(room.id,ins?.id);
     cancelReply();
     if(S.tekGorun) toggleTekGorun();
   } catch(e){
@@ -4797,6 +4797,8 @@ function inputKeyDown(e){
     else if(!_enterToSend && e.shiftKey){ e.preventDefault(); sendMessage(); }
   }
 }
+const _DEV_ID=Math.random().toString(36).slice(2);
+function _bcMsg(roomId,msgId){ try{ const bc=S.bcChannels?.[roomId]; if(bc) bc.send({type:'broadcast',event:'msg',payload:{from:S.user.id,oda_id:roomId,msg_id:msgId,dev:_DEV_ID}}); }catch(_){} }
 let _typLast=0;
 async function sendTyping(){
   if(!S.currentRoom) return;
@@ -4932,8 +4934,10 @@ function subscribeRooms(){
     const bcCh=sb.channel('room_bc_'+room.id)
       .on('broadcast',{event:'typing'},({payload})=>{ if(payload&&payload.uid!==S.user.id) _roomTyping(room.id,payload.name||'Biri'); })
       .on('broadcast',{event:'msg'},async({payload})=>{
-        const{from,oda_id,msg_id}=payload||{};
-        if(!from||from===S.user.id) return;
+        const{from,oda_id,msg_id,dev}=payload||{};
+        if(!from) return;
+        const mine=(from===S.user.id);          // aynı hesabın BAŞKA cihazından gelen mesaj
+        if(mine&&dev===_DEV_ID) return;         // bu cihazın kendi mesajı zaten ekranda
         const r=S.rooms.find(r=>r.id===oda_id);
         if(!r) return;
         const name=S.profiles[from]?.goruntu_adi||S.profiles[from]?.kullanici_adi||'Biri';
@@ -4963,7 +4967,7 @@ function subscribeRooms(){
               r._lastMsg=lm;
             }
           }
-          if(document.hidden&&_dedupNotify(r)){
+          if(!mine&&document.hidden&&_dedupNotify(r)){
             r._unread=(r._unread||0)+1;
             renderRoomList(S.rooms);
             notifyMsg(r,name);
@@ -4972,7 +4976,7 @@ function subscribeRooms(){
           // Inactive room: update preview + unread count
           const msgs=await fetchMsg();
           if(msgs[0]) r._lastMsg=msgs[0];
-          if(_dedupNotify(r)){
+          if(mine){ renderRoomList(S.rooms); } else if(_dedupNotify(r)){
             r._unread=(r._unread||0)+1;
             renderRoomList(S.rooms);
             notifyMsg(r,name);
@@ -5413,8 +5417,9 @@ async function sendFileDirectly(file, caption){
       const {enc:ge,iv:gi}=await aesEncrypt(gk,keyMeta);
       row={...row,enc:ge,iv:gi};
     }
-    const {error}=await sb.from('mesajlar').insert(row);
+    const {data:_fi,error}=await sb.from('mesajlar').insert(row).select('id').single();
     if(error) throw error;
+    _bcMsg(room.id,_fi?.id);
     toast('Dosya gönderildi ✓','success');
     await loadMessages(room.id);
     return true;
@@ -5859,7 +5864,8 @@ async function sendVoice(blob, mimeType){
       const {enc:ge,iv:gi}=await aesEncrypt(gk,keyMeta);
       row={...row,enc:ge,iv:gi};
     }
-    await sb.from('mesajlar').insert(row);
+    const {data:_vi}=await sb.from('mesajlar').insert(row).select('id').single();
+    _bcMsg(room.id,_vi?.id);
     toast('Ses mesajı gönderildi','success');
     await loadMessages(room.id);
   } catch(e){ toast('Ses gönderilemedi: '+e.message,'error'); }
