@@ -4446,6 +4446,26 @@ function _notifUI(){
   const st=g('nt-perm'); if(st) st.textContent=!('Notification' in window)?'desteklenmiyor':Notification.permission==='granted'?'✓ izin verildi':Notification.permission==='denied'?'✕ engellendi (tarayıcı ayarlarından aç)':'izin istenmedi';
 }
 
+// ===== Otomatik güncelleme: yeni sürüm yayınlanınca açık sayfa kendini yeniler (kullanıcı bir şey yapmaz) =====
+(function(){
+  let h0=null, waiting=false;
+  const sig=t=>{ let h=0; for(let i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))|0; return h; };
+  const fetchSig=async()=>{ const r=await fetch('/index.html?_='+Date.now(),{cache:'no-store'}); if(!r.ok) throw 0; return sig(await r.text()); };
+  const idle=()=>{
+    const a=document.activeElement; if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&a.value&&a.type!=='checkbox') return false;
+    if(document.querySelector('.modal-overlay.open')) return false;
+    if(typeof _pendingPasteFile!=='undefined'&&_pendingPasteFile) return false;
+    if(typeof _postFileData!=='undefined'&&_postFileData) return false;
+    const pi=document.getElementById('post-input'); if(pi&&pi.value) return false;
+    return true;
+  };
+  const apply=()=>{ if(idle()) location.reload(); else if(!waiting){ waiting=true; try{ toast('Yeni sürüm hazır — yazını bitirince otomatik yenilenecek','info'); }catch(_){} setTimeout(()=>{waiting=false;apply();},20000); } };
+  const check=async()=>{ try{ const h=await fetchSig(); if(h0===null){ h0=h; return; } if(h!==h0) apply(); }catch(_){} };
+  setTimeout(check,4000); setInterval(check,90000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+  window.addEventListener('focus',check);
+})();
+
 function _markMySeenUpTo(upTo){
   if(!S.currentRoom||S.currentRoom.tur!=='dm'||!upTo) return;
   S.messages.forEach(m=>{

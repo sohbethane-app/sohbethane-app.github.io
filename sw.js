@@ -1,8 +1,8 @@
 // SohbetHane servis çalışanı: ağ öncelikli (güncel sürüm her zaman gelir), çevrimdışıyken önbellekten açar.
-const CACHE='sohbethane-shell-v2';
+const CACHE='sohbethane-shell-v3';
 const SHELL=['/','/index.html','/favicon.svg','/icons/icon-192.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{})).then(()=>self.skipWaiting())); });
-self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
+self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:'window'})).then(cs=>cs.forEach(c=>{ try{ c.navigate(c.url); }catch(_){} }))); });
 self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
   const u=new URL(req.url); if(u.origin!==location.origin) return;          // Supabase, CDN vb. dokunma
