@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202a">
+<meta name="sh-build" content="20261202b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1061,6 +1061,15 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .sec-badge{position:absolute;top:2px;right:6px;background:#ff4d6d;color:#fff;border-radius:999px;font-size:.62rem;font-weight:700;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px;box-shadow:0 1px 4px rgba(0,0,0,.4);pointer-events:none}
 .tunel-subtab{position:relative}
 .tunel-subtab .sec-badge{top:0;right:2px}
+
+.pks-open{width:100%;background:linear-gradient(135deg,rgba(255,90,110,.28),rgba(194,32,143,.28));border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:.6rem .8rem;font-size:.9rem;font-weight:700;cursor:pointer;text-align:left}
+#poke-sheet{display:none;position:fixed;inset:0;z-index:99998;background:var(--bg);flex-direction:column;overflow:hidden}
+.pk-sh-head{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1rem;border-bottom:1px solid var(--brd);font-size:1.05rem;color:var(--txt);position:sticky;top:0;background:var(--bg)}
+.pk-sh-x{background:var(--bg3);border:1px solid var(--brd);color:var(--txt);border-radius:50%;width:36px;height:36px;font-size:1rem;cursor:pointer}
+.pk-sh-grid{flex:1;overflow-y:auto;padding:1rem;display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem;align-content:start}
+.pk-sh-chip{display:flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--txt);border-radius:14px;padding:.85rem .8rem;font-size:.95rem;font-weight:600;cursor:pointer;text-align:left}
+.pk-sh-chip .e{font-size:1.4rem}
+.pk-sh-chip:active{background:rgba(255,90,110,.25)}
 </style>
 </head>
 <body>
@@ -4316,7 +4325,8 @@ async function openRoom(room){
 // ============================================================
 async function loadMessages(roomId){
   document.getElementById('messages').innerHTML='<div class="empty-state"><span style="font-size:1.5rem">⏳</span></div>';
-  let {data:msgs} = await sb.from('mesajlar').select('*').eq('oda_id',roomId).eq('silindi',false).order('olusturma_tarihi',{ascending:true}).limit(100);
+  let {data:msgs} = await sb.from('mesajlar').select('*').eq('oda_id',roomId).eq('silindi',false).order('olusturma_tarihi',{ascending:false}).limit(150);
+  if(msgs) msgs=msgs.slice().reverse();   // en yeni 150 mesaj, eskiden yeniye
   if(!msgs){ document.getElementById('messages').innerHTML=''; return; }
   try{
     const [mm,hh]=await Promise.all([
@@ -8822,26 +8832,49 @@ async function chooseNativeLang(code){
 // ── Sürekli görünen dürt şeridi (yalnızca DM) ────────────────
 const POKE_STRIP_MAIN=['Günlük Hayat','Duygusal','Dini İnanç','Felsefe','Flört','Şehvet','Romantik','Özlem'];
 let _pokeStripMore=false;
+function _pokeMobile(){ return window.innerWidth<=640; }
 function renderPokeStrip(isDM){
   const el=document.getElementById('poke-strip'); if(!el) return;
   const byLabel={}; POKE_TOPICS.forEach(t=>byLabel[t.label]=t);
   const chip=function(t){ return '<button type="button" class="pks-chip" data-l="'+escHtml(t.label)+'">'+escHtml(t.emoji)+' '+escHtml(_tUI(t.label))+'</button>'; };
+  if(_pokeMobile()){
+    // Telefon: tek dokunuşla tam sayfa konu listesi
+    el.innerHTML='<button type="button" class="pks-open" data-open="1">👉 '+escHtml(_tUI('Dürt'))+' — '+escHtml(_tUI('konu seç'))+' <span style="opacity:.7">▸</span></button>';
+    el.style.display='block'; return;
+  }
   const main=POKE_STRIP_MAIN.map(function(l){return byLabel[l];}).filter(Boolean);
   const rest=POKE_TOPICS.filter(function(t){return POKE_STRIP_MAIN.indexOf(t.label)<0;});
   el.innerHTML='<div class="pks-row"><span class="pks-title">👉 '+escHtml(_tUI('Dürt'))+'</span><div class="pks-chips">'+main.map(chip).join('')+'</div><button type="button" class="pks-chip pks-more" data-more="1">'+escHtml(_tUI('Diğer'))+' '+(_pokeStripMore?'▴':'▾')+'</button></div>'
     +(_pokeStripMore?'<div class="pks-rest">'+rest.map(chip).join('')+'</div>':'');
   el.style.display='block';
 }
-document.addEventListener('click',function(e){
-  const b=e.target.closest&&e.target.closest('#poke-strip button'); if(!b) return;
-  if(b.dataset.more){ _pokeStripMore=!_pokeStripMore; renderPokeStrip(true); return; }
-  const t=POKE_TOPICS.find(function(x){return x.label===b.dataset.l;}); if(!t) return;
+function openPokeSheet(){
+  let sh=document.getElementById('poke-sheet');
+  if(!sh){ sh=document.createElement('div'); sh.id='poke-sheet'; document.body.appendChild(sh); }
+  const all=POKE_STRIP_MAIN.map(function(l){return POKE_TOPICS.find(function(t){return t.label===l;});}).filter(Boolean)
+    .concat(POKE_TOPICS.filter(function(t){return POKE_STRIP_MAIN.indexOf(t.label)<0;}));
+  sh.innerHTML='<div class="pk-sh-head"><b>👉 '+escHtml(_tUI('Konu seç'))+'</b><button type="button" class="pk-sh-x" onclick="closePokeSheet()">✕</button></div><div class="pk-sh-grid">'
+    +all.map(function(t){ return '<button type="button" class="pk-sh-chip" data-l="'+escHtml(t.label)+'"><span class="e">'+escHtml(t.emoji)+'</span><span>'+escHtml(_tUI(t.label))+'</span></button>'; }).join('')+'</div>';
+  sh.style.display='flex';
+}
+function closePokeSheet(){ const sh=document.getElementById('poke-sheet'); if(sh) sh.style.display='none'; }
+function _pokeChoose(label){
+  const t=POKE_TOPICS.find(function(x){return x.label===label;}); if(!t) return;
   _psPreviewTopic=t.label; _psRefreshStarters(true);
   if(!S.currentRoom||S.currentRoom.tur!=='dm'){ toast(_tUI('Dürtmek için önce birebir bir sohbet aç 💬'),'info'); return; }
   const panel=document.getElementById('poke-panel');
   if(panel&&!panel.classList.contains('open')) togglePokePanel();
   openPokeSub(t.emoji,t.label);
+}
+document.addEventListener('click',function(e){
+  const sc=e.target.closest&&e.target.closest('#poke-sheet .pk-sh-chip');
+  if(sc){ closePokeSheet(); _pokeChoose(sc.dataset.l); return; }
+  const b=e.target.closest&&e.target.closest('#poke-strip button'); if(!b) return;
+  if(b.dataset.open){ openPokeSheet(); return; }
+  if(b.dataset.more){ _pokeStripMore=!_pokeStripMore; renderPokeStrip(true); return; }
+  _pokeChoose(b.dataset.l);
 });
+window.addEventListener('resize',function(){ try{ if(S&&S.currentRoom) renderPokeStrip(S.currentRoom.tur==='dm'); }catch(_){} });
 
 // ── Sağ profil paneli (geniş ekran, DM) ─────────────────────
 function _ccFlag(cc){ if(!cc||cc.length!==2) return '🌍'; try{ return String.fromCodePoint(...cc.toUpperCase().split('').map(c=>127397+c.charCodeAt(0))); }catch(e){ return '🌍'; } }
@@ -9070,7 +9103,7 @@ function _psOpenAll(){
 
 (function(){ const _a=applyI18n; applyI18n=function(){ const v=_a.apply(this,arguments); try{ const pb=document.getElementById('poke-btn'); if(pb){ pb.textContent='👉 '+_tUI('Dürt'); pb.title=_tUI('Özel konu için dürt'); } const pt=document.getElementById('poke-panel-title'); if(pt) pt.textContent='👉 '+_tUI('Özel Konu Talebi — Dürt'); const pf=document.getElementById('poke-send-final-btn'); if(pf) pf.textContent='👉 '+_tUI('Dürt Et'); }catch(e){} try{ if(typeof renderPokeStrip==='function'&&document.getElementById('poke-strip')&&S&&S.user) renderPokeStrip(!!(S.currentRoom&&S.currentRoom.tur==='dm')); }catch(e){} return v; }; })();
 
-setInterval(function(){ try{ const el=document.getElementById('poke-strip'); const app=document.getElementById('app-screen'); if(el&&app&&getComputedStyle(app).display!=='none'&&S&&S.user&&!el.querySelector('.pks-chip')) renderPokeStrip(!!(S.currentRoom&&S.currentRoom.tur==='dm')); }catch(e){} },2500);
+setInterval(function(){ try{ const el=document.getElementById('poke-strip'); const app=document.getElementById('app-screen'); if(el&&app&&getComputedStyle(app).display!=='none'&&S&&S.user&&!el.querySelector('.pks-chip,.pks-open')) renderPokeStrip(!!(S.currentRoom&&S.currentRoom.tur==='dm')); }catch(e){} },2500);
 
 setInterval(function(){ try{ renderOnlineDots(); }catch(e){} },60000);
 </script>
