@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202e">
+<meta name="sh-build" content="20261202f">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -8535,33 +8535,71 @@ function _trBad(src,out,detected,to){
   if(out.trim()===src.trim() && detected && detected!==to) return true;
   return false;
 }
-// Sansürsüz mod: Google tek/kısa argo kelimeleri yumuşatır ("ngentot"→"lanet"). Kısa mesajlarda gerçek anlamı veren argo sözlüğü.
+// Sansürsüz mod: Google tek/kısa argo kelimeleri yumuşatır ("ngentot"→"lanet"). Kısa mesajlarda gerçek anlamı veren geniş argo sözlüğü.
+// Diller: tr id en es pt fr de ru (Kiril + Latin yazım). Her kavram: a=kaynak sözcükler, o=hedef dildeki karşılık.
 const _UNC_GLOSS=[
- {tr:['sikmek','sikişmek','sikiş','sikeyim','sikim'],id:['ngentot','entot','entotin','ngewe','ewe','ewean','ngentod','kentu'],en:['fuck','fucking','fuk'],out:{tr:'sikmek',id:'ngentot',en:'fuck'}},
- {tr:['sik','yarak'],id:['kontol','kntl','titit'],en:['cock','dick'],out:{tr:'sik',id:'kontol',en:'cock'}},
- {tr:['amcık','amcik','amına'],id:['memek','meki','mmk'],en:['pussy','cunt'],out:{tr:'am',id:'memek',en:'pussy'}},
- {tr:['orospu','kahpe','fahişe','fahise'],id:['lonte','jalang','pelacur','pecun'],en:['whore','slut','bitch'],out:{tr:'orospu',id:'lonte',en:'whore'}},
- {tr:['piç'],id:['bangsat','bajingan','brengsek','keparat'],en:['bastard','asshole'],out:{tr:'piç',id:'bajingan',en:'bastard'}},
- {tr:['siktir'],id:['jancok','jancuk','cuk','dancok'],en:['motherfucker'],out:{tr:'siktir',id:'jancok',en:'motherfucker'}},
- {tr:['sakso'],id:['ngemut','ngisep','bokep'],en:['blowjob','bj'],out:{tr:'sakso',id:'ngemut',en:'blowjob'}},
- {tr:['otuzbir','otuz bir'],id:['coli','colmek','ngocok','onani'],en:['wank','jerk off','jerkoff'],out:{tr:'otuz bir çekmek',id:'coli',en:'jerk off'}},
- {tr:['boşalmak','bosalmak'],id:['crot','ngecrot','muncrat'],en:['cum','cumming'],out:{tr:'boşalmak',id:'crot',en:'cum'}},
- {tr:['memeler','memelerin'],id:['toket','tete'],en:['tits','boobs'],out:{tr:'meme',id:'toket',en:'tits'}},
- {tr:['azgın','azgin'],id:['sange','ngaceng','horny'],en:['horny'],out:{tr:'azgın',id:'sange',en:'horny'}},
- {tr:['göt'],id:['pantat','bokong'],en:['ass','butt'],out:{tr:'göt',id:'pantat',en:'ass'}},
+ // — Cinsel eylem —
+ {a:{tr:['sikmek','sikişmek','sikiş','sikeyim','sikim','sokmak'],id:['ngentot','entot','entotin','ngewe','ewe','ewean','ngentod','kentu','ngentu','bercinta','genjot','ngenjot'],en:['fuck','fucking','fuk'],es:['follar','coger','joder'],pt:['foder','trepar','transar'],fr:['baiser','niquer'],de:['ficken','bumsen','vögeln'],ru:['ебать','ебаться','трахать','трахаться','ебу']},o:{tr:'sikmek',id:'ngentot',en:'fuck',es:'follar',pt:'foder',fr:'baiser',de:'ficken',ru:'трахать'}},
+ {a:{tr:['seks'],id:['seks'],en:['sex'],es:['sexo'],pt:['sexo'],fr:['sexe'],de:['sex'],ru:['секс']},o:{tr:'seks',id:'seks',en:'sex',es:'sexo',pt:'sexo',fr:'sexe',de:'Sex',ru:'секс'}},
+ {a:{tr:['sevişmek','sevisme'],id:['bercumbu','making love'],en:['makeout','make love'],es:['hacer el amor'],pt:['fazer amor'],fr:['faire l amour'],de:['liebe machen']},o:{tr:'sevişmek',id:'bercumbu',en:'make love',es:'hacer el amor',pt:'fazer amor',fr:'faire l’amour',de:'Liebe machen',ru:'заниматься любовью'}},
+ {a:{tr:['sakso','yalamak'],id:['ngemut','ngisep','blowjob','bj'],en:['blowjob','bj','suck'],es:['mamada','chupar'],pt:['boquete','chupar'],fr:['pipe','fellation'],de:['blasen','blowjob'],ru:['минет','отсос','сосать']},o:{tr:'sakso',id:'ngemut',en:'blowjob',es:'mamada',pt:'boquete',fr:'pipe',de:'Blowjob',ru:'минет'}},
+ {a:{tr:['otuzbir','otuz bir','mastürbasyon','mastürbat'],id:['coli','colmek','ngocok','onani','masturbasi'],en:['wank','jerk off','jerkoff','masturbate'],es:['paja','masturbar'],pt:['punheta','masturbar'],fr:['branler','branlette'],de:['wichsen'],ru:['дрочить','дрочу']},o:{tr:'otuz bir çekmek',id:'coli',en:'jerk off',es:'hacerse una paja',pt:'bater punheta',fr:'se branler',de:'wichsen',ru:'дрочить'}},
+ {a:{tr:['boşalmak','bosalmak','boşaldım'],id:['crot','ngecrot','muncrat'],en:['cum','cumming'],es:['correrse','venirse'],pt:['gozar'],fr:['jouir'],de:['kommen','abspritzen'],ru:['кончить','кончаю']},o:{tr:'boşalmak',id:'crot',en:'cum',es:'correrse',pt:'gozar',fr:'jouir',de:'kommen',ru:'кончить'}},
+ {a:{tr:['orgazm'],id:['orgasme'],en:['orgasm'],es:['orgasmo'],pt:['orgasmo'],fr:['orgasme'],de:['orgasmus'],ru:['оргазм']},o:{tr:'orgazm',id:'orgasme',en:'orgasm',es:'orgasmo',pt:'orgasmo',fr:'orgasme',de:'Orgasmus',ru:'оргазм'}},
+ {a:{tr:['azgın','azgin','kanım kaynıyor'],id:['sange','ngaceng','horny','napsu'],en:['horny'],es:['cachondo','cachonda'],pt:['tesão','excitado','excitada'],fr:['excité','excitée'],de:['geil','spitz'],ru:['возбуждён','возбуждена','хочу']},o:{tr:'azgın',id:'sange',en:'horny',es:'cachondo',pt:'com tesão',fr:'excité',de:'geil',ru:'возбуждён'}},
+ {a:{tr:['arkadan'],id:['dari belakang','doggy'],en:['doggy','doggystyle','from behind'],es:['perrito'],pt:['de quatro'],fr:['en levrette'],de:['von hinten'],ru:['раком']},o:{tr:'arkadan',id:'dari belakang',en:'doggy style',es:'a lo perrito',pt:'de quatro',fr:'en levrette',de:'von hinten',ru:'раком'}},
+ // — Organlar —
+ {a:{tr:['sik','yarak','yarrak','çük','cük'],id:['kontol','kntl','titit'],en:['cock','dick','penis','prick'],es:['polla','verga','pija'],pt:['caralho','piroca'],fr:['zob'],de:['schwanz','pimmel','penis'],ru:['хуй','член','хер']},o:{tr:'sik',id:'kontol',en:'cock',es:'polla',pt:'pau',fr:'queue',de:'Schwanz',ru:'хуй'}},
+ {a:{tr:['amcık','amcik','amına','vajina'],id:['memek','meki','mmk','vagina','nonok','tempik'],en:['pussy','cunt','vagina','cooch'],es:['coño','concha','chocho','vagina'],pt:['buceta','xoxota','boceta','xereca'],fr:['chatte','foufoune','vagin'],de:['muschi','fotze','vagina'],ru:['пизда','киска','вагина']},o:{tr:'am',id:'memek',en:'pussy',es:'coño',pt:'buceta',fr:'chatte',de:'Muschi',ru:'пизда'}},
+ {a:{tr:['memeler','memelerin','göğüs','gogus'],id:['toket','tete','payudara','pentil'],en:['tits','boobs','titties','breasts'],es:['tetas','pechos'],pt:['peitos','tetas'],fr:['seins','nichons'],de:['titten','brüste'],ru:['сиськи','грудь','сиськи']},o:{tr:'memeler',id:'toket',en:'tits',es:'tetas',pt:'peitos',fr:'nichons',de:'Titten',ru:'сиськи'}},
+ {a:{tr:['göt','kıç','kic','popo'],id:['pantat','bokong','bokong'],en:['ass','butt','booty'],es:['culo','trasero'],pt:['bunda','cu'],fr:['cul','fesses'],de:['arsch','hintern'],ru:['жопа','задница']},o:{tr:'göt',id:'pantat',en:'ass',es:'culo',pt:'bunda',fr:'cul',de:'Arsch',ru:'жопа'}},
+ {a:{tr:['taşak','taşşak'],id:['biji','pelir','testis'],en:['balls','nuts'],es:['huevos','cojones'],pt:['bolas','saco'],fr:['couilles','burnes'],de:['eier','hoden'],ru:['яйца']},o:{tr:'taşak',id:'biji',en:'balls',es:'huevos',pt:'bolas',fr:'couilles',de:'Eier',ru:'яйца'}},
+ {a:{tr:['döl','sperm'],id:['mani','sperma','peju','pejuh'],en:['semen','sperm','jizz'],es:['semen','leche'],pt:['porra','esperma'],fr:['sperme','foutre'],de:['sperma'],ru:['сперма','сперму']},o:{tr:'döl',id:'peju',en:'cum',es:'semen',pt:'porra',fr:'sperme',de:'Sperma',ru:'сперма'}},
+ {a:{tr:['kasık'],id:['selangkangan'],en:['crotch','groin'],es:['entrepierna'],pt:['virilha'],fr:['entrejambe'],de:['schritt'],ru:['промежность']},o:{tr:'kasık',id:'selangkangan',en:'crotch',es:'entrepierna',pt:'virilha',fr:'entrejambe',de:'Schritt',ru:'промежность'}},
+ // — Hakaret / küfür —
+ {a:{tr:['orospu','kahpe','fahişe','fahise','kaltak','sürtük','surtuk'],id:['lonte','jalang','pelacur','pecun','perek','sundal','bispak'],en:['whore','slut','bitch','hoe','skank'],es:['puta','zorra','perra'],pt:['puta','vadia','piranha'],fr:['pute','salope','garce'],de:['hure','schlampe','nutte'],ru:['шлюха','сука','блядь','блять','проститутка']},o:{tr:'orospu',id:'lonte',en:'whore',es:'puta',pt:'puta',fr:'pute',de:'Hure',ru:'шлюха'}},
+ {a:{tr:['piç','pezevenk','ibne','puşt'],id:['bangsat','bajingan','brengsek','keparat','sialan','setan'],en:['bastard','asshole','dickhead','jerk','prick'],es:['cabrón','cabron','hijo de puta','gilipollas','pendejo','mamón'],pt:['filho da puta','babaca','cuzão','otário','arrombado'],fr:['connard','enculé','encule','salaud'],de:['arschloch','wichser','scheißkerl','bastard'],ru:['ублюдок','мудак','пидор','урод','гондон']},o:{tr:'piç',id:'bajingan',en:'bastard',es:'cabrón',pt:'filho da puta',fr:'connard',de:'Arschloch',ru:'ублюдок'}},
+ {a:{tr:['siktir'],id:['jancok','jancuk','cuk','dancok','diancuk','anjing','anjir'],en:['motherfucker','mf','mofo'],es:['hijueputa','carajo'],pt:['porra','caralho'],fr:['putain','bordel'],de:['scheiße','scheisse','verdammt','kacke'],ru:['пиздец','блин','нахуй','нахер']},o:{tr:'siktir',id:'jancok',en:'fuck',es:'carajo',pt:'caralho',fr:'putain',de:'Scheiße',ru:'пиздец'}},
+ {a:{tr:['bok','boktan','sıçmak','sicmak'],id:['tai','taik','berak','kampret'],en:['shit','crap','bullshit'],es:['mierda','cagar'],pt:['merda','bosta'],fr:['merde','chier'],de:['scheiße','scheisse','kacke'],ru:['дерьмо','говно','срать']},o:{tr:'bok',id:'tai',en:'shit',es:'mierda',pt:'merda',fr:'merde',de:'Scheiße',ru:'дерьмо'}},
+ {a:{tr:['gerizekalı','salak','aptal'],id:['goblok','bodoh','tolol','idiot','bego','dungu'],en:['idiot','stupid','moron','retard','dumbass'],es:['idiota','estúpido','imbécil','tonto'],pt:['idiota','burro','imbecil','otario'],fr:['idiot','imbécile','crétin'],de:['idiot','dummkopf','trottel','blödmann'],ru:['идиот','дурак','тупой','придурок']},o:{tr:'gerizekalı',id:'goblok',en:'idiot',es:'idiota',pt:'idiota',fr:'idiot',de:'Idiot',ru:'идиот'}},
+ {a:{tr:['ibne','götveren'],id:['banci','bencong','homo','hombreng'],en:['faggot','fag','queer'],es:['maricón','maricon','marica'],pt:['viado','bicha'],fr:['pédé','tapette'],de:['schwuchtel','schwul'],ru:['пидорас','гомик']},o:{tr:'ibne',id:'banci',en:'faggot',es:'maricón',pt:'viado',fr:'pédé',de:'Schwuchtel',ru:'пидорас'}},
+ {a:{tr:['öl','geber','gebermek'],id:['mampus'],en:['die'],es:['muérete','muerete'],pt:['morra'],fr:['crève'],de:['stirb'],ru:['сдохни','сдохнуть']},o:{tr:'geber',id:'mampus',en:'die',es:'muérete',pt:'morra',fr:'crève',de:'stirb',ru:'сдохни'}},
+ // — Flört / arzu —
+ {a:{tr:['öpmek','öpücük','opucuk'],id:['cium','ciuman','nyium'],en:['kiss','kisses'],es:['beso','besar'],pt:['beijo','beijar'],fr:['bisou','embrasser'],de:['kuss','küssen'],ru:['поцелуй','целовать']},o:{tr:'öpücük',id:'cium',en:'kiss',es:'beso',pt:'beijo',fr:'bisou',de:'Kuss',ru:'поцелуй'}},
+ {a:{tr:['yatak','yatağa'],id:['ranjang','kasur'],en:['bed'],es:['cama'],pt:['cama'],fr:['lit'],de:['bett'],ru:['кровать','постель']},o:{tr:'yatak',id:'ranjang',en:'bed',es:'cama',pt:'cama',fr:'lit',de:'Bett',ru:'кровать'}},
+ {a:{tr:['çıplak','çıplağım','soyun','soyunmak'],id:['telanjang','bugil','buka baju'],en:['naked','nude','nudes'],es:['desnudo','desnuda'],pt:['pelada','nua'],fr:['nue','déshabille'],de:['nackt','ausziehen'],ru:['голая','голый','раздевайся']},o:{tr:'çıplak',id:'telanjang',en:'naked',es:'desnudo',pt:'pelado',fr:'nu',de:'nackt',ru:'голый'}},
+ {a:{tr:['ıslak','islak','ıslandım'],id:['basah'],en:['wet'],es:['mojada','mojado'],pt:['molhada','molhado'],fr:['mouillée','mouillé'],de:['nass'],ru:['мокрая','мокрый']},o:{tr:'ıslak',id:'basah',en:'wet',es:'mojada',pt:'molhada',fr:'mouillée',de:'nass',ru:'мокрая'}},
+ {a:{tr:['sertleşti','dikildi'],id:['tegang','keras'],en:['erect','erection','boner'],es:['erección','erecto'],pt:['ereção','duro'],fr:['érection','bandé'],de:['erektion','steif'],ru:['эрекция','стоит']},o:{tr:'sertleşmek',id:'tegang',en:'erection',es:'erección',pt:'ereção',fr:'érection',de:'Erektion',ru:'эрекция'}},
+ {a:{tr:['yalamak','yalarım'],id:['jilat','menjilat','ngejilat'],en:['lick','licking'],es:['lamer'],pt:['lamber'],fr:['lécher'],de:['lecken'],ru:['лизать']},o:{tr:'yalamak',id:'jilat',en:'lick',es:'lamer',pt:'lamber',fr:'lécher',de:'lecken',ru:'лизать'}},
+ {a:{tr:['emmek','emerim'],id:['hisap','sedot','nyedot'],en:['suck','sucking'],es:['chupar'],pt:['chupar'],fr:['sucer'],de:['saugen','lutschen'],ru:['сосать','соси']},o:{tr:'emmek',id:'hisap',en:'suck',es:'chupar',pt:'chupar',fr:'sucer',de:'lutschen',ru:'сосать'}},
+ {a:{tr:['porno','pornografi'],id:['bokep','porno','film biru'],en:['porn','porno'],es:['porno'],pt:['pornô','porno'],fr:['porno'],de:['porno'],ru:['порно']},o:{tr:'porno',id:'bokep',en:'porn',es:'porno',pt:'pornô',fr:'porno',de:'Porno',ru:'порно'}},
+ {a:{tr:['fahişelik','eskort','escort'],id:['open bo','psk','wts'],en:['escort','hooker','prostitute'],es:['escort','prostituta'],pt:['acompanhante','prostituta'],fr:['escorte','prostituée'],de:['escort','prostituierte'],ru:['эскорт','проститутка']},o:{tr:'eskort',id:'pekerja seks',en:'escort',es:'escort',pt:'acompanhante',fr:'escorte',de:'Escort',ru:'эскорт'}},
 ];
-const _UNC_MAP=(function(){ const m={}; _UNC_GLOSS.forEach(function(c,i){ ['tr','id','en'].forEach(function(l){ (c[l]||[]).forEach(function(w){ if(!m[w]) m[w]=i; }); }); }); return m; })();
+// Kalıp cümleler (tam eşleşme, noktalama/apostrof yok sayılır)
+const _UNC_PH=[
+ {a:{tr:['siktir git','siktir lan','siktir ol git','amına koyayım','amk'],id:['ngentot kamu','ngentot lu','jancok kamu','anjing kamu','asu kamu','kontol kamu'],en:['fuck you','fuck off','go fuck yourself','fuck u','fck you'],es:['vete a la mierda','que te jodan','jódete','jodete','vete a la verga'],pt:['vai se foder','vai tomar no cu','foda se','foda-se','vai a merda'],fr:['va te faire foutre','nique ta mère','nique toi','ferme ta gueule'],de:['fick dich','verpiss dich','leck mich'],ru:['иди нахуй','пошёл нахуй','пошел нахуй','пошёл на хуй','пошел на хуй']},o:{tr:'siktir git',id:'ngentot kamu',en:'fuck you',es:'que te jodan',pt:'vai se foder',fr:'va te faire foutre',de:'fick dich',ru:'иди нахуй'}},
+ {a:{tr:['seni sikmek istiyorum','seni sikeceğim','seni sikerim','seni sikeyim'],id:['aku mau ngentot kamu','aku mau ngentot sama kamu','mau ngentot sama kamu','gue mau ngentot lu','aku ingin ngentot kamu','pengen ngentot kamu'],en:['i want to fuck you','i wanna fuck you','im gonna fuck you','i will fuck you'],es:['quiero follarte','te quiero follar','voy a follarte','quiero cogerte'],pt:['quero te foder','eu quero te comer','vou te foder'],fr:['je veux te baiser','je vais te baiser'],de:['ich will dich ficken','ich werde dich ficken'],ru:['я хочу тебя трахнуть','хочу тебя трахнуть','я тебя трахну']},o:{tr:'seni sikmek istiyorum',id:'aku mau ngentot kamu',en:'I want to fuck you',es:'quiero follarte',pt:'quero te foder',fr:'je veux te baiser',de:'ich will dich ficken',ru:'я хочу тебя трахнуть'}},
+ {a:{tr:['sikişelim','sevişelim','yatalım','seks yapalım','sikişelimmi','sikişelim mi'],id:['ngentot yuk','ngewe yuk','ayo ngentot','yuk ngentot','bercinta yuk','ayo ngewe','ngentot yok','yuk ngewe','mau ngentot'],en:['lets fuck','lets have sex','wanna fuck','want to fuck','lets get it on','fuck me'],es:['follemos','cojamos','vamos a follar','vamos a coger','follame','fóllame'],pt:['vamos transar','bora transar','vamos foder','me fode','me come'],fr:['baisons','on baise','baise moi','baise-moi'],de:['lass uns ficken','fick mich','lass uns sex haben'],ru:['давай трахаться','давай потрахаемся','трахни меня','выеби меня']},o:{tr:'sikişelim',id:'ngentot yuk',en:'let’s fuck',es:'follemos',pt:'vamos transar',fr:'baisons',de:'lass uns ficken',ru:'давай трахаться'}},
+ {a:{tr:['beni sik','beni becer','becer beni'],id:['entot aku','ngentot aku','entotin aku','entot gue','ngentotin aku'],en:['fuck me hard','fuck me'],es:['fóllame duro','follame duro'],pt:['me fode gostoso'],fr:['baise moi fort'],de:['fick mich hart'],ru:['трахни меня сильно']},o:{tr:'beni sik',id:'entot aku',en:'fuck me',es:'fóllame',pt:'me fode',fr:'baise-moi',de:'fick mich',ru:'трахни меня'}},
+ {a:{tr:['seni özledim','seni istiyorum','sana ihtiyacım var','seni arzuluyorum'],id:['aku pengen kamu','aku ingin kamu','aku mau kamu','gue pengen lu'],en:['i want you','i need you'],es:['te deseo','te quiero a ti','te necesito'],pt:['eu te desejo','eu quero você','eu quero voce'],fr:['je te veux','je te désire'],de:['ich will dich','ich begehre dich'],ru:['я хочу тебя','ты мне нужна','ты мне нужен']},o:{tr:'seni istiyorum',id:'aku mau kamu',en:'I want you',es:'te deseo',pt:'eu te quero',fr:'je te veux',de:'ich will dich',ru:'я хочу тебя'}},
+ {a:{tr:['çıplak fotoğraf at','çıplak foto at','nude at'],id:['kirim foto bugil','kirim nude','kirim foto telanjang','kirim pap bugil'],en:['send nudes','send me nudes','send a nude','send nude pics'],es:['manda nudes','mándame nudes','envía fotos desnuda'],pt:['manda nudes','me manda nudes'],fr:['envoie des nudes','envoie moi des nudes'],de:['schick nudes','sende nacktbilder'],ru:['скинь ню','пришли ню','скинь фото голой']},o:{tr:'çıplak fotoğraf at',id:'kirim foto bugil',en:'send nudes',es:'manda nudes',pt:'manda nudes',fr:'envoie des nudes',de:'schick Nudes',ru:'скинь ню'}},
+ {a:{tr:['çok azgınım','çok azgın','azgınım','kanım kaynıyor'],id:['aku sange','aku lagi sange','gue sange','lagi sange','aku horny','lagi horny'],en:['im horny','i am horny','so horny','im so horny'],es:['estoy cachondo','estoy cachonda','estoy caliente'],pt:['estou com tesão','to com tesão','tô com tesão'],fr:['je suis excité','je suis excitée','je suis chaud','je suis chaude'],de:['ich bin geil','ich bin so geil'],ru:['я возбуждён','я возбуждена','я хочу тебя сильно']},o:{tr:'çok azgınım',id:'aku lagi sange',en:'I’m so horny',es:'estoy cachondo',pt:'estou com tesão',fr:'je suis excité',de:'ich bin so geil',ru:'я возбуждён'}},
+ {a:{tr:['sikiş istiyorum','sikişmek istiyorum','seks istiyorum','seks yapmak istiyorum'],id:['aku mau ngentot','pengen ngentot','pingin ngentot','gue mau ngentot','lagi pengen ngentot','mau ngewe','pengen ngewe','pingin ngewe','mau seks','pengen seks'],en:['i want sex','i wanna fuck','i want to fuck','i need sex','i want to have sex'],es:['quiero sexo','quiero follar','quiero coger'],pt:['quero sexo','quero transar','quero foder'],fr:['je veux du sexe','je veux baiser'],de:['ich will sex','ich will ficken'],ru:['я хочу секса','хочу секса','хочу трахаться']},o:{tr:'sikişmek istiyorum',id:'aku mau ngentot',en:'I want to fuck',es:'quiero follar',pt:'quero transar',fr:'je veux baiser',de:'ich will ficken',ru:'хочу трахаться'}},
+];
+const _UNC_MAP=(function(){ const m={},ph={}; _UNC_GLOSS.forEach(function(c,i){ for(const l in c.a) c.a[l].forEach(function(w){ if(!(w in m)) m[w]=i; }); }); _UNC_PH.forEach(function(c,i){ for(const l in c.a) c.a[l].forEach(function(w){ const k=_uncNorm(w); if(!(k in ph)) ph[k]=i; }); }); return {w:m,p:ph}; })();
+function _uncNorm(t){ return String(t).toLowerCase().replace(/['’`´]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/(\p{L})\1{2,}/gu,'$1').replace(/\s+/g,' ').trim(); }
 function _uncGloss(text,to){
   try{
     const tl=String(to).split('-')[0];
-    const toks=String(text).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/(\p{L})\1{2,}/gu,'$1').split(/\s+/).filter(Boolean);
-    if(!toks.length||toks.length>3) return null;
-    const outs=[];
-    for(const t of toks){ const i=_UNC_MAP[t]; if(i===undefined) return null; const o=_UNC_GLOSS[i].out[tl]; if(!o) return null; outs.push(o); }
-    // kaynak dil hedefle aynıysa dokunma
-    const same=toks.every(function(t){ const c=_UNC_GLOSS[_UNC_MAP[t]]; return (c[tl]||[]).indexOf(t)>=0; });
-    if(same) return null;
-    return outs.join(' ');
+    const norm=_uncNorm(text); if(!norm) return null;
+    const toks=norm.split(' ');
+    // 1) Kalıp cümle (tam eşleşme)
+    if(toks.length<=7){ const pi=_UNC_MAP.p[norm]; if(pi!==undefined){ const c=_UNC_PH[pi]; const o=c.o[tl]; if(o && (c.a[tl]||[]).map(_uncNorm).indexOf(norm)<0) return o; return null; } }
+    // 2) Tek/kısa argo kelime(ler)
+    if(toks.length>3) return null;
+    const outs=[]; let anyForeign=false;
+    for(const t of toks){ const i=_UNC_MAP.w[t]; if(i===undefined) return null; const c=_UNC_GLOSS[i]; const o=c.o[tl]; if(!o) return null; outs.push(o); if((c.a[tl]||[]).indexOf(t)<0) anyForeign=true; }
+    return anyForeign?outs.join(' '):null;
   }catch(e){ return null; }
 }
 async function myMemoryTranslate(text, from, to){
