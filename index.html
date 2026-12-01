@@ -3606,6 +3606,8 @@ async function startApp(){
   try{ if(S.profile&&S.profile.yonetici) localStorage.setItem('sh_no_track','1'); }catch(e){}
   setTimeout(_medyaButtons,0);
   setTimeout(()=>{try{initNotifs();}catch(e){}},1500);
+  // Yönetici "online kullanıcıları yenile" dediğinde: sürüm kontrolü hemen yapılır (yalnızca yeni sürüm varsa yenilenir)
+  try{ sb.channel('sh_update').on('broadcast',{event:'reload'},()=>{ try{ window._shCheckUpdate&&window._shCheckUpdate(); }catch(_){} }).subscribe(); }catch(e){}
   // Ülke/IP: oturum otomatik devam ettiğinde de (şifre girilmeden) güncelle; günde en fazla bir kez, ülke boşsa hemen
   try{
     const _gk='sh_geo_'+S.user.id, _today=new Date().toISOString().slice(0,10);
@@ -4461,6 +4463,7 @@ function _notifUI(){
   };
   const apply=()=>{ if(idle()) location.reload(); else if(!waiting){ waiting=true; try{ toast('Yeni sürüm hazır — yazını bitirince otomatik yenilenecek','info'); }catch(_){} setTimeout(()=>{waiting=false;apply();},20000); } };
   const check=async()=>{ try{ const h=await fetchSig(); if(h0===null){ h0=h; return; } if(h!==h0) apply(); }catch(_){} };
+  window._shCheckUpdate=check;
   setTimeout(check,4000); setInterval(check,90000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
   window.addEventListener('focus',check);

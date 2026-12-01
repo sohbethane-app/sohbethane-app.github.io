@@ -319,6 +319,7 @@ tbody tr:hover td{background:rgba(255,255,255,.03)}
         <div class="section-header">
           <h2>🟢 Çevrimiçi Kullanıcılar</h2>
           <button class="btn btn-secondary btn-sm" onclick="loadOnline()">↺ Yenile</button>
+          <button class="btn btn-primary btn-sm" onclick="pushUpdateToOnline(this)" title="Çevrimiçi herkesin sayfasını yeni sürüme otomatik yeniler">🔄 Online kullanıcıları güncelle</button>
         </div>
         <div id="online-list" class="loading-state"><span class="spinner"></span></div>
       </div>
@@ -772,6 +773,17 @@ function initAdminPresence(){
     .subscribe();
 }
 
+async function pushUpdateToOnline(btn){
+  try{
+    btn.disabled=true;
+    const ch=sb.channel('sh_update');
+    await new Promise(res=>{ ch.subscribe(st=>{ if(st==='SUBSCRIBED') res(); }); setTimeout(res,4000); });
+    await ch.send({type:'broadcast',event:'reload',payload:{t:Date.now()}});
+    setTimeout(()=>sb.removeChannel(ch),1500);
+    alert('Güncelleme sinyali gönderildi. Çevrimiçi kullanıcıların sayfaları yeni sürümü algılayıp kendiliğinden yenilenecek.');
+  }catch(e){ alert('Gönderilemedi: '+(e&&e.message||e)); }
+  btn.disabled=false;
+}
 async function _refreshOnlineSection(){
   const el=document.getElementById('online-list');
   if(!el) return;
