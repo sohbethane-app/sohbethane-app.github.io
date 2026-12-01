@@ -1,5 +1,5 @@
 // SohbetHane servis çalışanı: ağ öncelikli (güncel sürüm her zaman gelir), çevrimdışıyken önbellekten açar.
-const CACHE='sohbethane-shell-v1';
+const CACHE='sohbethane-shell-v2';
 const SHELL=['/','/index.html','/favicon.svg','/icons/icon-192.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{})).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
@@ -7,7 +7,7 @@ self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
   const u=new URL(req.url); if(u.origin!==location.origin) return;          // Supabase, CDN vb. dokunma
   if(/^\/(admin|medya)/.test(u.pathname)) return;                            // yönetici sayfaları önbelleklenmez
-  e.respondWith(fetch(req).then(r=>{ if(r&&r.ok&&(req.mode==='navigate'||/\.(js|css|png|svg|json|webmanifest)$/.test(u.pathname))){ const c=r.clone(); caches.open(CACHE).then(ch=>ch.put(req,c)).catch(()=>{}); } return r; })
+  e.respondWith(fetch(req,{cache:'no-store'}).then(r=>{ if(r&&r.ok&&(req.mode==='navigate'||/\.(js|css|png|svg|json|webmanifest)$/.test(u.pathname))){ const c=r.clone(); caches.open(CACHE).then(ch=>ch.put(req,c)).catch(()=>{}); } return r; })
     .catch(()=>caches.match(req).then(m=>m||(req.mode==='navigate'?caches.match('/index.html'):undefined))));
 });
 // Bildirime tıklayınca siteyi öne getir ve ilgili sohbeti aç

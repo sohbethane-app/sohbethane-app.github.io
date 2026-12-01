@@ -12,6 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="sh-build" content="20261202a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1690,6 +1691,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   </div>
   <div id="settings-hesap" style="display:none">
     <h4>🔔 Bildirim ayarları</h4>
+    <div style="font-size:.7rem;color:var(--txt2);margin:-.2rem 0 .5rem">Sürüm: <span id="nt-build"></span></div>
     <label class="nt-row"><input type="checkbox" id="nt-off" onchange="_notifSave('off',this.checked)"> Tüm bildirimleri kapat (gizle)</label>
     <label class="nt-row"><input type="checkbox" id="nt-bubble" onchange="_notifSave('bubble',this.checked)"> Sitede gezinirken baloncuk göster</label>
     <label class="nt-row"><input type="checkbox" id="nt-sys" onchange="_notifSave('sys',this.checked)"> Telefon / bilgisayar bildirimi (site arka plandayken)</label>
@@ -7440,7 +7442,7 @@ function settingsTab(tab){
   if(tab==='muted') loadMutedList();
   if(tab==='blocked') loadBlockedList();
   if(tab==='tema') renderThemePicker('settings-theme-grid');
-  if(tab==='hesap') _notifUI();
+  if(tab==='hesap'){ _notifUI(); const b=document.getElementById('nt-build'); if(b) b.textContent=document.querySelector('meta[name=sh-build]')?.content||'?'; }
 }
 async function loadMutedList(){
   const el=document.getElementById('muted-list');
