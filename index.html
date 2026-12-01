@@ -4527,14 +4527,17 @@ async function sendTextMessage(text, overrideRoom){
   if(!room) return;
   const isMuted = S.muteList.length>0;
   try{
+    let sendText=text;
     let row={oda_id:room.id, gonderen_id:S.user.id, mesaj_tipi:'metin'};
     if(S.timerSecs>0) row.silinme_zamani=new Date(Date.now()+S.timerSecs*1000).toISOString();
     if(S.tekGorun) row.tek_gorun=true;
     if(S.replyTo) row.yanit_id=S.replyTo.id;
     if(room.tur==='dm'){
       // Auto-translate outgoing message if enabled
-      let sendText = text;
       const op=await getProfile(room._otherUserId);
+      const _guard=Promise.all([
+        sb.from('engellemeler').select('id').eq('engelleyen_id',op.id).eq('engellenen_id',S.user.id).maybeSingle(),
+        sb.from('sessize_almalar').select('id').eq('sessizleyen_id',op.id).eq('sessizdeki_id',S.user.id).maybeSingle()]);
       const _tgtLang = (op?.dil_secildi && op.dil) ? op.dil : _targetLang;
       if(_autoSendTranslate && _myLang && _tgtLang && _myLang !== _tgtLang){
         try{
@@ -4551,11 +4554,8 @@ async function sendTextMessage(text, overrideRoom){
       const sendKey=await deriveSharedKey(ephPair.privateKey,sendPub);
       const {enc:ea,iv:ia}=await aesEncrypt(recipKey,sendText);
       const {enc:es,iv:is}=await aesEncrypt(sendKey,sendText);
-      // Check if blocked
-      const {data:bl}=await sb.from('engellemeler').select('id').eq('engelleyen_id',op.id).eq('engellenen_id',S.user.id).single();
+      const [{data:bl},{data:ml}]=await _guard;
       if(bl) throw new Error('Bu kişi sizi engelledi.');
-      // Check if muted
-      const {data:ml}=await sb.from('sessize_almalar').select('id').eq('sessizleyen_id',op.id).eq('sessizdeki_id',S.user.id).single();
       row={...row,enc_alici:ea,iv_alici:ia,enc_gonderen:es,iv_gonderen:is,eph_anahtar:ephPubJwk};
       if(ml) row.bek_onay=true;
     } else {
@@ -4564,8 +4564,17 @@ async function sendTextMessage(text, overrideRoom){
       const {enc,iv}=await aesEncrypt(gk,text);
       row={...row,enc,iv};
     }
-    const {data:ins,error}=await sb.from('mesajlar').insert(row).select('id').single();
+    const {data:ins,error}=await sb.from('mesajlar').insert(row).select('id,olusturma_tarihi').single();
     if(error) throw error;
+    // Anında göster: gerçek zamanlı olayı bekleme (aynı id ile tekrar eklenmez)
+    try{
+      if(S.currentRoom?.id===room.id && ins?.id && !S.messages.find(x=>x.id===ins.id) && !row.bek_onay){
+        const enr={...row,id:ins.id,oda_id:room.id,gonderen_id:S.user.id,olusturma_tarihi:ins.olusturma_tarihi||new Date().toISOString(),_text:(room.tur==='dm'?sendText:text),_seen:false};
+        S.messages.push(enr);
+        const cont=document.getElementById('messages'); const es=cont?.querySelector('.empty-state'); if(es) es.remove();
+        if(cont){ appendMessageEl(enr,cont,'',()=>{}); cont.scrollTop=cont.scrollHeight; }
+      }
+    }catch(_){}
     // Broadcast to room channel so other party gets instant notification (bypasses RLS)
     // Include msg_id so receiver can fetch the exact message instead of just latest
     try{const bc=S.bcChannels?.[room.id];if(bc)bc.send({type:'broadcast',event:'msg',payload:{from:S.user.id,oda_id:room.id,msg_id:ins?.id}});}catch(_){}
@@ -4757,6 +4766,7 @@ function subscribeRooms(){
               const cont=document.getElementById('messages');
               const es=cont?.querySelector('.empty-state');if(es)es.remove();
               if(cont){appendMessageEl(enriched,cont,'',()=>{});cont.scrollTop=cont.scrollHeight;autoTranslateMsg(enriched);}
+              if(lm.gonderen_id!==S.user.id) _markSeen(S.currentRoom.id,lm.olusturma_tarihi);
               r._lastMsg=lm;
             }
           }
@@ -4783,6 +4793,18 @@ function subscribeRooms(){
     S.bcChannels[room.id]=bcCh;
   });
 }
+function _markSeen(roomId,msgTime){
+  if(document.hidden||S.currentRoom?.id!==roomId||S.currentRoom?.tur!=='dm') return;
+  let at=new Date(); if(msgTime&&new Date(msgTime)>at) at=new Date(msgTime); at=at.toISOString();
+  try{ const ch=(S.seenCh&&S.seenChRoom===roomId)?S.seenCh:sb.channel('seen_bc_'+roomId); ch.send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at}}); }catch(_){}
+  Promise.resolve(sb.from('oda_uyeleri').update({son_gorulme:at}).eq('oda_id',roomId).eq('kullanici_id',S.user.id)).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!S.currentRoom||S.currentRoom.tur!=='dm') return;
+  const last=[...(S.messages||[])].reverse().find(m=>m.gonderen_id!==S.user.id);
+  _markSeen(S.currentRoom.id,last?.olusturma_tarihi);
+});
+
 function subscribeMessages(roomId){
   // Remove old ROOM-SPECIFIC subs only — global subs stay alive
   S.subs.forEach(s=>sb.removeChannel(s));
@@ -4792,7 +4814,7 @@ function subscribeMessages(roomId){
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'mesajlar',filter:`oda_id=eq.${roomId}`},async payload=>{
       const m=payload.new;
       // Dedup: broadcast handler may have already added this message
-      if(S.messages.find(x=>x.id===m.id)) return;
+      if(S.messages.find(x=>x.id===m.id)){ if(m.gonderen_id!==S.user.id) _markSeen(roomId,m.olusturma_tarihi); return; }
       const d=await decryptMessage({...m,_room:S.currentRoom});
       const enriched={...m,_text:d};
       S.messages.push(enriched);
@@ -4830,9 +4852,7 @@ function subscribeMessages(roomId){
       }
       // Mark son_gorulme + broadcast seen (so sender's ticks turn green)
       if(!document.hidden && m.gonderen_id!==S.user.id && S.currentRoom?.tur==='dm'){
-        const _seenTs=new Date().toISOString();
-        await sb.from('oda_uyeleri').update({son_gorulme:_seenTs}).eq('oda_id',roomId).eq('kullanici_id',S.user.id);
-        sb.channel('seen_bc_'+roomId).send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at:_seenTs}}).catch(()=>{});
+        _markSeen(roomId,m.olusturma_tarihi);
       } else {
         await sb.from('oda_uyeleri').update({son_gorulme:new Date().toISOString()}).eq('oda_id',roomId).eq('kullanici_id',S.user.id);
       }
@@ -4889,6 +4909,7 @@ function subscribeMessages(roomId){
         if(seenAt) applySeenAt(seenAt);
       })
       .subscribe();
+    S.seenCh=seenCh; S.seenChRoom=roomId;
     S.subs.push(seenCh);
   }
   // Presence for online status
