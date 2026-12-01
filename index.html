@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202d">
+<meta name="sh-build" content="20261202e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -8535,9 +8535,39 @@ function _trBad(src,out,detected,to){
   if(out.trim()===src.trim() && detected && detected!==to) return true;
   return false;
 }
+// Sansürsüz mod: Google tek/kısa argo kelimeleri yumuşatır ("ngentot"→"lanet"). Kısa mesajlarda gerçek anlamı veren argo sözlüğü.
+const _UNC_GLOSS=[
+ {tr:['sikmek','sikişmek','sikiş','sikeyim','sikim'],id:['ngentot','entot','entotin','ngewe','ewe','ewean','ngentod','kentu'],en:['fuck','fucking','fuk'],out:{tr:'sikmek',id:'ngentot',en:'fuck'}},
+ {tr:['sik','yarak'],id:['kontol','kntl','titit'],en:['cock','dick'],out:{tr:'sik',id:'kontol',en:'cock'}},
+ {tr:['amcık','amcik','amına'],id:['memek','meki','mmk'],en:['pussy','cunt'],out:{tr:'am',id:'memek',en:'pussy'}},
+ {tr:['orospu','kahpe','fahişe','fahise'],id:['lonte','jalang','pelacur','pecun'],en:['whore','slut','bitch'],out:{tr:'orospu',id:'lonte',en:'whore'}},
+ {tr:['piç'],id:['bangsat','bajingan','brengsek','keparat'],en:['bastard','asshole'],out:{tr:'piç',id:'bajingan',en:'bastard'}},
+ {tr:['siktir'],id:['jancok','jancuk','cuk','dancok'],en:['motherfucker'],out:{tr:'siktir',id:'jancok',en:'motherfucker'}},
+ {tr:['sakso'],id:['ngemut','ngisep','bokep'],en:['blowjob','bj'],out:{tr:'sakso',id:'ngemut',en:'blowjob'}},
+ {tr:['otuzbir','otuz bir'],id:['coli','colmek','ngocok','onani'],en:['wank','jerk off','jerkoff'],out:{tr:'otuz bir çekmek',id:'coli',en:'jerk off'}},
+ {tr:['boşalmak','bosalmak'],id:['crot','ngecrot','muncrat'],en:['cum','cumming'],out:{tr:'boşalmak',id:'crot',en:'cum'}},
+ {tr:['memeler','memelerin'],id:['toket','tete'],en:['tits','boobs'],out:{tr:'meme',id:'toket',en:'tits'}},
+ {tr:['azgın','azgin'],id:['sange','ngaceng','horny'],en:['horny'],out:{tr:'azgın',id:'sange',en:'horny'}},
+ {tr:['göt'],id:['pantat','bokong'],en:['ass','butt'],out:{tr:'göt',id:'pantat',en:'ass'}},
+];
+const _UNC_MAP=(function(){ const m={}; _UNC_GLOSS.forEach(function(c,i){ ['tr','id','en'].forEach(function(l){ (c[l]||[]).forEach(function(w){ if(!m[w]) m[w]=i; }); }); }); return m; })();
+function _uncGloss(text,to){
+  try{
+    const tl=String(to).split('-')[0];
+    const toks=String(text).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/(\p{L})\1{2,}/gu,'$1').split(/\s+/).filter(Boolean);
+    if(!toks.length||toks.length>3) return null;
+    const outs=[];
+    for(const t of toks){ const i=_UNC_MAP[t]; if(i===undefined) return null; const o=_UNC_GLOSS[i].out[tl]; if(!o) return null; outs.push(o); }
+    // kaynak dil hedefle aynıysa dokunma
+    const same=toks.every(function(t){ const c=_UNC_GLOSS[_UNC_MAP[t]]; return (c[tl]||[]).indexOf(t)>=0; });
+    if(same) return null;
+    return outs.join(' ');
+  }catch(e){ return null; }
+}
 async function myMemoryTranslate(text, from, to){
   window._trEngine='';
   if(!text||!to) return text;
+  if(_uncTr){ const _g=_uncGloss(text,to); if(_g){ window._trEngine='Sözlük'; return _g; } }
   const sl = (from==='autodetect'||!from) ? 'auto' : from;
   if(sl!=='auto'&&sl===to) return text;
   let det=null;
