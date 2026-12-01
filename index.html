@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202i">
+<meta name="sh-build" content="20261202j">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1100,6 +1100,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   #lang-bar>span{display:none}
   #messages{padding-left:.5rem!important;padding-right:.5rem!important}
 }
+.quick-act-btn.qa-lock{border-color:rgba(255,77,109,.55);color:#ff9aa9;font-weight:700;background:rgba(255,77,109,.08)}.quick-act-btn.qa-lock.on{background:linear-gradient(135deg,#e0268f,#8a2be2);color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -1294,7 +1295,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button class="input-btn" id="tekgorun-btn" title="Tek görüntülemelik" onclick="toggleTekGorun()">👁️</button>
         <button class="quick-act-btn" id="qa-tunel-btn" style="display:none" onclick="qaOpenTunel()" title="Bu kişinin Zaman Tüneli">📰 <span>Tünel</span></button>
         <button class="quick-act-btn" id="qa-ikili-btn" style="display:none" onclick="qaOpenIkiliTunel()" title="İkili Tünel">🔗 <span>İkili</span></button>
-        <button class="quick-act-btn" id="qa-lock-btn" style="display:none" onclick="qaLockConv()" title="Sohbeti şifre ile koru">🔐</button>
+        <button class="quick-act-btn qa-lock" id="qa-lock-btn" style="display:none" onclick="qaLockConv()" title="Bu sohbeti şifrele">🔓 Şifrele</button>
         <span id="timer-label" style="font-size:.72rem;color:var(--warn)"></span>
       </div>
       <div id="timer-panel" style="display:none;padding:.4rem 0 .6rem">
@@ -1525,10 +1526,11 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 <div class="modal-overlay" id="conv-lock-modal">
 <div class="modal" style="max-width:360px">
   <div class="modal-header"><span class="modal-title">🔐 Sohbeti Şifrele</span><button class="modal-close" onclick="closeModal('conv-lock-modal')">✕</button></div>
-  <p style="font-size:.82rem;color:var(--txt2);margin-bottom:1rem">Bu sohbet yalnızca sizin cihazınızda şifre ile korunur. Şifre sadece yerel olarak saklanır, sunucuya gönderilmez.</p>
+  <p style="font-size:.82rem;color:var(--txt2);margin-bottom:.6rem">Bu sohbet yalnızca <b>sizin cihazınızda</b> şifre ile korunur. Şifre sadece yerel olarak saklanır, sunucuya gönderilmez.</p><div style="font-size:.78rem;color:var(--txt);background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);border-radius:10px;padding:.5rem .65rem;margin-bottom:.8rem;line-height:1.5">🔐 Sohbetten <b>çıktığınızda</b> sohbet şifrelenir ve <b>şifre girilmeden yeniden açılmaz</b>.<br>🎯 Aşağıdan bir <b>konu</b> seçerseniz, o konu her seçildiğinde de şifre sorulur; şifre girilirse açılır.</div>
   <div id="conv-lock-set-form">
     <div class="form-group"><label>Yeni Şifre</label><input type="password" id="cl-new-pwd" placeholder="Şifrenizi girin"></div>
     <div class="form-group"><label>Tekrar</label><input type="password" id="cl-new-pwd2" placeholder="Şifreyi tekrar girin"></div>
+    <div class="form-group"><label>Konu da şifrelensin mi? (isteğe bağlı)</label><select id="cl-topic" style="width:100%;background:var(--bg3);color:var(--txt);border:1px solid var(--brd);border-radius:8px;padding:.5rem"></select></div>
     <button class="btn btn-primary" onclick="saveConvLock()">Şifreyi Kaydet</button>
   </div>
   <div id="conv-lock-remove-form" style="display:none">
@@ -3246,6 +3248,7 @@ document.addEventListener('keydown',e=>{
 });
 
 function showSidebar(){
+  try{ if(S.currentRoom&&localStorage.getItem('conv_lock_'+S.currentRoom.id)){ S.messages=[]; const _m=document.getElementById('messages'); if(_m) _m.innerHTML=''; } }catch(e){}
   document.getElementById('sidebar').classList.remove('hidden');
   document.getElementById('chat-area').style.display='none';
   S.currentRoom=null;
@@ -4411,7 +4414,7 @@ async function openRoom(room){
   document.getElementById('pm-lock-btn') && (document.getElementById('pm-lock-btn').classList.remove('hidden'));
   // Update lock icon badge
   const lockBadge = localStorage.getItem('conv_lock_'+room.id) ? '🔐' : '🔓';
-  document.getElementById('qa-lock-btn').textContent = lockBadge;
+  _lockBtnUpdate();
   // Wallpaper
   applyWallpaper(localStorage.getItem('wp_'+room.id)||'sade');
   // Highlight in list
@@ -8020,7 +8023,8 @@ function initPokePanel(){
     list.appendChild(btn);
   });
 }
-function openPokeSub(topicEmoji,topicLabel){
+async function openPokeSub(topicEmoji,topicLabel){
+  if(!(await _topicGate(topicLabel,topicEmoji))) return;
   _pokeSelectedTopic={emoji:topicEmoji,label:topicLabel};
   _pokeSelectedEmoji=null;
   // Populate emoji sub-panel
@@ -8899,6 +8903,48 @@ function qaLockConv(){
 // ============================================================
 let _lockResolve=null;
 
+// ===== Sohbet/konu şifreleme yardımcıları =====
+const SEX_TOPICS=['Şehvet','Tutku','Fantezi','Gece Sohbeti','Oyuncu'];
+function _tlKey(l){ return 'topic_lock_'+((S.user&&S.user.id)||'x')+'_'+l; }
+function _tlHash(l){ try{ return localStorage.getItem(_tlKey(l)); }catch(e){ return null; } }
+function _lockBtnUpdate(){
+  const b=document.getElementById('qa-lock-btn'); if(!b||!S.currentRoom) return;
+  const on=!!localStorage.getItem('conv_lock_'+S.currentRoom.id);
+  b.textContent=on?'🔐 Şifreli':'🔓 Şifrele'; b.classList.toggle('on',on);
+}
+function promptLockWith(title,desc,hash){ window._lockOverrideHash=hash; return promptLock(title,desc,hash); }
+let _tlSkip={}, _tlPassed={};
+function _topicLockOffer(label,emoji){
+  return new Promise(function(resolve){
+    let m=document.getElementById('topic-lock-modal');
+    if(!m){ m=document.createElement('div'); m.id='topic-lock-modal'; m.className='modal-overlay'; document.body.appendChild(m); }
+    m.innerHTML='<div class="modal" style="max-width:380px"><div class="modal-header"><span class="modal-title">🔐 Bu konuyu şifrele</span><button class="modal-close" id="tl-x">✕</button></div>'
+      +'<p style="font-size:.85rem;margin-bottom:.6rem"><b>'+escHtml((emoji||'')+' '+label)+'</b> konusu özel içerik taşır. İstersen şimdi bir şifre belirle:</p>'
+      +'<div style="font-size:.78rem;color:var(--txt2);background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);border-radius:10px;padding:.5rem .65rem;margin-bottom:.8rem;line-height:1.5">Bu konu her seçildiğinde şifre sorulur; şifre girilirse açılır. Sohbetten çıkınca da şifrelenir. Şifre yalnızca bu cihazda saklanır.</div>'
+      +'<div class="form-group"><label>Şifre</label><input type="password" id="tl-p1" placeholder="Şifre belirle"></div><div class="form-group"><label>Tekrar</label><input type="password" id="tl-p2" placeholder="Tekrar"></div>'
+      +'<div style="display:flex;gap:.5rem"><button class="btn btn-primary" style="flex:1" id="tl-save">🔐 Şifrele ve aç</button><button class="btn btn-secondary" id="tl-skip">Şifresiz devam</button></div></div>';
+    m.classList.add('show'); m.style.display='flex';
+    const done=function(){ m.classList.remove('show'); m.style.display='none'; resolve(); };
+    m.querySelector('#tl-x').onclick=function(){ _tlSkip[label]=1; done(); };
+    m.querySelector('#tl-skip').onclick=function(){ _tlSkip[label]=1; done(); };
+    m.querySelector('#tl-save').onclick=function(){
+      const a=m.querySelector('#tl-p1').value,b=m.querySelector('#tl-p2').value;
+      if(!a){ toast('Şifre boş olamaz','error'); return; } if(a!==b){ toast('Şifreler eşleşmiyor','error'); return; }
+      try{ localStorage.setItem(_tlKey(label),simpleHash(a)); }catch(e){}
+      toast('🔐 '+label+' konusu şifrelendi','success'); done();
+    };
+    setTimeout(function(){ const i=m.querySelector('#tl-p1'); if(i) i.focus(); },80);
+  });
+}
+async function _topicGate(label,emoji){
+  if(_tlPassed[label]&&Date.now()-_tlPassed[label]<4000) return true;
+  const h=_tlHash(label);
+  if(h){ const ok=await promptLockWith('🔐 '+label,'Bu konu şifreyle korunuyor. Şifre girilirse açılır.',h); if(ok) _tlPassed[label]=Date.now(); return !!ok; }
+  if(SEX_TOPICS.indexOf(label)>=0 && !_tlSkip[label]) await _topicLockOffer(label,emoji);
+  _tlPassed[label]=Date.now(); return true;
+}
+
+
 function simpleHash(str){
   // Simple deterministic hash for local password storage
   let h=0;
@@ -8928,6 +8974,7 @@ function confirmLock(){
   let storedHash = null;
   if(feedMode && typeof feedMode==='object') storedHash=localStorage.getItem('ikili_pwd_'+feedMode.tunelId);
   else if(room) storedHash=localStorage.getItem('conv_lock_'+room.id);
+  if(window._lockOverrideHash!==undefined&&window._lockOverrideHash!==null) storedHash=window._lockOverrideHash;
   if(!storedHash){ closeLockOverlay(true); return; }
   if(simpleHash(val)===storedHash){ closeLockOverlay(true); }
   else { document.getElementById('lock-error').style.display='block'; document.getElementById('lock-input').value=''; document.getElementById('lock-input').focus(); }
@@ -8938,6 +8985,7 @@ function cancelLock(){
 }
 
 function closeLockOverlay(result){
+  window._lockOverrideHash=undefined;
   document.getElementById('lock-overlay').style.display='none';
   if(_lockResolve){ _lockResolve(result); _lockResolve=null; }
 }
@@ -8945,6 +8993,7 @@ function closeLockOverlay(result){
 // Conv lock modal (set/remove password for a DM/room)
 function openConvLockModal(){
   if(!S.currentRoom) return;
+  try{ const tp=document.getElementById('cl-topic'); if(tp){ tp.innerHTML='<option value="">Hayır, yalnızca sohbet</option>'+POKE_TOPICS.map(function(t){ return '<option value="'+escHtml(t.label)+'">'+escHtml(t.emoji+' '+t.label)+(_tlHash(t.label)?' (şifreli)':'')+'</option>'; }).join(''); } }catch(e){}
   const existing = localStorage.getItem('conv_lock_'+S.currentRoom.id);
   document.getElementById('conv-lock-set-form').style.display = existing ? 'none' : 'block';
   document.getElementById('conv-lock-remove-form').style.display = existing ? 'block' : 'none';
@@ -8962,8 +9011,9 @@ function saveConvLock(){
   if(!p1){ toast('Şifre boş olamaz','error'); return; }
   if(p1!==p2){ toast('Şifreler eşleşmiyor','error'); return; }
   localStorage.setItem('conv_lock_'+S.currentRoom.id, simpleHash(p1));
-  toast('Sohbet şifreyle korundu 🔐','success');
-  document.getElementById('qa-lock-btn').textContent='🔐';
+  try{ const tp=document.getElementById('cl-topic'); if(tp&&tp.value) localStorage.setItem(_tlKey(tp.value), simpleHash(p1)); }catch(e){}
+  toast('Sohbet şifreyle korundu 🔐 — çıkınca şifre girilmeden açılmaz','success');
+  _lockBtnUpdate();
   closeModal('conv-lock-modal');
 }
 
@@ -8975,7 +9025,7 @@ function removeConvLock(){
   if(simpleHash(p)!==stored){ toast('Hatalı şifre','error'); return; }
   localStorage.removeItem('conv_lock_'+S.currentRoom.id);
   toast('Şifre kaldırıldı','success');
-  document.getElementById('qa-lock-btn').textContent='🔓';
+  _lockBtnUpdate();
   closeModal('conv-lock-modal');
 }
 
@@ -9126,8 +9176,9 @@ function openPokeSheet(){
   sh.style.display='flex';
 }
 function closePokeSheet(){ const sh=document.getElementById('poke-sheet'); if(sh) sh.style.display='none'; }
-function _pokeChoose(label){
+async function _pokeChoose(label){
   const t=POKE_TOPICS.find(function(x){return x.label===label;}); if(!t) return;
+  if(!(await _topicGate(t.label,t.emoji))) return;
   _psPreviewTopic=t.label; _psRefreshStarters(true);
   if(!S.currentRoom||!_isDm(S.currentRoom)){ toast(_tUI('Dürtmek için önce birebir bir sohbet aç 💬'),'info'); return; }
   const panel=document.getElementById('poke-panel');
