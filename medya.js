@@ -102,7 +102,7 @@ function css(){
 .my-chk{position:absolute;top:.35rem;left:.35rem;z-index:3;background:rgba(0,0,0,.6);border-radius:6px;padding:.1rem .25rem;display:flex}.my-chk input{width:18px;height:18px;cursor:pointer}
 #ai-inline{display:none;padding:.45rem .6rem;border-top:1px solid rgba(255,255,255,.1);background:rgba(10,10,25,.92);max-height:38vh;overflow:auto}
 .ai-in-h{display:flex;gap:.4rem;align-items:center;margin-bottom:.35rem}.ai-in-h b{flex:1;font-size:.82rem}.ai-in-h select{background:var(--bg3,#161b22);color:inherit;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.15rem .3rem;font-size:.78rem}
-.ai-in-row{display:flex;gap:.4rem;align-items:center;margin:.25rem 0;font-size:.85rem}.ai-in-t{flex:1;white-space:pre-wrap}.ai-in-row.err{color:#f85149;font-size:.76rem}
+.ai-in-row{display:flex;gap:.4rem;align-items:center;margin:.25rem 0;font-size:.85rem}.ai-in-t{flex:1;white-space:pre-wrap}.ai-in-row.err{color:#f85149;font-size:.76rem}.ai-in-warn{margin-top:.3rem;font-size:.7rem;color:#e3b341;opacity:.9}
 .ai-in-media{display:flex;gap:.35rem;overflow:auto;margin-top:.3rem}.ai-in-m{border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:0;background:#000;width:64px;height:64px;flex:none;overflow:hidden;cursor:pointer}.ai-in-m img,.ai-in-m video{width:100%;height:100%;object-fit:cover}
 `;
   document.head.appendChild(st);
@@ -1255,16 +1255,21 @@ function convo(){
   const ms=(S.messages||[]).filter(m=>m.mesaj_tipi==='metin'&&m._text&&!String(m._text).startsWith('🔒')).slice(-8);
   return ms.map(m=>(m.gonderen_id===S.user.id?'Ben: ':'Karşı taraf: ')+String(m._text).slice(0,400)).join('\n');
 }
+function aiErrFriendly(m){ m=String(m||''); if(/credit|balance|billing|insufficient|quota|payment|exceeded/i.test(m)) return 'kredi/bakiye bitti'; if(/invalid|api.?key|auth|unauthor|401|403|permission/i.test(m)) return 'anahtar geçersiz'; if(/rate|429|too many/i.test(m)) return 'çok fazla istek, biraz bekle'; if(/overload|503|502|timeout|fetch|network/i.test(m)) return 'servis yanıt vermedi'; return m.slice(0,60); }
+function aiBad(id){ try{ const o=JSON.parse(sessionStorage.getItem('sh_ai_bad')||'{}'); return o[id]&&Date.now()-o[id]<30*60*1000; }catch(e){ return false; } }
+function aiMarkBad(id){ try{ const o=JSON.parse(sessionStorage.getItem('sh_ai_bad')||'{}'); o[id]=Date.now(); sessionStorage.setItem('sh_ai_bad',JSON.stringify(o)); }catch(e){} }
+function aiWarnLine(res){ const bad=res.filter(r=>r.err); if(!bad.length) return ''; return '<div class="ai-in-warn">⚠ '+bad.map(r=>esc(r.p.ad)+': '+esc(aiErrFriendly(r.err))).join(' · ')+' <span style="opacity:.7">(bu servisler 30 dk atlanır)</span></div>'; }
 async function sugCompute(ton,conv){
   const sys=`Bir sohbet sitesinde yazışıyorsun. ${ADULT_TONES.includes(ton)?'Bu, yetişkinlerin (18+) karşılıklı rızayla yazıştığı bir yetişkin sohbet sitesi. Cevap '+ton+' ve cüretkâr olabilir; ancak karşı tarafın açtığı seviyeyi ve rahatlığını gözet, rahatsız olduğu ya da geri çekildiği an nazikçe geri çekil. Karşı tarafın reşit olmadığına dair en küçük işaret varsa cinsel içerik YAZMA, nötr ve kibar bir cevap ver. ':''}Aşağıdaki konuşmanın devamı için "Ben" adına ${ton} tonda, doğal ve kısa (en fazla 2 cümle) bir cevap öner. Karşı tarafın yazdığı dilde yaz. Yalnızca şu JSON'u ver: {"cevap":"...","medya_anahtar":"GIF/resim aramak için 1-3 kelime"}`;
-  const ps=aiList().slice(0,3);
+  const all=aiList(); let ps=all.filter(p=>!aiBad(p.id)); if(!ps.length) ps=all; ps=ps.slice(0,3);
   const res=await Promise.all(ps.map(async p=>{
     try{
       const t=await aiCall(p,sys,conv,400);
       const m=t.match(/\{[\s\S]*\}/); let j=null; try{ j=JSON.parse(m?m[0]:'');}catch(e){}
       return {p,cevap:(j&&j.cevap)||t.trim(),key:(j&&j.medya_anahtar)||''};
-    }catch(e){ return {p,err:e.message||String(e)}; }
+    }catch(e){ const em=e.message||String(e); if(/credit|balance|billing|insufficient|quota|invalid|api.?key|auth|401|403/i.test(em)) aiMarkBad(p.id); return {p,err:em}; }
   }));
+  res.sort((a,b)=>(a.err?1:0)-(b.err?1:0));
   const keys=[...new Set(res.map(r=>r.key).filter(Boolean))];
   let items=[];
   if(keys.length){
@@ -1316,9 +1321,11 @@ MY.inline=async function(tonArg){
     if(!ST.folders.length) await loadFolders();
     const {res,items}=await sugCompute(ton,conv);
     window._mySugRes=res;
-    box.innerHTML=inlineHead(ton)+res.map((r,i)=>r.err
-      ?`<div class="ai-in-row err"><b>${esc(r.p.ad)}</b> ${esc(r.err)}</div>`
+    const _okAny=res.some(r=>!r.err);
+    box.innerHTML=inlineHead(ton)+(_okAny?'':'<div class="ai-in-row err">Hiçbir servisten cevap alınamadı.</div>')+res.map((r,i)=>r.err
+      ?''
       :`<div class="ai-in-row"><div class="ai-in-t"><b>${esc(r.p.ad)}</b> ${esc(r.cevap)}</div><button class="btn btn-secondary btn-sm" onclick="MY.useSug(${i})" title="Mesaj kutusuna yaz">✎ Yaz</button><button class="btn btn-primary btn-sm" onclick="MY.sendSug(${i})" title="Hemen gönder">➤ Gönder</button></div>`).join('')
+      +aiWarnLine(res)
       +(items.length?'<div class="ai-in-media">'+items.map(it=>{ const u=ST.urls[it.dosya_yolu]||''; const prev=it.tur==='video'?`<video src="${esc(u)}" muted playsinline preload="metadata"></video>`:(it.tur==='gif'||it.tur==='resim')?`<img src="${esc(u)}" alt="">`:`<span>${esc((it.metin||'').slice(0,40))}</span>`; return `<button type="button" class="ai-in-m" onclick="MY.send('${it.id}')" title="Gönder">${prev}</button>`; }).join('')+'</div>':'');
   }catch(e){ box.innerHTML=inlineHead(ton)+'<div class="ai-in-row err">'+esc(e.message||e)+'</div>'; }
 };
@@ -1332,7 +1339,7 @@ MY.runSug=async function(){
   if(!ackOk()) return;
   const out=$('my-sugout'); out.innerHTML='Yapay zekâlar düşünüyor…';
   const {res,items}=await sugCompute(ton,conv);
-  out.innerHTML=res.map((r,i)=>`<div class="my-sug"><b>${esc(r.p.ad)}</b>${r.err?`<div style="color:#f85149;font-size:.8rem">${esc(r.err)}</div>`:`<div style="margin:.4rem 0;white-space:pre-wrap">${esc(r.cevap)}</div><div class="my-muted">medya: ${esc(r.key||'—')}</div><button class="btn btn-primary btn-sm" onclick="MY.useSug(${i})">Mesaj kutusuna koy</button>`}</div>`).join('')
+  out.innerHTML=res.filter(r=>!r.err).map((r,i)=>`<div class="my-sug"><b>${esc(r.p.ad)}</b>${r.err?`<div style="color:#f85149;font-size:.8rem">${esc(r.err)}</div>`:`<div style="margin:.4rem 0;white-space:pre-wrap">${esc(r.cevap)}</div><div class="my-muted">medya: ${esc(r.key||'—')}</div><button class="btn btn-primary btn-sm" onclick="MY.useSug(${i})">Mesaj kutusuna koy</button>`}</div>`).join('')
    +(items.length?`<div class="my-sug"><b>Kütüphaneden medya önerileri</b> <span class="my-muted">(bu sohbete daha önce gönderilmemiş)</span><div class="my-grid" style="margin-top:.5rem">${items.map(it=>{
       const u=ST.urls[it.dosya_yolu]||'';
       const prev=it.tur==='video'?`<video src="${esc(u)}" muted playsinline preload="metadata"></video>`:(it.tur==='gif'||it.tur==='resim')?`<img src="${esc(u)}" alt="">`:`<div style="padding:.4rem;font-size:.8rem">${esc(it.metin||'')}</div>`;
