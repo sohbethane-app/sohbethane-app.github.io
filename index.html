@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202h">
+<meta name="sh-build" content="20261202i">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3440,7 +3440,7 @@ async function _encRoomName(key,name){ const {enc,iv}=await aesEncrypt(key,name)
 async function _decryptRoomNames(rooms){
   for(const r of (rooms||[])){
     try{
-      if(!r||r.tur==='dm'||!r.isim) continue;
+      if(!r||_isDm(r)||!r.isim) continue;
       if(r.isim.startsWith(_RN)){
         r._isimEnc=r.isim;
         let plain='🔒 Şifreli oda';
@@ -3788,7 +3788,7 @@ async function startApp(){
   }, 100);
   // Translation system
   initTranslation();
-  setTimeout(function(){ try{ renderPokeStrip(S.currentRoom&&S.currentRoom.tur==='dm'); }catch(e){} },900);
+  setTimeout(function(){ try{ renderPokeStrip(S.currentRoom&&_isDm(S.currentRoom)); }catch(e){} },900);
   setTimeout(()=>{try{maybeAskGender();}catch(e){}},300);
   setTimeout(()=>{try{maybeAskNativeLang();}catch(e){}},600);
   // First-time theme picker
@@ -4230,7 +4230,7 @@ async function renderRoomList(rooms){
     el.dataset.type=r.tur;
     el.onclick=()=>openRoom(r);
     let name=r.isim||'Sohbet', avatarHtml='';
-    if(r.tur==='dm'){
+    if(_isDm(r)){
       // Cache _otherUserId — do NOT overwrite if already set (race condition guard)
       if(!r._otherUserId){
         // Geçici sorgu hatası "Silinmiş hesap" gibi görünmesin: hata olursa / boş dönerse birkaç kez tekrar dene
@@ -4268,9 +4268,9 @@ async function renderRoomList(rooms){
       else preview='🔒 Şifreli mesaj';
     }
     el.innerHTML=`
-      <div class="room-avatar" style="background:${r.tur==='dm'?userColor(r._otherUserId||''):'var(--acc)'}">
+      <div class="room-avatar" style="background:${_isDm(r)?userColor(r._otherUserId||''):'var(--acc)'}">
         ${avatarHtml}
-        ${r.tur==='dm'?'<span class="online-dot" style="display:none"></span>':''}
+        ${_isDm(r)?'<span class="online-dot" style="display:none"></span>':''}
       </div>
       <div class="room-info">
         <div class="room-name">${escHtml(name)}${badge}</div>
@@ -4281,7 +4281,7 @@ async function renderRoomList(rooms){
         ${(r._unread>0&&S.currentRoom?.id!==r.id)?`<div class="unread-badge">${r._unread>99?'99+':r._unread}</div>`:''}
       </div>
       <button class="room-ctx-btn" title="Seçenekler" onclick="showRoomMenu(event,'${r.id}',${fromKasa})">⋮</button>
-      ${(r.tur==='dm'&&r._otherUserId)?`<div class="room-actions" onclick="event.stopPropagation()">
+      ${(_isDm(r)&&r._otherUserId)?`<div class="room-actions" onclick="event.stopPropagation()">
         <button class="ra-btn ra-follow${_followSet.has(r._otherUserId)?' on':''}" data-uid="${r._otherUserId}" onclick="roomFollow('${r._otherUserId}',this)">${_followSet.has(r._otherUserId)?'✓ Takiptesin':'➕ Takip Et'}</button>
         <button class="ra-btn" onclick="viewUserFeed('${r._otherUserId}')">📰 Zaman Tüneli</button>
         <button class="ra-btn" onclick="roomIkili('${r._otherUserId}')">🔗 İkili Tünel</button>
@@ -4344,7 +4344,7 @@ async function openRoom(room){
   // Check local password lock
   const lockHash = localStorage.getItem('conv_lock_'+room.id);
   if(lockHash){
-    const name = room.tur==='dm' ? (await getProfile(room._otherUserId)).goruntu_adi||'DM' : (room.isim||'Sohbet');
+    const name = _isDm(room) ? (await getProfile(room._otherUserId)).goruntu_adi||'DM' : (room.isim||'Sohbet');
     const ok = await promptLock('🔐 '+name, 'Bu sohbet şifreyle korunuyor.', lockHash);
     if(!ok) return;
   }
@@ -4361,7 +4361,7 @@ async function openRoom(room){
   // Update header
   let name=room.isim||'Sohbet';
   let sub='';
-  if(room.tur==='dm'){
+  if(_isDm(room)){
     const op = room._otherUserId ? await getProfile(room._otherUserId) : null;
     name=op?.goruntu_adi||op?.kullanici_adi||(room._otherUserId?'DM':_tUI('Silinmiş hesap'));
     sub='Birebir sohbet';
@@ -4376,7 +4376,7 @@ async function openRoom(room){
   }
   document.getElementById('chat-header-name').textContent=name;
   document.getElementById('chat-header-sub').textContent=sub;
-  if(room.tur==='dm'&&room._otherUserId) updateChatHeaderPresence(room._otherUserId);
+  if(_isDm(room)&&room._otherUserId) updateChatHeaderPresence(room._otherUserId);
   // Chat section banner
   const bannerEl = document.getElementById('chat-section-banner');
   if(bannerEl){
@@ -4391,7 +4391,7 @@ async function openRoom(room){
     else bannerEl.classList.remove('show');
   }
   // Quick action buttons visibility
-  const isDM = room.tur==='dm';
+  const isDM = _isDm(room);
   document.getElementById('qa-tunel-btn').style.display = isDM ? '' : 'none';
   document.getElementById('qa-ikili-btn').style.display = isDM ? '' : 'none';
   const pokeBtn=document.getElementById('poke-btn');
@@ -4420,7 +4420,7 @@ async function openRoom(room){
   const _seenNow=new Date().toISOString();
   await sb.from('oda_uyeleri').update({son_gorulme:_seenNow}).eq('oda_id',room.id).eq('kullanici_id',S.user.id);
   // Broadcast seen event so the other user's ticks turn green immediately
-  if(room.tur==='dm'){
+  if(_isDm(room)){
     sb.channel('seen_bc_'+room.id).send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at:_seenNow}}).catch(()=>{});
   }
   // Load messages
@@ -4450,7 +4450,7 @@ async function loadMessages(roomId){
   }catch(e){}
   // For DM rooms, fetch recipient's last seen time to mark seen ticks
   let recipientLastSeen = null;
-  if(S.currentRoom?.tur==='dm' && S.currentRoom?._otherUserId){
+  if(_isDm(S.currentRoom) && S.currentRoom?._otherUserId){
     const {data:mem} = await sb.from('oda_uyeleri').select('son_gorulme').eq('oda_id',roomId).eq('kullanici_id',S.currentRoom._otherUserId).maybeSingle();
     recipientLastSeen = mem?.son_gorulme ? new Date(mem.son_gorulme) : null;
   }
@@ -4467,16 +4467,17 @@ async function loadMessages(roomId){
   // Resimleri arka planda yükle
   setTimeout(loadImgPreviews, 100);
 }
+function _isDm(r){ return !!r && (r.tur==='dm' || (r.tur==='arsiv' && r._originalTur==='dm')); }
 async function decryptMessage(m){
   if(m.silindi) return null;
   if(m.tek_gorun&&m.tek_gorun_acildi&&m.gonderen_id!==S.user.id) return null; // already viewed
   try{
-    const room = S.currentRoom;
+    const room = (m._room&&m._room.id===m.oda_id)?m._room:(S.currentRoom&&S.currentRoom.id===m.oda_id?S.currentRoom:(S.rooms||[]).find(function(x){return x.id===m.oda_id;})||S.currentRoom);
     if(m.mesaj_tipi==='ses') return null; // handled separately
     if(m.mesaj_tipi==='dosya'){
       // Dosya mesajlarının açıklaması (caption) şifreli anahtar paketinin içinde: çöz ve yalnızca açıklamayı döndür
       let ks=null;
-      if(room?.tur==='dm'){
+      if(_isDm(room)){
         const isSender=m.gonderen_id===S.user.id;
         const ef=isSender?m.enc_gonderen:m.enc_alici, ivf=isSender?m.iv_gonderen:m.iv_alici;
         if(!ef||!m.eph_anahtar) return null;
@@ -4491,7 +4492,7 @@ async function decryptMessage(m){
       const km=JSON.parse(ks||'{}');
       return km.caption?JSON.stringify({caption:String(km.caption)}):null;
     }
-    if(room?.tur==='dm'){
+    if(_isDm(room)){
       // DM: use my copy
       const isSender = m.gonderen_id===S.user.id;
       const encField  = isSender ? m.enc_gonderen : m.enc_alici;
@@ -4597,7 +4598,7 @@ function _notifUI(){
 })();
 
 function _markMySeenUpTo(upTo){
-  if(!S.currentRoom||S.currentRoom.tur!=='dm'||!upTo) return;
+  if(!S.currentRoom||!_isDm(S.currentRoom)||!upTo) return;
   S.messages.forEach(m=>{
     if(m.gonderen_id===S.user.id&&!m._seen&&m.olusturma_tarihi&&new Date(m.olusturma_tarihi)<=upTo){
       m._seen=true;
@@ -4630,7 +4631,7 @@ function appendMessageEl(m, container, lastDate, setDate){
   wrap.id='msg_'+m.id;
   // Avatar (only for others in group)
   let avatarHtml='';
-  if(!own&&S.currentRoom?.tur!=='dm'){
+  if(!own&&!_isDm(S.currentRoom)){
     if(prof?.avatar_url) avatarHtml=`<div class="msg-avatar"><img src="${prof.avatar_url}" alt=""></div>`;
     else avatarHtml=`<div class="msg-avatar" style="background:${userColor(m.gonderen_id||'')}">${avatarInitials(senderName)}</div>`;
   }
@@ -4687,7 +4688,7 @@ function appendMessageEl(m, container, lastDate, setDate){
   // Context menu
   wrap.oncontextmenu=e=>{ if(String(window.getSelection&&window.getSelection()).trim()) return; e.preventDefault();showMsgMenu(e,m);};
   wrap.innerHTML=`${avatarHtml}<div style="position:relative">
-    ${!own&&S.currentRoom?.tur!=='dm'?`<div class="msg-sender" style="cursor:pointer" onclick="viewProfile('${m.gonderen_id}')">${senderName}</div>`:''}
+    ${!own&&!_isDm(S.currentRoom)?`<div class="msg-sender" style="cursor:pointer" onclick="viewProfile('${m.gonderen_id}')">${senderName}</div>`:''}
     <div class="msg-bubble">
       ${replyHtml}${content}
       <div class="msg-meta">${editedHtml}<span class="msg-time">${fmtTime(m.olusturma_tarihi)}</span>${own?`<span class="${tickClass}">${ticks}</span>`:''}<button class="msg-translate-btn" onclick="translateMsg('${m.id}',this)" title="Çevir">🌐</button></div>
@@ -4847,7 +4848,7 @@ async function sendTextMessage(text, overrideRoom){
     if(S.timerSecs>0) row.silinme_zamani=new Date(Date.now()+S.timerSecs*1000).toISOString();
     if(S.tekGorun) row.tek_gorun=true;
     if(S.replyTo) row.yanit_id=S.replyTo.id;
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       // Auto-translate outgoing message if enabled
       const op=await getProfile(room._otherUserId);
       const _guard=Promise.all([
@@ -4884,7 +4885,7 @@ async function sendTextMessage(text, overrideRoom){
     // Anında göster: gerçek zamanlı olayı bekleme (aynı id ile tekrar eklenmez)
     try{
       if(S.currentRoom?.id===room.id && ins?.id && !S.messages.find(x=>x.id===ins.id) && !row.bek_onay){
-        const enr={...row,id:ins.id,oda_id:room.id,gonderen_id:S.user.id,olusturma_tarihi:ins.olusturma_tarihi||new Date().toISOString(),_text:(room.tur==='dm'?sendText:text),_seen:false};
+        const enr={...row,id:ins.id,oda_id:room.id,gonderen_id:S.user.id,olusturma_tarihi:ins.olusturma_tarihi||new Date().toISOString(),_text:(_isDm(room)?sendText:text),_seen:false};
         S.messages.push(enr);
         const cont=document.getElementById('messages'); const es=cont?.querySelector('.empty-state'); if(es) es.remove();
         if(cont){ appendMessageEl(enr,cont,'',()=>{}); cont.scrollTop=cont.scrollHeight; }
@@ -4961,7 +4962,7 @@ function _uncAnnounceRoom(roomId,mode){
   }catch(_){}
 }
 function _uncAnnounce(mode){ // açma/kapama: tüm birebir sohbetlere
-  try{ (S.rooms||[]).forEach(function(r){ if(r.tur==='dm') _uncAnnounceRoom(r.id,mode); }); }catch(_){}
+  try{ (S.rooms||[]).forEach(function(r){ if(_isDm(r)) _uncAnnounceRoom(r.id,mode); }); }catch(_){}
 }
 function _uncAutoAnnounce(roomId,text){ // argo içeren mesaj gönderildiğinde (oda başına bir kez)
   try{ if(!_uncTr && !S._uncSent[roomId] && _uncHas(text)){ S._uncSent[roomId]=true; _uncAnnounceRoom(roomId,'auto'); } }catch(_){}
@@ -5141,13 +5142,13 @@ function subscribeRooms(){
   });
 }
 function _markSeen(roomId,msgTime){
-  if(document.hidden||S.currentRoom?.id!==roomId||S.currentRoom?.tur!=='dm') return;
+  if(document.hidden||S.currentRoom?.id!==roomId||!_isDm(S.currentRoom)) return;
   let at=new Date(); if(msgTime&&new Date(msgTime)>at) at=new Date(msgTime); at=at.toISOString();
   try{ const ch=(S.seenCh&&S.seenChRoom===roomId)?S.seenCh:sb.channel('seen_bc_'+roomId); ch.send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at}}); }catch(_){}
   Promise.resolve(sb.from('oda_uyeleri').update({son_gorulme:at}).eq('oda_id',roomId).eq('kullanici_id',S.user.id)).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden||!S.currentRoom||S.currentRoom.tur!=='dm') return;
+  if(document.hidden||!S.currentRoom||!_isDm(S.currentRoom)) return;
   const last=[...(S.messages||[])].reverse().find(m=>m.gonderen_id!==S.user.id);
   _markSeen(S.currentRoom.id,last?.olusturma_tarihi);
 });
@@ -5198,7 +5199,7 @@ function subscribeMessages(roomId){
         notifyMsg(r,name);
       }
       // Mark son_gorulme + broadcast seen (so sender's ticks turn green)
-      if(!document.hidden && m.gonderen_id!==S.user.id && S.currentRoom?.tur==='dm'){
+      if(!document.hidden && m.gonderen_id!==S.user.id && _isDm(S.currentRoom)){
         _markSeen(roomId,m.olusturma_tarihi);
       } else {
         await sb.from('oda_uyeleri').update({son_gorulme:new Date().toISOString()}).eq('oda_id',roomId).eq('kullanici_id',S.user.id);
@@ -5223,7 +5224,7 @@ function subscribeMessages(roomId){
   S.typCh=typCh; S.typChRoom=roomId;
   S.subs.push(typCh);
   // Seen signal: listen for broadcast when other user opens this DM room
-  if(S.currentRoom?.tur==='dm' && S.currentRoom?._otherUserId){
+  if(_isDm(S.currentRoom) && S.currentRoom?._otherUserId){
     const otherUid=S.currentRoom._otherUserId;
     const applySeenAt=(seenAt)=>{
       let changed=false;
@@ -5266,7 +5267,7 @@ function subscribeMessages(roomId){
       // Update online dots in room list
       document.querySelectorAll('.room-item').forEach(el=>{
         const r=S.rooms.find(r=>r.id===el.dataset.id);
-        if(r?.tur==='dm'&&r._otherUserId){
+        if(_isDm(r)&&r._otherUserId){
           const dot=el.querySelector('.online-dot');
           if(state[r._otherUserId]){ if(!dot){const a=el.querySelector('.room-avatar');const d=document.createElement('div');d.className='online-dot';a.appendChild(d);} }
           else { dot?.remove(); }
@@ -5313,7 +5314,7 @@ async function openTekGorun(msgId){
   let text='🔒';
   try{
     const room=S.currentRoom;
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       const ephPub=await importPublicJwk(m.eph_anahtar);
       const shared=await deriveSharedKey(S.privateKey,ephPub);
       text=await aesDecrypt(shared,m.enc_alici,m.iv_alici);
@@ -5414,7 +5415,7 @@ async function editMessage(m){
   const room=S.currentRoom;
   let update={duzenle_tarihi:new Date().toISOString()};
   try{
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       const op=await getProfile(room._otherUserId);
       const ephPair=await generateKeyPair();
       const ephPubJwk=await exportPublicJwk(ephPair.publicKey);
@@ -5552,7 +5553,7 @@ async function sendFileDirectly(file, caption){
     const keyMeta=JSON.stringify({key:b64e(fileKeyRaw),iv:b64e(iv),...(caption?{caption}:{})});
     const room=S.currentRoom;
     let row={oda_id:room.id,gonderen_id:S.user.id,mesaj_tipi:'dosya',dosya_url:fileUrl,dosya_adi:file.name,dosya_tipi:file.type,dosya_boyut:file.size};
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       const op=await getProfile(room._otherUserId);
       const ephPair=await generateKeyPair();
       const ephPubJwk=await exportPublicJwk(ephPair.publicKey);
@@ -5581,7 +5582,7 @@ async function decryptFileToBlobUrl(msgId){
   if(!m||!m.dosya_url) return null;
   let keyMetaStr;
   const room=S.currentRoom;
-  if(room.tur==='dm'){
+  if(_isDm(room)){
     const isSender=m.gonderen_id===S.user.id;
     const ephPub=await importPublicJwk(m.eph_anahtar);
     const shared=await deriveSharedKey(S.privateKey,ephPub);
@@ -5693,7 +5694,7 @@ function showRoomMenu(e,roomId,fromKasa=false){
   if(!room) return;
   const items=[];
   if(!fromKasa){
-    if(room.tur!=='dm') items.push({label:'✏️ Yeniden Adlandır',fn:()=>renameRoom(roomId)});
+    if(!_isDm(room)) items.push({label:'✏️ Yeniden Adlandır',fn:()=>renameRoom(roomId)});
     if(room.tur!=='arsiv') items.push({label:'📁 Arşive Taşı',fn:()=>moveRoomToArchive(roomId)});
     else items.push({label:'↩️ Arşivden Çıkar',fn:()=>moveRoomFromArchive(roomId)});
     // Kasa
@@ -5735,7 +5736,7 @@ function _addDeletedRoom(id){ try{ const s=_getDeletedRooms(); s.add(id); localS
 async function deleteRoom(roomId,everyone){
   const room=S.rooms.find(r=>r.id===roomId);
   if(!room) return;
-  const label=room.isim||(room.tur==='dm'?'DM Sohbeti':'Sohbet');
+  const label=room.isim||(_isDm(room)?'DM Sohbeti':'Sohbet');
   if(!confirm(everyone?`"${label}" HERKESTEN silinsin mi?\nBu işlem geri alınamaz.`:`"${label}" sizden silinsin mi?\nKarşı tarafta kalır.`)) return;
   let _res='';
   if(everyone){
@@ -5891,7 +5892,7 @@ async function playVoice(msgId){
   try{
     let keyMetaStr;
     const room=S.currentRoom;
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       const isSender=m.gonderen_id===S.user.id;
       const ephPub=await importPublicJwk(m.eph_anahtar);
       const shared=await deriveSharedKey(S.privateKey,ephPub);
@@ -6001,7 +6002,7 @@ async function sendVoice(blob, mimeType){
     const keyMeta=JSON.stringify({key:b64e(fileKeyRaw),iv:b64e(iv)});
     const room=S.currentRoom;
     let row={oda_id:room.id,gonderen_id:S.user.id,mesaj_tipi:'ses',dosya_url:fileUrl,dosya_adi:`ses_mesaji.${ext}`,dosya_tipi:mt,dosya_boyut:blob.size};
-    if(room.tur==='dm'){
+    if(_isDm(room)){
       const op=await getProfile(room._otherUserId);
       const ephPair=await generateKeyPair();
       const ephPubJwk=await exportPublicJwk(ephPair.publicKey);
@@ -6176,7 +6177,7 @@ async function openPersonModal(){
   const room=S.currentRoom;
   if(!room) return;
   openModal('person-modal');
-  if(room.tur==='dm'&&room._otherUserId){
+  if(_isDm(room)&&room._otherUserId){
     const p=await getProfile(room._otherUserId);
     if(!p) return;
     const av=document.getElementById('pm-avatar');
@@ -7052,7 +7053,7 @@ async function doConvertToGroup(){
   const name=document.getElementById('convert-name').value.trim();
   if(!name){toast('Grup adı girin','error');return;}
   const room=S.currentRoom;
-  if(!room||room.tur!=='dm') return;
+  if(!room||!_isDm(room)) return;
   try{
     const otherId=room._otherUserId;
     const op=await getProfile(otherId);
@@ -7306,7 +7307,7 @@ function renderOnlineDots(){
   });
   try{ _psPresence(); }catch(e){}
   // Update current chat header if open
-  if(S.currentRoom?.tur==='dm'&&S.currentRoom?._otherUserId){
+  if(_isDm(S.currentRoom)&&S.currentRoom?._otherUserId){
     updateChatHeaderPresence(S.currentRoom._otherUserId);
   }
 }
@@ -7961,7 +7962,7 @@ function updatePokeQuickBtn(){
   const btn=document.getElementById('poke-quick-btn');
   if(!btn) return;
   const roomId=S.currentRoom?.id;
-  const isDM=S.currentRoom?.tur==='dm';
+  const isDM=_isDm(S.currentRoom);
   const active=roomId?_activePokeTopics[roomId]:null;
   if(active&&isDM){
     btn.style.display='inline-flex';
@@ -8075,7 +8076,7 @@ function togglePokePanel(){
   const panel=document.getElementById('poke-panel');
   if(!panel) return;
   // Only show in DM rooms
-  if(!S.currentRoom||S.currentRoom.tur!=='dm'){
+  if(!S.currentRoom||!_isDm(S.currentRoom)){
     toast('Dürt sadece birebir sohbetlerde kullanılabilir 💬','info');
     return;
   }
@@ -8117,7 +8118,7 @@ async function sendPoke(emoji,label){
   if(panel) panel.classList.remove('open');
   if(!S.currentRoom||!S.user) return;
   const room=S.currentRoom;
-  if(room.tur!=='dm'){ toast('Dürt sadece DM\'de çalışır','error'); return; }
+  if(!_isDm(room)){ toast('Dürt sadece DM\'de çalışır','error'); return; }
   const plaintext=JSON.stringify({emoji,label});
   try{
     const op=await getProfile(room._otherUserId);
@@ -8252,7 +8253,7 @@ function openRoomInfo(){
           <div style="font-size:.78rem;color:var(--acc2);font-weight:700">${typeLbl}</div>
         </div>
       </div>
-      ${room.tur==='dm'?`<div style="background:var(--bg3);border-radius:10px;padding:.6rem .8rem;font-size:.78rem;color:var(--txt2)">🔐 <strong>Uçtan uca şifreleme</strong> aktif — mesajlar sunucuda şifreli saklanır.</div>`:''}
+      ${_isDm(room)?`<div style="background:var(--bg3);border-radius:10px;padding:.6rem .8rem;font-size:.78rem;color:var(--txt2)">🔐 <strong>Uçtan uca şifreleme</strong> aktif — mesajlar sunucuda şifreli saklanır.</div>`:''}
       ${room.aciklama?`<div style="font-size:.82rem;color:var(--txt2);padding:.3rem 0">${room.aciklama}</div>`:''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
         <div style="background:var(--bg3);border-radius:10px;padding:.5rem .7rem;text-align:center">
@@ -8508,7 +8509,7 @@ function updateLangBar(){
       : 'Çeviri Ayarları';
   }
   // Show bar only when in a DM
-  if(S.currentRoom?.tur==='dm'){
+  if(_isDm(S.currentRoom)){
     bar.style.display='flex';
   } else {
     bar.style.display='none';
@@ -8874,7 +8875,7 @@ init();
 // QUICK ACTION BUTTONS (📰 Tünel, 🔗 İkili, 🔐 Kilit)
 // ============================================================
 function qaOpenTunel(){
-  if(!S.currentRoom||S.currentRoom.tur!=='dm') return;
+  if(!S.currentRoom||!_isDm(S.currentRoom)) return;
   const uid = S.currentRoom._otherUserId;
   if(!uid) return;
   const tabEl=document.getElementById('stab-duvar');
@@ -8882,7 +8883,7 @@ function qaOpenTunel(){
   showFeed(uid);
 }
 async function qaOpenIkiliTunel(){
-  if(!S.currentRoom||S.currentRoom.tur!=='dm') return;
+  if(!S.currentRoom||!_isDm(S.currentRoom)) return;
   const uid = S.currentRoom._otherUserId;
   if(!uid){ toast('DM bağlantısı bulunamadı','error'); return; }
   document.getElementById('pm-ikili-tunel-btn').dataset.uid = uid;
@@ -9064,7 +9065,7 @@ function maybeAskGender(){
     if(error){ toast(error.message,'error'); return; }
     S.profile.cinsiyet=g; if(S.profiles&&S.profiles[S.user.id]) S.profiles[S.user.id].cinsiyet=g;
     o.remove(); toast('✓','success');
-    try{ renderPokeStrip(S.currentRoom&&S.currentRoom.tur==='dm'); }catch(x){}
+    try{ renderPokeStrip(S.currentRoom&&_isDm(S.currentRoom)); }catch(x){}
   });
   document.body.appendChild(o);
 }
@@ -9128,7 +9129,7 @@ function closePokeSheet(){ const sh=document.getElementById('poke-sheet'); if(sh
 function _pokeChoose(label){
   const t=POKE_TOPICS.find(function(x){return x.label===label;}); if(!t) return;
   _psPreviewTopic=t.label; _psRefreshStarters(true);
-  if(!S.currentRoom||S.currentRoom.tur!=='dm'){ toast(_tUI('Dürtmek için önce birebir bir sohbet aç 💬'),'info'); return; }
+  if(!S.currentRoom||!_isDm(S.currentRoom)){ toast(_tUI('Dürtmek için önce birebir bir sohbet aç 💬'),'info'); return; }
   const panel=document.getElementById('poke-panel');
   if(panel&&!panel.classList.contains('open')) togglePokePanel();
   openPokeSub(t.emoji,t.label);
@@ -9141,7 +9142,7 @@ document.addEventListener('click',function(e){
   if(b.dataset.more){ _pokeStripMore=!_pokeStripMore; renderPokeStrip(true); return; }
   _pokeChoose(b.dataset.l);
 });
-window.addEventListener('resize',function(){ try{ if(S&&S.currentRoom) renderPokeStrip(S.currentRoom.tur==='dm'); }catch(_){} });
+window.addEventListener('resize',function(){ try{ if(S&&S.currentRoom) renderPokeStrip(_isDm(S.currentRoom)); }catch(_){} });
 
 // ── Sağ profil paneli (geniş ekran, DM) ─────────────────────
 function _ccFlag(cc){ if(!cc||cc.length!==2) return '🌍'; try{ return String.fromCodePoint(...cc.toUpperCase().split('').map(c=>127397+c.charCodeAt(0))); }catch(e){ return '🌍'; } }
@@ -9163,7 +9164,7 @@ async function renderProfileSide(room){
   let el=document.getElementById('profile-side');
   if(!el){ el=document.createElement('aside'); el.id='profile-side'; app.appendChild(el); }
   const _tg=document.getElementById('ps-toggle-btn');
-  if(!room||room.tur!=='dm'||!room._otherUserId){ el.style.display='none'; if(_tg) _tg.classList.remove('show'); return; }
+  if(!room||!_isDm(room)||!room._otherUserId){ el.style.display='none'; if(_tg) _tg.classList.remove('show'); return; }
   if(_tg){ _tg.classList.add('show'); _tg.classList.toggle('on',_psWanted()); }
   if(!_psWanted()){ el.style.display='none'; return; }
   const uid=room._otherUserId;
@@ -9188,7 +9189,7 @@ async function renderProfileSide(room){
 
 function _psPresence(){
   const el=document.getElementById('profile-side'); if(!el||el.style.display==='none') return;
-  const uid=S.currentRoom&&S.currentRoom._otherUserId; if(!uid||S.currentRoom.tur!=='dm') return;
+  const uid=S.currentRoom&&S.currentRoom._otherUserId; if(!uid||!_isDm(S.currentRoom)) return;
   const info=_presInfo(uid);
   const ph=el.querySelector('.ps-photo'); if(!ph) return;
   let dot=ph.querySelector('.ps-dot'); if(!dot){ dot=document.createElement('span'); dot.className='ps-dot'; ph.appendChild(dot); }
@@ -9197,7 +9198,7 @@ function _psPresence(){
   tx.textContent=_presText(info); tx.className='ps-presence '+info.state;
 }
 
-window.addEventListener('load',function(){ setTimeout(function(){ try{ if(document.getElementById('app-screen')&&getComputedStyle(document.getElementById('app-screen')).display!=='none') renderPokeStrip(S.currentRoom&&S.currentRoom.tur==='dm'); }catch(e){} },1200); });
+window.addEventListener('load',function(){ setTimeout(function(){ try{ if(document.getElementById('app-screen')&&getComputedStyle(document.getElementById('app-screen')).display!=='none') renderPokeStrip(S.currentRoom&&_isDm(S.currentRoom)); }catch(e){} },1200); });
 
 // ── Konuya göre kalıcı sohbet teması ────────────────────────
 function _tpHex(label){ const c=(POKE_TOPIC_COLORS[label]||{}).card||''; const m=c.match(/#[0-9a-fA-F]{6}/g)||['#7a2bd6','#d0238f']; return [m[0],m[1]||m[0]]; }
@@ -9330,7 +9331,7 @@ function _psThemeProfile(){
 }
 function _psRefreshStarters(reshuffle){
   try{
-    const rm=S.currentRoom; if(!rm||rm.tur!=='dm') return;
+    const rm=S.currentRoom; if(!rm||!_isDm(rm)) return;
     const p=S.profiles[rm._otherUserId]; if(!p) return;
     const h=document.getElementById('ps-start-h'), l=document.getElementById('ps-start'); if(!h||!l) return;
     const tmp=document.createElement('div'); tmp.innerHTML=_psStarters(p,reshuffle===true);
@@ -9368,9 +9369,9 @@ function _psOpenAll(){
 
 (function(){ const _r=_psRefreshStarters; window._psRefreshStarters=_psRefreshStarters=function(x){ const v=_r.apply(this,arguments); try{_psThemeProfile();}catch(e){} try{_psNormalBtn();}catch(e){} return v; }; })();
 
-(function(){ const _a=applyI18n; applyI18n=function(){ const v=_a.apply(this,arguments); try{ const pb=document.getElementById('poke-btn'); if(pb){ pb.textContent='👉 '+_tUI('Dürt'); pb.title=_tUI('Özel konu için dürt'); } const pt=document.getElementById('poke-panel-title'); if(pt) pt.textContent='👉 '+_tUI('Özel Konu Talebi — Dürt'); const pf=document.getElementById('poke-send-final-btn'); if(pf) pf.textContent='👉 '+_tUI('Dürt Et'); }catch(e){} try{ if(typeof renderPokeStrip==='function'&&document.getElementById('poke-strip')&&S&&S.user) renderPokeStrip(!!(S.currentRoom&&S.currentRoom.tur==='dm')); }catch(e){} return v; }; })();
+(function(){ const _a=applyI18n; applyI18n=function(){ const v=_a.apply(this,arguments); try{ const pb=document.getElementById('poke-btn'); if(pb){ pb.textContent='👉 '+_tUI('Dürt'); pb.title=_tUI('Özel konu için dürt'); } const pt=document.getElementById('poke-panel-title'); if(pt) pt.textContent='👉 '+_tUI('Özel Konu Talebi — Dürt'); const pf=document.getElementById('poke-send-final-btn'); if(pf) pf.textContent='👉 '+_tUI('Dürt Et'); }catch(e){} try{ if(typeof renderPokeStrip==='function'&&document.getElementById('poke-strip')&&S&&S.user) renderPokeStrip(!!(S.currentRoom&&_isDm(S.currentRoom))); }catch(e){} return v; }; })();
 
-setInterval(function(){ try{ const el=document.getElementById('poke-strip'); const app=document.getElementById('app-screen'); if(el&&app&&getComputedStyle(app).display!=='none'&&S&&S.user&&!el.querySelector('.pks-chip,.pks-open')) renderPokeStrip(!!(S.currentRoom&&S.currentRoom.tur==='dm')); }catch(e){} },2500);
+setInterval(function(){ try{ const el=document.getElementById('poke-strip'); const app=document.getElementById('app-screen'); if(el&&app&&getComputedStyle(app).display!=='none'&&S&&S.user&&!el.querySelector('.pks-chip,.pks-open')) renderPokeStrip(!!(S.currentRoom&&_isDm(S.currentRoom))); }catch(e){} },2500);
 
 setInterval(function(){ try{ renderOnlineDots(); }catch(e){} },60000);
 </script>
