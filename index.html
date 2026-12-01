@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.mymemory.translated.net https://translate.googleapis.com https://ipapi.co https://ipwho.is https://www.cloudflare.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.mymemory.translated.net https://translate.googleapis.com https://lingva.ml https://lingva.thedaviddelta.com https://ipapi.co https://ipwho.is https://www.cloudflare.com;">
 <meta name="referrer" content="no-referrer">
 <title>SohbetHane – Uçtan Uca Şifreli +18 Sohbet</title>
 <meta name="description" content="SohbetHane: uçtan uca şifreli, +18 yetişkin sohbet uygulaması. Dünyanın her yerinden insanlarla özel sohbet, otomatik çeviri, konuya göre sohbet ortamı. Ücretsiz."><meta name="robots" content="noindex,follow"><meta name="rating" content="adult">
@@ -8124,28 +8124,50 @@ function toggleLangQuick(){
   updateLangBar();
   toast(_autoSendTranslate ? '✅ Otomatik çeviri açık — '+langInfo(_myLang).flag+'→'+langInfo(_targetLang).flag : '🔕 Otomatik çeviri kapalı', _autoSendTranslate?'success':'info');
 }
+// Çeviri: önce Google (ücretsiz, filtresiz), olmazsa Lingva (Google aynası), son çare MyMemory.
+// Sonuç bozuk/sansürlü görünürse (*** , boş, aynı metin, çok kısa) sıradaki motora geçer. Kullanılan motor window._trEngine'de.
+function _trBad(src,out,detected,to){
+  if(!out||!out.trim()) return true;
+  if(/\*{3,}|\[(redacted|censored)\]|MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID (LANGUAGE|TARGET)|PLEASE SELECT TWO DISTINCT/i.test(out)) return true;
+  if(src.length>25 && out.length<src.length*0.25) return true;
+  if(out.trim()===src.trim() && detected && detected!==to) return true;
+  return false;
+}
 async function myMemoryTranslate(text, from, to){
+  window._trEngine='';
   if(!text||!to) return text;
   const sl = (from==='autodetect'||!from) ? 'auto' : from;
   if(sl!=='auto'&&sl===to) return text;
-  // Google Translate (ücretsiz, sansürsüz, tüm diller, 4000 karakter)
+  let det=null;
+  // 1) Google
   try{
-    const url=`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${to}&dt=t&q=${encodeURIComponent(text.slice(0,4000))}`;
-    const r=await fetch(url);
-    if(!r.ok) throw new Error('http '+r.status);
-    const d=await r.json();
-    const out=d[0]?.map(x=>x?.[0]||'').join('');
-    return (out&&out.trim()&&out!==text) ? out : text;
-  }catch(_){
-    // MyMemory yedek
+    const r=await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${to}&dt=t&q=${encodeURIComponent(text.slice(0,4000))}`);
+    if(r.ok){
+      const d=await r.json(); det=d[2]||null;
+      if(det&&det.split('-')[0]===to.split('-')[0]){ window._trEngine='Google'; return text; }
+      const out=(d[0]||[]).map(x=>x?.[0]||'').join('');
+      if(!_trBad(text,out,det,to)){ window._trEngine='Google'; return out; }
+    }
+  }catch(_){}
+  // 2) Lingva (Google çevirisini sansürsüz aktaran açık sunucular)
+  for(const host of ['https://lingva.ml','https://lingva.thedaviddelta.com']){
     try{
-      const url2=`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0,1000))}&langpair=${sl==='auto'?'autodetect':sl}|${to}`;
-      const r2=await fetch(url2);
-      const d2=await r2.json();
-      const out2=d2.responseData?.translatedText;
-      return (out2&&out2!==text)?out2:text;
-    }catch(_2){ return text; }
+      const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch(`${host}/api/v1/${sl}/${to}/${encodeURIComponent(text.slice(0,900))}`,{signal:ctl.signal}); clearTimeout(tm);
+      if(!r.ok) continue; const d=await r.json();
+      if(!_trBad(text,d.translation,det,to)){ window._trEngine='Lingva'; return d.translation; }
+    }catch(_){}
   }
+  // 3) MyMemory (yedek, kalite düşük olabilir)
+  try{
+    const r2=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0,450))}&langpair=${sl==='auto'?'autodetect':sl}|${to}`);
+    const d2=await r2.json(); const out2=d2.responseData?.translatedText;
+    if(!_trBad(text,out2,det,to)){ window._trEngine='MyMemory'; return out2; }
+  }catch(_){}
+  return text;
+}
+function _trShow(trEl,out){
+  trEl.innerHTML='🌐 '+escHtml(out)+(window._trEngine?` <span style="opacity:.55;font-size:.72em">· ${window._trEngine}</span>`:'');
 }
 async function autoTranslateMsg(m){
   if(!_autoRecvTranslate&&!(_autoSendTranslate&&m&&m.gonderen_id===S.user.id)) return;
@@ -8158,7 +8180,7 @@ async function autoTranslateMsg(m){
   try{
     const out=await myMemoryTranslate(m._text,'autodetect',toLang);
     if(out&&out!==m._text){
-      trEl.textContent='🌐 '+out;
+      _trShow(trEl,out);
       trEl.style.display='block';
       const btn=trEl.closest('.msg-bubble')?.querySelector('.msg-translate-btn');
       if(btn) btn.style.color='var(--acc2)';
@@ -8177,7 +8199,7 @@ async function translateMsg(msgId, btn){
     const toLang = _myLang || 'tr';
     const out = await myMemoryTranslate(txt, 'autodetect', toLang);
     if(out&&out!==txt){
-      trEl.textContent='🌐 '+out;
+      _trShow(trEl,out);
       trEl.style.display='block';
       btn.style.color='var(--acc2)';
     } else {
