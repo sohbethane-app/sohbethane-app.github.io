@@ -1023,6 +1023,12 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 #sidebar-header h2{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.8rem,2.6vw,1.05rem)}
 #sidebar-header .icon-btn,#sidebar-header #davet-invite-btn{flex:0 0 auto}
 #sidebar-header .icon-btn{padding:.25rem .35rem}
+
+#emoji-quick{display:flex;gap:.15rem;align-items:center;overflow-x:auto;scrollbar-width:none;padding:.25rem 0 .1rem}
+#emoji-quick::-webkit-scrollbar{display:none}
+.eq-btn{background:none;border:0;font-size:1.25rem;cursor:pointer;padding:.15rem .3rem;border-radius:8px;flex:0 0 auto;transition:transform .1s,background .1s}
+.eq-btn:hover{background:var(--bg3);transform:scale(1.2)}
+.eq-plus{font-size:.85rem;background:linear-gradient(135deg,#7c5cff,#c2208f);color:#fff;border-radius:999px;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;margin-left:.2rem}
 </style>
 </head>
 <body>
@@ -1252,6 +1258,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
       </div>
+      <div id="emoji-quick"></div>
       <div id="enter-send-row">
         <label><input type="checkbox" id="enter-send-chk" onchange="setEnterToSend(this.checked)"> Enter'a basınca gönder</label>
         <span id="enter-send-hint" style="color:var(--txt2);font-size:.7rem">(kapalı: Shift+Enter gönderir)</span>
@@ -4178,6 +4185,7 @@ async function openRoom(room){
   }
   S.currentRoom=room;
   S.messages=[];
+  try{renderEmojiQuick();}catch(_){}
   setTimeout(()=>{ if(window.innerWidth>768) _focusChatInput(); },600);
   // Clear unread badge for this room — both data and DOM
   room._unread=0;
@@ -7408,6 +7416,7 @@ function initEmojiPanel(){
   const tabsHtml=Object.keys(EMOJI_CATS).map(k=>`<button class="emoji-cat-btn${k===_emojiCat?' active':''}" onclick="switchEmojiCat('${k}')">${k}</button>`).join('');
   panel.innerHTML=`<div class="emoji-cat-tabs" id="emoji-cat-tabs">${tabsHtml}</div><div class="emoji-grid" id="emoji-grid"></div>`;
   renderEmojiGrid();
+  renderEmojiQuick();
 }
 function switchEmojiCat(cat){
   _emojiCat=cat;
@@ -7420,11 +7429,23 @@ function renderEmojiGrid(){
   const emojis=EMOJI_CATS[_emojiCat]||[];
   grid.innerHTML=emojis.map(e=>`<button class="emoji-btn-item" onclick="insertEmoji('${e}')">${e}</button>`).join('');
 }
+// ===== Hızlı emoji çubuğu: en çok kullanılanlar + (artı) ile kategorili panel =====
+const _EMOJI_DEFAULT=['😂','❤️','😍','😘','🔥','😉','😏','🥰','😈','💋','👍','🙈'];
+function _emojiUse(){ try{ return JSON.parse(localStorage.getItem('sh_emoji_use')||'{}'); }catch(e){ return {}; } }
+function _emojiBump(e){ try{ const u=_emojiUse(); u[e]=(u[e]||0)+1; localStorage.setItem('sh_emoji_use',JSON.stringify(u)); }catch(_){} }
+function renderEmojiQuick(){
+  const box=document.getElementById('emoji-quick'); if(!box) return;
+  const u=_emojiUse();
+  const used=Object.keys(u).sort((a,b)=>u[b]-u[a]);
+  const list=[...new Set([...used,..._EMOJI_DEFAULT])].slice(0,12);
+  box.innerHTML=list.map(e=>`<button class="eq-btn" onclick="insertEmoji('${e}')">${e}</button>`).join('')+`<button class="eq-btn eq-plus" onclick="toggleEmoji()" title="Tüm emojiler">➕</button>`;
+}
+
 function toggleEmoji(){
   const p=document.getElementById('emoji-panel');
   if(p.classList.contains('open')){ p.classList.remove('open'); return; }
   // Dinamik konumlandır: butonun hemen üstünde aç
-  const triggerBtn=document.querySelector('[onclick="toggleEmoji()"]');
+  const _ev=window.event; const triggerBtn=(_ev&&_ev.currentTarget&&_ev.currentTarget.getBoundingClientRect&&_ev.currentTarget.classList&&_ev.currentTarget.classList.contains('eq-plus'))?_ev.currentTarget:document.querySelector('.input-btn[onclick="toggleEmoji()"]');
   if(triggerBtn){
     const rect=triggerBtn.getBoundingClientRect();
     const panelW=360; const panelH=310;
@@ -7809,6 +7830,7 @@ document.addEventListener('click',e=>{
 function insertEmoji(e){
   const inp=document.getElementById('chat-input');
   if(!inp) return;
+  _emojiBump(e);
   const pos=inp.selectionStart||0;
   inp.value=inp.value.slice(0,pos)+e+inp.value.slice(inp.selectionEnd||pos);
   inp.selectionStart=inp.selectionEnd=pos+e.length;
