@@ -1159,6 +1159,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <div id="chat-header-sub"></div>
       </div>
       <button class="icon-btn" title="Arama" onclick="openSearch()">🔍</button>
+      <button class="icon-btn" id="chat-close-btn" title="Sohbetten çık (Esc)" onclick="closeChat()">✕</button>
       <button class="icon-btn ps-tgl" id="ps-toggle-btn" title="Profil panelini aç/kapat" onclick="togglePS()">👤</button>
       <button class="icon-btn" id="room-info-btn" title="Oda Bilgisi" onclick="openRoomInfo()" style="display:none">ℹ️</button>
       <button class="icon-btn" id="clear-chat-btn" title="Sohbet geçmişini sil" onclick="openClearMenu(event)">🧹</button>
@@ -3082,6 +3083,23 @@ function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o) o.classList.remove('open');}));
 function autoResize(ta){ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,120)+'px'; }
+function closeChat(){
+  if(!S.currentRoom) return;
+  S.currentRoom=null; S.messages=[];
+  const m=document.getElementById('messages'); if(m) m.innerHTML='';
+  try{renderWelcomePanel();}catch(e){}
+  const hdr=document.getElementById('chat-header-name'); if(hdr) hdr.textContent='SohbetHane';
+  const sub=document.getElementById('chat-header-sub'); if(sub) sub.textContent='';
+  document.querySelectorAll('.room-item.active').forEach(e=>e.classList.remove('active'));
+  if(window.innerWidth<=768) showSidebar();
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!S.currentRoom) return;
+  if(document.querySelector('.modal-overlay.show,.modal.show,.lightbox.show,[id$="-modal"][style*="flex"],#my-lightbox.open')) return;
+  const t=e.target; if(t&&/INPUT|TEXTAREA/.test(t.tagName)&&t.value) { t.blur(); return; }
+  closeChat();
+});
+
 function showSidebar(){
   document.getElementById('sidebar').classList.remove('hidden');
   document.getElementById('chat-area').style.display='none';
@@ -4508,7 +4526,7 @@ async function sendTextMessage(text, overrideRoom){
     throw new Error(msg);
   }
 }
-let _enterToSend = false;
+let _enterToSend = true;
 function setEnterToSend(val){
   _enterToSend=val;
   try{ localStorage.setItem('enterToSend', val?'1':'0'); } catch(x){}
@@ -4516,7 +4534,7 @@ function setEnterToSend(val){
   if(hint) hint.textContent=val?'(açık: sadece Enter gönderir)':'(kapalı: Shift+Enter gönderir)';
 }
 function initEnterToSend(){
-  try{ _enterToSend=localStorage.getItem('enterToSend')==='1'; } catch(x){ _enterToSend=false; }
+  try{ const _v=localStorage.getItem('enterToSend'); _enterToSend=(_v===null)?true:_v==='1'; } catch(x){ _enterToSend=true; }
   const chk=document.getElementById('enter-send-chk');
   if(chk){ chk.checked=_enterToSend; setEnterToSend(_enterToSend); }
 }
@@ -5780,6 +5798,7 @@ function showGlobalFeed(){
 
 function showFeed(userId){
   S.feedMode=null; S.feedUserId=userId||null;
+  S.currentRoom=null; document.querySelectorAll('.room-item.active').forEach(e=>e.classList.remove('active'));
   document.getElementById('chat-area').style.display='none';
   document.getElementById('tunel-area').classList.add('visible');
   const titleEl=document.getElementById('feed-title');
