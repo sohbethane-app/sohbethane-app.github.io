@@ -4176,7 +4176,25 @@ async function decryptMessage(m){
   if(m.tek_gorun&&m.tek_gorun_acildi&&m.gonderen_id!==S.user.id) return null; // already viewed
   try{
     const room = S.currentRoom;
-    if(m.mesaj_tipi==='dosya'||m.mesaj_tipi==='ses') return null; // handled separately
+    if(m.mesaj_tipi==='ses') return null; // handled separately
+    if(m.mesaj_tipi==='dosya'){
+      // Dosya mesajlarının açıklaması (caption) şifreli anahtar paketinin içinde: çöz ve yalnızca açıklamayı döndür
+      let ks=null;
+      if(room?.tur==='dm'){
+        const isSender=m.gonderen_id===S.user.id;
+        const ef=isSender?m.enc_gonderen:m.enc_alici, ivf=isSender?m.iv_gonderen:m.iv_alici;
+        if(!ef||!m.eph_anahtar) return null;
+        const ephPub=await importPublicJwk(m.eph_anahtar);
+        const shared=await deriveSharedKey(S.privateKey,ephPub);
+        ks=await aesDecrypt(shared,ef,ivf);
+      } else {
+        if(!m.enc||!m.iv) return null;
+        const gk=await getGroupKey(room?.id||m.oda_id); if(!gk) return null;
+        ks=await aesDecrypt(gk,m.enc,m.iv);
+      }
+      const km=JSON.parse(ks||'{}');
+      return km.caption?JSON.stringify({caption:String(km.caption)}):null;
+    }
     if(room?.tur==='dm'){
       // DM: use my copy
       const isSender = m.gonderen_id===S.user.id;
@@ -4371,7 +4389,7 @@ function renderFileContent(m){
   const ext=(name.split('.').pop()||'').toLowerCase();
   const docIcons={pdf:'📕',doc:'📝',docx:'📝',xls:'📊',xlsx:'📊',ppt:'📋',pptx:'📋',zip:'🗜️',rar:'🗜️',txt:'📃'};
   const icon=docIcons[ext]||'📄';
-  return `<div class="msg-file"><span class="msg-file-icon">${icon}</span><div class="msg-file-info"><div class="msg-file-name">${escHtml(name)}</div><div class="msg-file-size">${size}</div></div><button class="msg-file-dl" onclick="downloadFile('${m.id}')">⬇️ İndir</button></div>`;
+  return `<div class="msg-file"><span class="msg-file-icon">${icon}</span><div class="msg-file-info"><div class="msg-file-name">${escHtml(name)}</div><div class="msg-file-size">${size}</div>${captionHtml}</div><button class="msg-file-dl" onclick="downloadFile('${m.id}')">⬇️ İndir</button></div>`;
 }
 function renderVoiceContent(m){
   return `<div class="msg-file" onclick="playVoice('${m.id}')"><span class="msg-file-icon">🎤</span><div class="msg-file-info"><div class="msg-file-name">Ses mesajı</div><audio id="audio_${m.id}" style="display:none"></audio></div></div>`;
@@ -7526,7 +7544,7 @@ async function loadPendingMessages(){
     const div=document.createElement('div');
     div.style.cssText='padding:.8rem;border-bottom:1px solid var(--brd)';
     div.innerHTML=`<div style="font-size:.8rem;color:var(--txt2);margin-bottom:.3rem">${escHtml(p?.goruntu_adi||p?.kullanici_adi||'?')} — ${fmtTime(m.olusturma_tarihi)}</div>
-      <div style="font-size:.9rem;margin-bottom:.5rem">${(d||'🔒').replace(/</g,'&lt;')}</div>
+      <div style="font-size:.9rem;margin-bottom:.5rem">${(m.mesaj_tipi==='dosya'?'📎 Dosya/resim':(d||'🔒')).replace(/</g,'&lt;')}</div>
       <div style="display:flex;gap:.5rem">
         <button class="btn btn-primary btn-sm" onclick="approveMessage({id:'${m.id}'});this.closest('div').parentElement.remove()">✅ Onayla</button>
         <button class="btn btn-danger btn-sm" onclick="rejectMessage({id:'${m.id}'});this.closest('div').parentElement.remove()">❌ Reddet</button>
