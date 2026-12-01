@@ -7423,10 +7423,22 @@ function switchEmojiCat(cat){
   document.querySelectorAll('.emoji-cat-btn').forEach(b=>b.classList.toggle('active',b.textContent===cat));
   renderEmojiGrid();
 }
+const _emSup={}; let _emCtx=null, _emTofu=null, _emBaseW=0;
+function _emPix(ch){ _emCtx.clearRect(0,0,40,40); _emCtx.fillText(ch,2,4); return _emCtx.getImageData(0,0,40,40).data; }
+function _emojiSupported(e){
+  if(e in _emSup) return _emSup[e];
+  try{
+    if(!_emCtx){ const c=document.createElement('canvas'); c.width=c.height=40; _emCtx=c.getContext('2d',{willReadFrequently:true}); _emCtx.font='24px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; _emCtx.textBaseline='top'; _emBaseW=_emCtx.measureText('😀').width; _emTofu=_emPix('\u{10FFFE}'); }
+    const w=_emCtx.measureText(e).width; if(w>_emBaseW*1.6) return _emSup[e]=false; // ZWJ dizisi parçalanmış
+    const px=_emPix(e); let same=px.length===_emTofu.length; if(same){ for(let i=0;i<px.length;i+=4){ if(px[i]!==_emTofu[i]||px[i+3]!==_emTofu[i+3]){ same=false; break; } } }
+    let ink=false; for(let i=3;i<px.length;i+=4){ if(px[i]>20){ ink=true; break; } }
+    return _emSup[e]=(ink&&!same);
+  }catch(_){ return _emSup[e]=true; }
+}
 function renderEmojiGrid(){
   const grid=document.getElementById('emoji-grid');
   if(!grid) return;
-  const emojis=EMOJI_CATS[_emojiCat]||[];
+  const emojis=(EMOJI_CATS[_emojiCat]||[]).filter(_emojiSupported);
   grid.innerHTML=emojis.map(e=>`<button class="emoji-btn-item" onclick="insertEmoji('${e}')">${e}</button>`).join('');
 }
 // ===== Hızlı emoji çubuğu: en çok kullanılanlar + (artı) ile kategorili panel =====
@@ -7437,7 +7449,7 @@ function renderEmojiQuick(){
   const box=document.getElementById('emoji-quick'); if(!box) return;
   const u=_emojiUse();
   const used=Object.keys(u).sort((a,b)=>u[b]-u[a]);
-  const list=[...new Set([...used,..._EMOJI_DEFAULT])].slice(0,12);
+  const list=[...new Set([...used,..._EMOJI_DEFAULT])].filter(_emojiSupported).slice(0,12);
   box.innerHTML=list.map(e=>`<button class="eq-btn" onclick="insertEmoji('${e}')">${e}</button>`).join('')+`<button class="eq-btn eq-plus" onclick="toggleEmoji()" title="Tüm emojiler">➕</button>`;
 }
 
@@ -7452,9 +7464,9 @@ function toggleEmoji(){
     let left=rect.right-panelW;
     if(left<8) left=8;
     if(left+panelW>window.innerWidth-8) left=window.innerWidth-panelW-8;
-    const top=rect.top-panelH-8;
+    const top=Math.max(8,Math.min(rect.top-panelH-8,window.innerHeight-panelH-8));
     p.style.left=left+'px';
-    p.style.top=(top<8?rect.bottom+8:top)+'px';
+    p.style.top=top+'px';
     p.style.bottom='auto';
     p.style.right='auto';
   }
