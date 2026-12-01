@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202c">
+<meta name="sh-build" content="20261202d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1070,6 +1070,36 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .pk-sh-chip{display:flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--txt);border-radius:14px;padding:.85rem .8rem;font-size:.95rem;font-weight:600;cursor:pointer;text-align:left}
 .pk-sh-chip .e{font-size:1.4rem}
 .pk-sh-chip:active{background:rgba(255,90,110,.25)}
+
+/* ── Telefon: geniş sohbet alanı (sadeleştirilmiş) ── */
+@media(max-width:640px){
+  #chat-header{padding:.4rem .5rem!important;gap:.3rem!important}
+  #chat-header-info{min-width:0}
+  #chat-header-name{font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #chat-header-sub{white-space:nowrap}
+  #chat-header .icon-btn{padding:.3rem .35rem;font-size:1.05rem;min-width:34px;min-height:34px}
+  #chat-header [title="Duvar kağıdı"]{display:none}
+  #chat-section-banner,#chat-section-banner.show{display:none!important}
+  #poke-strip{padding:.25rem .5rem!important}
+  .pks-open{padding:.45rem .7rem;font-size:.85rem}
+  #chat-input-area{padding:.3rem .5rem .35rem!important}
+  .input-extras{margin-bottom:.2rem;gap:.25rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .input-extras .quick-act-btn span{display:none}
+  .input-extras .quick-act-btn{padding:.3rem .45rem}
+  #chat-input-wrap{padding:.3rem .45rem!important;gap:.15rem!important;border-radius:18px!important}
+  #chat-input{order:0;flex:1 1 100%!important;min-height:38px;border-bottom:0!important;padding:.35rem .3rem}
+  #chat-input-wrap>*:not(#chat-input){order:1}
+  #chat-input-wrap .input-btn,#translate-input-btn,#poke-quick-btn{padding:.25rem .35rem!important;font-size:1.15rem}
+  #poke-btn{font-size:0!important;padding:.25rem .45rem!important}
+  #poke-btn::before{content:'👉';font-size:1.1rem}
+  #send-btn{order:2!important;margin-left:auto;padding:.4rem 1rem!important}
+  #emoji-quick{padding:.15rem 0 0}
+  #emoji-quick button{font-size:1.25rem}
+  #enter-send-row{display:none!important}
+  #lang-bar{padding:.15rem 0 0!important;gap:.3rem!important;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+  #lang-bar>span{display:none}
+  #messages{padding-left:.5rem!important;padding-right:.5rem!important}
+}
 </style>
 </head>
 <body>
