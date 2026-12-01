@@ -1029,6 +1029,11 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 .eq-btn{background:none;border:0;font-size:1.25rem;cursor:pointer;padding:.15rem .3rem;border-radius:8px;flex:0 0 auto;transition:transform .1s,background .1s}
 .eq-btn:hover{background:var(--bg3);transform:scale(1.2)}
 .eq-plus{font-size:.85rem;background:linear-gradient(135deg,#7c5cff,#c2208f);color:#fff;border-radius:999px;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;margin-left:.2rem}
+
+.msg-more-btn{display:flex!important}
+.msg-react-btn{top:1.7rem!important;font-size:.75rem!important}
+.msg-more-btn{opacity:.55;transition:opacity .15s}
+.msg-wrap:hover .msg-more-btn,.msg-more-btn:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -4437,7 +4442,8 @@ function appendMessageEl(m, container, lastDate, setDate){
     </div>
     ${countdown}${pendingHtml}
   </div>
-  <button class="msg-more-btn" onclick="showMsgMenuBtn(event,'${m.id}')" title="İşlemler">⋮</button>`;
+  <button class="msg-more-btn" onclick="showMsgMenuBtn(event,'${m.id}')" title="İşlemler">⋮</button>
+  <button class="msg-more-btn msg-react-btn" onclick="showMsgReactBtn(event,'${m.id}')" title="Tepki ekle">😊</button>`;
   container.appendChild(wrap);
 }
 function mimeFromFilename(name=''){
@@ -5053,7 +5059,6 @@ function showMsgMenu(e,m){
   const isAdmin=S.profile?.yonetici;
   const items=[];
   items.push({label:'↩️ Yanıtla',fn:()=>setReply(m)});
-  items.push({label:'😊 Tepki ekle',fn:()=>showReactionPicker(e,m)});
   { let _ct=''; try{ const _p=JSON.parse(m._text||''); _ct=_p&&_p.caption||''; }catch(_){ _ct=(m.mesaj_tipi==='dosya'||m.mesaj_tipi==='ses')?'':(m._text||''); }
     if(_ct) items.push({label:'📋 Kopyala',fn:()=>{ navigator.clipboard.writeText(_ct).then(()=>toast('Kopyalandı','success'),()=>toast('Kopyalanamadı','error')); }}); }
   if(m.mesaj_tipi==='dosya'){
@@ -5580,6 +5585,11 @@ function toggleRoom18Plus(roomId){
   toast(is18?'+18 işareti kaldırıldı':'🔞 +18 olarak işaretlendi',is18?'':'success');
 }
 // ============================================================
+function showMsgReactBtn(e,msgId){
+  e.stopPropagation();
+  const m=S.messages.find(x=>x.id===msgId);
+  if(m) showReactionPicker(e,m);
+}
 function showMsgMenuBtn(e,msgId){
   e.stopPropagation();
   const m=S.messages.find(x=>x.id===msgId);
