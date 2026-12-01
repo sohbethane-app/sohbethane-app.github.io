@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202g">
+<meta name="sh-build" content="20261202h">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1326,6 +1326,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="medya-btn" class="input-btn" style="display:none" onclick="_medyaLoad('lib')" title="Multimedya (yalnızca yönetici)">🗂</button>
         <button class="input-btn" id="voice-record-btn" onclick="toggleVoice()" title="Ses kaydı (tıkla başlat, tekrar tıkla gönder)">🎤</button>
         <button id="poke-btn" onclick="togglePokePanel()" title="Özel konu için dürt">👉 Dürt</button>
+        <button id="kalip-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="kalipOpen()" title="Karşı tarafın yazdığına göre 3 cümle önerisi (yalnızca yönetici)">💡 Cümle</button>
         <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
       </div>
@@ -3645,8 +3646,88 @@ function _medyaLoad(tab){
 }
 function _medyaButtons(){
   const on=!!(S.profile&&S.profile.yonetici);
-  ['medya-btn','medya-ai-btn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=on?'':'none'; });
+  ['medya-btn','medya-ai-btn','kalip-btn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=on?'':'none'; });
 }
+
+// ===== Yönetici: Endonezce cümle önerisi (romantik → ön sevişme → seks, +18/sansürsüz) =====
+const KALIP_ST=[['gunluk','Günlük'],['tanisma','Tanışma'],['romantik','Romantik'],['flort','Flört'],['on_sevisme','Ön sevişme'],['seks','Seks'],['sonrasi','Sonrası']];
+const KALIP_ORD=KALIP_ST.map(x=>x[0]);
+let _kalipRows=null, _kalipForce='', _kalipUsed={}, _kalipAuto=false; try{ _kalipAuto=localStorage.getItem('sh_kalip_auto')==='1'; }catch(e){}
+S._kalipStage=S._kalipStage||{};
+async function _kalipLoad(){
+  if(_kalipRows) return _kalipRows;
+  const {data,error}=await sb.from('admin_kalip').select('id,asama,mod,uzunluk,metin').limit(1500);
+  if(error) throw error; _kalipRows=data||[]; return _kalipRows;
+}
+function _kalipDetect(){
+  const rec=(S.messages||[]).filter(m=>m&&m._text&&m.mesaj_tipi!=='dosya'&&m.gonderen_id!==S.user.id).slice(-4);
+  const all=(S.messages||[]).filter(m=>m&&m._text).slice(-8);
+  const txt=rec.map(m=>m._text).join(' \n ').toLowerCase();
+  let st=-1;
+  const t=function(re,i){ if(re.test(txt)) st=Math.max(st,i); };
+  t(/halo|hai\b|hi\b|hello|merhaba|selam|kenalan|apa kabar|nasılsın/,1);
+  t(/sayang|cinta|rindu|kangen|cantik|ganteng|love|aşk|özledim|seviyorum|canım|tatlım|miss you/,2);
+  t(/seksi|sexy|nakal|goda|horny|sange|bayangin|azgın|kızış|flört|menggoda/,3);
+  t(/cium|ciuman|peluk|sentuh|raba|buka baju|telanjang|bugil|kiss|öp|sarıl|dokun|soyun|nude|leher|bibir|tubuh|napas/,4);
+  t(/ngentot|entot|kontol|memek|crot|ngewe|genjot|sikmek|sikiş|fuck|pussy|cock|desah|isep|jilat|sakso|orgasm|boşal|sik\b|amcık|horny banget|crot|masturb|coli\b/,5);
+  t(/enak banget|puas|capek habis|tadi enak|lemas|pelukan habis|aftercare|harika|çok iyiydi/,6);
+  const slang=all.some(m=>{ try{ return _uncHas(m._text); }catch(_){ return false; } });
+  const is18=!!(_uncTr||(S._uncPeer&&S.currentRoom&&S._uncPeer[S.currentRoom.id])||slang||st>=3);
+  if(st<0) st=((S.messages||[]).length<6)?1:0;
+  return {st:st,is18:is18};
+}
+function _kalipPick(rows,stIdx,is18,force){
+  const rid=S.currentRoom.id; _kalipUsed[rid]=_kalipUsed[rid]||{};
+  const used=_kalipUsed[rid];
+  const allowed=is18?KALIP_ORD:KALIP_ORD.slice(0,3);
+  let cur=Math.min(stIdx,allowed.length-1);
+  if(!force){ // ilerleme: sohbetin ulaştığı en yüksek aşamayı hatırla
+    const prev=S._kalipStage[rid]; if(prev!==undefined && prev>cur && is18) cur=Math.max(cur,Math.min(prev-0,cur+1)); S._kalipStage[rid]=Math.max(prev||0,cur);
+  }
+  const nxt=Math.min(cur+1,allowed.length-1);
+  const pool=function(stage,len){ let l=rows.filter(r=>r.asama===KALIP_ORD[stage]&&(!len||r.uzunluk===len)); const fresh=l.filter(r=>!used[r.id]); return fresh.length?fresh:l; };
+  const rnd=function(a){ return a[Math.floor(Math.random()*a.length)]; };
+  const out=[]; const take=function(l){ if(!l.length) return; const r=rnd(l.filter(x=>!out.includes(x))); if(r){ out.push(r); used[r.id]=1; } };
+  take(pool(cur,'kisa')); take(pool(cur,'orta')); take(pool(force?cur:nxt,'uzun').concat(pool(force?cur:nxt,'orta')));
+  while(out.length<3){ const l=pool(cur).filter(x=>!out.includes(x)); if(!l.length) break; take(l); }
+  return {items:out,cur:cur,nxt:nxt};
+}
+function _kalipBox(){
+  let b=document.getElementById('kalip-box'); if(b) return b;
+  const wrap=document.getElementById('chat-input-wrap'); if(!wrap) return null;
+  const st=document.createElement('style'); st.textContent='#kalip-box{display:none;padding:.45rem .6rem;border-top:1px solid rgba(255,255,255,.12);background:rgba(20,8,30,.95);max-height:42vh;overflow:auto;border-radius:12px;margin-bottom:.35rem}#kalip-box .kb-h{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;margin-bottom:.35rem;font-size:.78rem}#kalip-box .kb-chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:var(--txt);border-radius:12px;padding:.15rem .5rem;font-size:.72rem;cursor:pointer}#kalip-box .kb-chip.on{background:linear-gradient(135deg,#e0268f,#8a2be2);border-color:transparent;color:#fff}#kalip-box .kb-row{display:flex;gap:.4rem;align-items:flex-start;padding:.4rem 0;border-top:1px solid rgba(255,255,255,.07)}#kalip-box .kb-t{flex:1;font-size:.84rem;white-space:pre-wrap;line-height:1.4}#kalip-box .kb-b{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:var(--txt);border-radius:10px;padding:.25rem .5rem;font-size:.75rem;cursor:pointer;white-space:nowrap}#kalip-box .kb-b.p{background:linear-gradient(135deg,#e0268f,#8a2be2);border-color:transparent;color:#fff}';
+  document.head.appendChild(st);
+  b=document.createElement('div'); b.id='kalip-box'; wrap.parentNode.insertBefore(b,wrap); return b;
+}
+async function kalipOpen(forceStage){
+  if(!(S.profile&&S.profile.yonetici)) return;
+  if(!S.currentRoom){ toast('Önce bir sohbet aç','error'); return; }
+  if(typeof forceStage==='string') _kalipForce=forceStage;
+  if(forceStage===null) _kalipForce='';
+  const box=_kalipBox(); if(!box) return; box.style.display='block';
+  try{
+    const rows=await _kalipLoad(); const d=_kalipDetect();
+    const force=_kalipForce?KALIP_ORD.indexOf(_kalipForce):-1;
+    const is18=force>=3?true:d.is18;
+    const r=_kalipPick(rows,force>=0?force:d.st,is18,force>=0);
+    window._kalipItems=r.items;
+    const autoLbl='Otomatik: '+KALIP_ST[r.cur][1]+(is18?' · +18 sansürsüz':' · normal');
+    box.innerHTML='<div class="kb-h"><b>💡 Cümle önerileri</b><span style="color:var(--txt2)">'+escHtml(autoLbl)+'</span><span style="flex:1"></span><label style="font-size:.72rem;display:flex;gap:.25rem;align-items:center"><input type="checkbox" '+(_kalipAuto?'checked':'')+' onchange="kalipAutoSet(this.checked)"> otomatik göster</label><button class="kb-b" onclick="kalipOpen()" title="Yenile">↻</button><button class="kb-b" onclick="kalipClose()">✕</button></div>'
+      +'<div class="kb-h"><button class="kb-chip'+(_kalipForce===''?' on':'')+'" onclick="kalipOpen(null)">Otomatik</button>'+KALIP_ST.map(x=>'<button class="kb-chip'+(_kalipForce===x[0]?' on':'')+'" onclick="kalipOpen(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div>'
+      +(r.items.length?r.items.map((it,i)=>'<div class="kb-row"><div class="kb-t">'+escHtml(it.metin)+'</div><button class="kb-b" onclick="kalipUse('+i+')">✎ Yaz</button><button class="kb-b p" onclick="kalipSend('+i+')">➤ Gönder</button></div>').join(''):'<div style="color:var(--txt2);font-size:.8rem">Bu aşama için kalıp yok. Yönetici panelinden ekleyebilirsin.</div>');
+  }catch(e){ box.innerHTML='<div style="color:#ff9aa9;font-size:.8rem">Kalıplar alınamadı: '+escHtml(e.message||String(e))+'</div>'; }
+}
+function kalipClose(){ const b=document.getElementById('kalip-box'); if(b) b.style.display='none'; }
+function kalipAutoSet(v){ _kalipAuto=!!v; try{ localStorage.setItem('sh_kalip_auto',v?'1':'0'); }catch(e){} }
+function kalipUse(i){ const it=(window._kalipItems||[])[i]; if(!it) return; const inp=document.getElementById('chat-input'); if(inp){ inp.value=it.metin; try{autoResize(inp);}catch(e){} inp.focus(); } kalipClose(); }
+async function kalipSend(i){ const it=(window._kalipItems||[])[i]; if(!it||!S.currentRoom) return; try{ await sendTextMessage(it.metin,S.currentRoom); kalipClose(); }catch(e){ toast('Gönderilemedi: '+(e.message||e),'error'); } }
+// Karşı taraf yazınca (otomatik göster açıksa) öneri kutusunu yenile
+(function(){
+  let tm=null;
+  function arm(){ const c=document.getElementById('messages'); if(!c||c._kalipObs) return; c._kalipObs=true;
+    new MutationObserver(function(){ if(!_kalipAuto||!(S.profile&&S.profile.yonetici)||!S.currentRoom) return; clearTimeout(tm); tm=setTimeout(function(){ const last=(S.messages||[]).slice(-1)[0]; if(last&&last.gonderen_id!==S.user.id) kalipOpen(); },700); }).observe(c,{childList:true}); }
+  setInterval(arm,3000);
+})();
 async function startApp(){
   try{ if(S.profile&&S.profile.yonetici) localStorage.setItem('sh_no_track','1'); }catch(e){}
   setTimeout(_medyaButtons,0);

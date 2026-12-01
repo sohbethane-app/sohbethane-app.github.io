@@ -250,6 +250,9 @@ tbody tr:hover td{background:rgba(255,255,255,.03)}
       <div class="nav-item" onclick="showSection('trash')" id="nav-trash">
         <span>🗑</span> Çöp Kutusu <span id="trash-badge" style="margin-left:auto;font-size:.7rem;color:var(--txt2)"></span>
       </div>
+      <div class="nav-item" onclick="showSection('kalip')" id="nav-kalip">
+        <span>💬</span> Cümle Kalıpları
+      </div>
       <div class="nav-item" onclick="showSection('banned')" id="nav-banned">
         <span>🚫</span> Banlı IP'ler
       </div>
@@ -257,6 +260,24 @@ tbody tr:hover td{background:rgba(255,255,255,.03)}
 
     <!-- MAIN CONTENT -->
     <div class="content">
+
+      <!-- CÜMLE KALIPLARI (yalnızca yönetici) -->
+      <div id="section-kalip" style="display:none">
+        <div class="section-header">
+          <h2>💬 Cümle Kalıpları (Endonezce)</h2>
+          <span class="subtitle">Sohbette "💡 Cümle" düğmesi karşı tarafın yazdığına göre bu havuzdan 3 öneri sunar. Yalnızca yönetici görür.</span>
+        </div>
+        <div style="background:var(--bg2);border:1px solid var(--brd);border-radius:12px;padding:.8rem;margin-bottom:1rem;display:grid;gap:.5rem">
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <select id="kl-asama" style="background:var(--bg3);color:var(--txt);border:1px solid var(--brd);border-radius:8px;padding:.4rem"></select>
+            <select id="kl-uzun" style="background:var(--bg3);color:var(--txt);border:1px solid var(--brd);border-radius:8px;padding:.4rem"><option value="kisa">Kısa (1 cümle)</option><option value="orta">Orta (2-3 cümle)</option><option value="uzun">Uzun (paragraf)</option></select>
+          </div>
+          <textarea id="kl-metin" rows="3" placeholder="Endonezce cümle / paragraf..." style="width:100%;background:var(--bg3);color:var(--txt);border:1px solid var(--brd);border-radius:8px;padding:.5rem"></textarea>
+          <div><button class="btn btn-primary" onclick="klEkle()">➕ Ekle</button> <span id="kl-msg" style="color:var(--txt2);font-size:.8rem"></span></div>
+        </div>
+        <div style="margin-bottom:.6rem;display:flex;gap:.4rem;flex-wrap:wrap" id="kl-filtre"></div>
+        <div id="kalip-body" style="color:var(--txt2)">Yükleniyor...</div>
+      </div>
 
       <!-- ÇÖP KUTUSU -->
       <div id="section-trash" style="display:none">
@@ -524,7 +545,7 @@ async function loadComplaintBadge(){
 }
 
 // ─── NAVIGATION ──────────────────────────────────────────────
-const SECTIONS = ['dashboard','stats','users','online','newusers','rooms','friends','complaints','banned','trash'];
+const SECTIONS = ['dashboard','stats','users','online','newusers','rooms','friends','complaints','banned','trash','kalip'];
 
 function showSection(name){
   SECTIONS.forEach(s=>{
@@ -540,12 +561,39 @@ function showSection(name){
     rooms:()=>loadRooms(),
     friends:()=>loadFriends(),
     complaints:()=>loadComplaints(),
-    banned:()=>loadBanned()
+    banned:()=>loadBanned(),
+    kalip:()=>loadKalip()
   };
   if(loaders[name]) loaders[name]();
 }
 
 
+
+
+// ─── CÜMLE KALIPLARI ─────────────────────────────────────────
+const KL_ASAMA={gunluk:'Günlük (normal)',tanisma:'Tanışma (normal)',romantik:'Romantik (normal)',flort:'Flört (+18)',on_sevisme:'Ön sevişme (+18)',seks:'Seks (+18, sansürsüz)',sonrasi:'Sonrası (+18)'};
+let _klFiltre='';
+function _klFill(){ const sel=document.getElementById('kl-asama'); if(sel&&!sel.options.length) sel.innerHTML=Object.keys(KL_ASAMA).map(k=>'<option value="'+k+'">'+KL_ASAMA[k]+'</option>').join(''); }
+async function loadKalip(){
+  _klFill();
+  const box=document.getElementById('kalip-body'); if(!box) return;
+  const {data,error}=await sb.from('admin_kalip').select('*').order('asama').order('uzunluk').order('id').limit(1000);
+  if(error){ box.textContent='Alınamadı: '+error.message; return; }
+  const f=document.getElementById('kl-filtre');
+  if(f) f.innerHTML='<button class="btn btn-secondary" onclick="_klFiltre=\'\';loadKalip()">Hepsi ('+data.length+')</button>'+Object.keys(KL_ASAMA).map(k=>'<button class="btn btn-secondary" onclick="_klFiltre=\''+k+'\';loadKalip()">'+KL_ASAMA[k]+' ('+data.filter(x=>x.asama===k).length+')</button>').join('');
+  const rows=data.filter(x=>!_klFiltre||x.asama===_klFiltre);
+  const ul={kisa:'Kısa',orta:'Orta',uzun:'Uzun'};
+  box.innerHTML=rows.length?('<div class="table-wrap"><table><thead><tr><th>Aşama</th><th>Uzunluk</th><th>Cümle</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(KL_ASAMA[r.asama]||r.asama)+'</td><td>'+ul[r.uzunluk]+'</td><td style="white-space:pre-wrap;max-width:520px">'+esc(r.metin)+'</td><td><button class="btn btn-secondary" onclick="klSil('+r.id+')">Sil</button></td></tr>').join('')+'</tbody></table></div>'):'<div style="padding:1rem">Bu aşamada kalıp yok.</div>';
+}
+async function klEkle(){
+  const m=document.getElementById('kl-metin').value.trim(); if(!m) return;
+  const a=document.getElementById('kl-asama').value, u=document.getElementById('kl-uzun').value;
+  const mod=(a==='gunluk'||a==='tanisma'||a==='romantik')?'normal':'18';
+  const {error}=await sb.from('admin_kalip').insert({asama:a,mod:mod,uzunluk:u,metin:m});
+  const msg=document.getElementById('kl-msg'); if(error){ msg.textContent='Hata: '+error.message; return; }
+  document.getElementById('kl-metin').value=''; msg.textContent='Eklendi ✓'; loadKalip();
+}
+async function klSil(id){ if(!confirm('Bu kalıp silinsin mi?')) return; const {error}=await sb.from('admin_kalip').delete().eq('id',id); if(error) alert(error.message); else loadKalip(); }
 
 // ─── ÇÖP KUTUSU ──────────────────────────────────────────────
 async function loadTrash(){
