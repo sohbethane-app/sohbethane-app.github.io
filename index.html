@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202o">
+<meta name="sh-build" content="20261202p">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1325,6 +1325,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="translate-input-btn" onclick="toggleTranslatePanel()" title="Çeviri Ayarları">🌐<span class="tib-badge">OTO</span></button>
         <button class="input-btn" onclick="toggleEmoji()">😊</button>
         <button id="poke-quick-btn" onclick="togglePokeQuickPanel()" title="Konu ikonları">🎯</button>
+        <button id="medya-gal-btn" class="input-btn" style="display:none" onclick="galOpen()" title="Açık medya klasörleri">🖼</button>
         <button id="medya-btn" class="input-btn" style="display:none" onclick="_medyaLoad('lib')" title="Multimedya (yalnızca yönetici)">🗂</button>
         <button class="input-btn" id="voice-record-btn" onclick="toggleVoice()" title="Ses kaydı (tıkla başlat, tekrar tıkla gönder)">🎤</button>
         <button id="poke-btn" onclick="togglePokePanel()" title="Özel konu için dürt">👉 Dürt</button>
@@ -3650,10 +3651,39 @@ function _medyaLoad(tab){
   if(!S.profile||!S.profile.yonetici) return;
   const go=()=>window.MY&&(tab==='inline'?window.MY.inline():window.MY.open(tab));
   if(window.MY){ go(); return; }
-  const sc=document.createElement('script'); sc.src='medya.js?v=20261202b'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
+  const sc=document.createElement('script'); sc.src='medya.js?v=20261202c'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
   document.head.appendChild(sc);
 }
+// Kullanıcılara açılmış medya klasörleri (yönetici dilediği klasörü açar)
+let _galFolders=null;
+async function galProbe(){
+  try{ const {data}=await sb.from('medya_klasorler').select('id,ad').eq('kullanici_acik',true).order('ad'); _galFolders=data||[]; }catch(e){ _galFolders=[]; }
+  const b=document.getElementById('medya-gal-btn'); if(b) b.style.display=(_galFolders.length&&!(S.profile&&S.profile.yonetici))?'':'none';
+}
+async function galOpen(fid){
+  if(!S.currentRoom){ toast('Önce bir sohbet aç','error'); return; }
+  let m=document.getElementById('gal-modal');
+  if(!m){ m=document.createElement('div'); m.id='gal-modal'; m.style.cssText='position:fixed;inset:0;z-index:9000;background:#000c;display:flex;align-items:center;justify-content:center;padding:10px'; m.onclick=e=>{ if(e.target===m) m.remove(); }; document.body.appendChild(m); }
+  await galProbe(); if(!fid&&_galFolders.length) fid=_galFolders[0].id;
+  const tabs=_galFolders.map(f=>`<button class="btn btn-sm ${f.id===fid?'btn-primary':'btn-secondary'}" onclick="galOpen('${f.id}')">${escHtml(f.ad)}</button>`).join(' ');
+  m.innerHTML=`<div style="background:var(--bg2,#161b22);border-radius:12px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:12px"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>🖼 Medya</b><span onclick="document.getElementById('gal-modal').remove()" style="cursor:pointer">✕</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs||'Açık klasör yok'}</div><div id="gal-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px"></div></div>`;
+  if(!fid) return;
+  const {data}=await sb.from('medya_ogeler').select('id,tur,dosya_yolu,metin,mime').eq('klasor_id',fid).order('olusturma',{ascending:false}).limit(120);
+  const items=data||[]; const paths=items.map(i=>i.dosya_yolu).filter(Boolean);
+  const urls={}; if(paths.length){ const {data:sg}=await sb.storage.from('medya_ozel').createSignedUrls(paths,3600); (sg||[]).forEach(r=>{ if(r&&r.signedUrl) urls[r.path]=r.signedUrl; }); }
+  window._galItems=items; window._galUrls=urls;
+  document.getElementById('gal-grid').innerHTML=items.map((it,i)=>it.dosya_yolu?(it.tur==='video'?`<video src="${urls[it.dosya_yolu]||''}" muted preload="metadata" onclick="galSend(${i})" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer"></video>`:`<img src="${urls[it.dosya_yolu]||''}" loading="lazy" onclick="galSend(${i})" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">`):`<div onclick="galSend(${i})" style="cursor:pointer;font-size:1.6rem;display:flex;align-items:center;justify-content:center;aspect-ratio:1;background:#0003;border-radius:8px;overflow:hidden">${escHtml((it.metin||'').slice(0,40))}</div>`).join('')||'<div class="my-muted">Bu klasör boş</div>';
+}
+async function galSend(i){
+  const it=(window._galItems||[])[i]; if(!it||!S.currentRoom) return;
+  try{
+    if(!it.dosya_yolu){ await sendTextMessage(it.metin||'',S.currentRoom); }
+    else{ const u=window._galUrls[it.dosya_yolu]; const b=await (await fetch(u)).blob(); const ext=(it.mime||b.type||'image/jpeg').split('/')[1]||'bin'; await sendFileDirectly(new File([b],'medya_'+Date.now()+'.'+ext,{type:it.mime||b.type}),null); }
+    document.getElementById('gal-modal')?.remove(); toast('Gönderildi ✓','success');
+  }catch(e){ toast('Gönderilemedi: '+(e.message||e),'error'); }
+}
 function _medyaButtons(){
+  galProbe();
   const on=!!(S.profile&&S.profile.yonetici);
   ['medya-btn','medya-ai-btn','kalip-btn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=on?'':'none'; });
 }

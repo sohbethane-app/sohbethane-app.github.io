@@ -117,6 +117,7 @@ function ui(){
     <div class="my-tab" data-t="lib" onclick="MY.tab('lib')">📚 Kütüphane</div>
     <div class="my-tab" data-t="topla" onclick="MY.tab('topla')">🔎 Topla</div>
     <div class="my-tab" data-t="sug" onclick="MY.tab('sug')">🤖 Öneri</div>
+    <div class="my-tab" data-t="oto" onclick="MY.tab('oto')">🔄 Otomatik</div>
     <div class="my-tab" data-t="ai" onclick="MY.tab('ai')">⚙ Ayarlar</div>
   </div>
   <div id="my-body"></div>
@@ -138,7 +139,7 @@ MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); };
 MY.tab=function(t){
   ST.tab=t;
   document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
-  ({lib:renderLib,topla:renderTopla,sug:renderSug,ai:renderAi})[t]();
+  ({lib:renderLib,topla:renderTopla,sug:renderSug,ai:renderAi,oto:renderOto})[t]();
 };
 const toast=(m,t)=>{ try{ window.toast(m,t||'info'); }catch(e){ console.log(m); } };
 
@@ -1353,6 +1354,64 @@ MY.useSug=function(i){
 };
 
 // ───────── ayarlar ─────────
+
+// ───────── otomatik toplama + kullanıcıya açma ─────────
+async function renderOto(){
+  const body=$('my-body'); body.innerHTML='<div class="my-muted">Yükleniyor…</div>';
+  await loadFolders();
+  const {data:cnt}=await sb.from('medya_aday').select('klasor_id');
+  const c={}; (cnt||[]).forEach(r=>c[r.klasor_id]=(c[r.klasor_id]||0)+1);
+  const rows=ST.folders.map(f=>`<div class="my-fold" style="display:block;cursor:default;margin-bottom:.5rem;padding:.6rem">
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center"><b>📁 ${esc(f.ad)}</b>
+      <label class="my-muted"><input type="checkbox" ${f.otomatik?'checked':''} onchange="MY.otoSet('${f.id}',{otomatik:this.checked})"> Her gün otomatik aday topla</label>
+      <label class="my-muted"><input type="checkbox" ${f.kullanici_acik?'checked':''} onchange="MY.otoSet('${f.id}',{kullanici_acik:this.checked})"> 👥 Kullanıcılara açık</label>
+      <span class="my-muted">${f.son_toplama?'son toplama: '+new Date(f.son_toplama).toLocaleString('tr-TR'):'henüz toplanmadı'}</span>
+      ${c[f.id]?`<button class="btn btn-primary btn-sm" onclick="MY.otoAday('${f.id}')">📥 ${c[f.id]} aday — incele</button>`:''}</div>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
+      <input class="input" style="flex:1;min-width:200px" placeholder="Anahtar kelimeler (virgülle; boşsa klasör adı)" value="${esc(f.anahtar||'')}" onchange="MY.otoSet('${f.id}',{anahtar:this.value.trim()})">
+      <input class="input" type="number" min="1" max="200" style="width:80px" title="Günlük aday sayısı" value="${f.gunluk_hedef||50}" onchange="MY.otoSet('${f.id}',{gunluk_hedef:Math.max(1,Math.min(200,+this.value||50))})">
+      <select class="input" onchange="MY.otoSet('${f.id}',{turler:this.value})"><option value="resim,gif" ${f.turler==='resim,gif'?'selected':''}>Resim+GIF</option><option value="resim" ${f.turler==='resim'?'selected':''}>Yalnız resim</option><option value="gif" ${f.turler==='gif'?'selected':''}>Yalnız GIF</option></select>
+    </div></div>`).join('');
+  body.innerHTML=`<div class="my-muted" style="margin-bottom:.6rem">Açık olan klasörler için sistem her gün (≈03:00) günlük hedef kadar yeni <b>aday</b> bulur. Adaylar sen onaylayana kadar yayına girmez; onaylayınca klasöre kaydolur. "Kullanıcılara açık" işaretlenen klasörlerin içeriğini tüm üyeler görebilir, diğer her şey yalnızca sana özeldir.</div>
+    <button class="btn btn-secondary btn-sm" onclick="MY.otoNow()">⚡ Şimdi topla</button><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
+}
+MY.otoSet=async function(id,patch){
+  const {error}=await sb.from('medya_klasorler').update(patch).eq('id',id);
+  if(error) toast('Kaydedilemedi: '+error.message,'error'); else { toast('Kaydedildi ✓','success'); const f=ST.folders.find(x=>x.id===id); if(f) Object.assign(f,patch); }
+};
+MY.otoNow=async function(){
+  const {error}=await sb.rpc('medya_topla_simdi'); if(error){ toast(error.message,'error'); return; }
+  toast('Toplama başladı; 1-2 dk sonra sayfayı yenile','success'); setTimeout(()=>{ if(ST.tab==='oto') renderOto(); },60000);
+};
+MY.otoAday=async function(fid){
+  const body=$('my-body'); body.innerHTML='<div class="my-muted">Yükleniyor…</div>';
+  const {data}=await sb.from('medya_aday').select('*').eq('klasor_id',fid).order('olusturma',{ascending:false}).limit(120);
+  ST.ad=data||[]; ST.adF=fid; ST.adSel=new Set();
+  const f=ST.folders.find(x=>x.id===fid);
+  body.innerHTML=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.tab('oto')">← Geri</button><b>📁 ${esc(f?f.ad:'')}</b> <span class="my-muted">${ST.ad.length} aday (en yeni 120)</span>
+    <button class="btn btn-secondary btn-sm" onclick="MY.adAll()">Tümünü seç</button>
+    <button class="btn btn-primary btn-sm" onclick="MY.adOk()">✓ Seçilenleri kaydet</button>
+    <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button></div>
+    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img src="${esc(a.thumb||a.url)}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.style.opacity=.2"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
+};
+MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
+MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
+MY.adNo=async function(){
+  const ids=[...ST.adSel].map(i=>ST.ad[i].id); if(!ids.length){ toast('Önce seç','error'); return; }
+  await sb.from('medya_aday').delete().in('id',ids); toast(ids.length+' aday reddedildi','success'); MY.otoAday(ST.adF);
+};
+MY.adOk=async function(){
+  const picks=[...ST.adSel].map(i=>ST.ad[i]); if(!picks.length){ toast('Önce seç','error'); return; }
+  toast(picks.length+' öğe indirilip kaydediliyor…','info'); let ok=0,bad=0,idx=0;
+  async function w(){ while(idx<picks.length){ const a=picks[idx++]; try{
+      const {blob:b,type:bt}=await NB(a.url); const m=(bt&&bt!=='application/octet-stream')?bt:(a.tur==='gif'?'image/gif':'image/jpeg');
+      if(!/^(image|video)\//.test(m)) throw new Error('dosya değil');
+      await putFile(a.klasor_id,b,m,{tur:m.startsWith('video/')?'video':(m==='image/gif'?'gif':'resim'),etiket:(a.baslik||'').slice(0,200),kaynak:a.url});
+      await sb.from('medya_aday').delete().eq('id',a.id); ok++;
+    }catch(e){ bad++; await sb.from('medya_aday').delete().eq('id',a.id); } } }
+  await Promise.all([w(),w(),w()]);
+  toast(ok+' kaydedildi'+(bad?', '+bad+' indirilemedi (atıldı)':''),ok?'success':'error'); MY.otoAday(ST.adF);
+};
 function renderAi(){
   const c=cfg(); const ai=c.ai||{};
   const body=$('my-body');
