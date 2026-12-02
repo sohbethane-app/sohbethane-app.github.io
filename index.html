@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202n">
+<meta name="sh-build" content="20261202o">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -8897,6 +8897,42 @@ async function translateMsg(msgId, btn){
 })();
 
 // Start
+// ===== Telefonun geri tuşu: site içinde bir önceki ekrana dön (ana sayfaya atma) =====
+let _navDepth=0,_navIgnore=0,_navClosing=false,_navRoomFlag=false,_navFeedFlag=false,_navSheetFlag=false; const _navModals=new Set();
+function _navPush(){ try{ history.pushState({sh:++_navDepth},''); }catch(e){} }
+function _navPopQuiet(){ if(_navDepth>0&&!_navClosing){ _navDepth--; _navIgnore++; try{ history.back(); }catch(e){ _navIgnore--; } } }
+function _navClose(){
+  _navClosing=true;
+  try{
+    // 1) açık pencere (modal)
+    const ms=Array.from(document.querySelectorAll('.modal-overlay.open,.modal-overlay.show')).filter(function(m){ return m.style.display!=='none'; });
+    if(ms.length){ const m=ms[ms.length-1]; m.classList.remove('open'); m.classList.remove('show'); if(m.id&&m.id.indexOf('topic-lock')===0) m.style.display='none'; _navModals.delete(m.id); return true; }
+    // 2) konu seçme sayfası
+    const sh=document.getElementById('poke-sheet'); if(sh&&sh.style.display==='flex'){ closePokeSheet(); _navSheetFlag=false; return true; }
+    // 3) açık sohbet
+    if(S.currentRoom){ _navRoomFlag=false; if(window.innerWidth<=768) showSidebar(); else closeChat(); return true; }
+    // 4) telefonda zaman tüneli / bölüm ekranı açıksa menüye dön
+    const sb_=document.getElementById('sidebar'); if(window.innerWidth<=768&&sb_&&sb_.classList.contains('hidden')){ _navFeedFlag=false; sb_.classList.remove('hidden'); return true; }
+  } finally { _navClosing=false; }
+  return false;
+}
+window.addEventListener('popstate',function(){
+  if(_navIgnore>0){ _navIgnore--; return; }
+  if(_navDepth>0) _navDepth--;
+  _navClose();
+});
+(function(){
+  const _om=openModal; openModal=function(id){ _om.apply(this,arguments); if(!_navModals.has(id)){ _navModals.add(id); _navPush(); } };
+  const _cm=closeModal; closeModal=function(id){ _cm.apply(this,arguments); if(_navModals.has(id)){ _navModals.delete(id); _navPopQuiet(); } };
+  const _ss=showSidebar; showSidebar=function(){ _ss.apply(this,arguments); if(_navRoomFlag){ _navRoomFlag=false; _navPopQuiet(); } };
+  const _cc=closeChat; closeChat=function(){ _cc.apply(this,arguments); if(_navRoomFlag){ _navRoomFlag=false; _navPopQuiet(); } };
+  const _or=openRoom; openRoom=async function(){ const r=await _or.apply(this,arguments); if(S.currentRoom&&!_navRoomFlag){ _navRoomFlag=true; _navPush(); } return r; };
+  const _mh=_mobileHideSidebar; _mobileHideSidebar=function(){ const sb_=document.getElementById('sidebar'); const was=sb_&&sb_.classList.contains('hidden'); _mh.apply(this,arguments); if(!was&&sb_&&sb_.classList.contains('hidden')&&!S.currentRoom&&!_navFeedFlag){ _navFeedFlag=true; _navPush(); } };
+  const _fm=feedShowMenu; feedShowMenu=function(){ _fm.apply(this,arguments); if(_navFeedFlag){ _navFeedFlag=false; _navPopQuiet(); } };
+  const _ps=openPokeSheet; openPokeSheet=function(){ _ps.apply(this,arguments); if(!_navSheetFlag){ _navSheetFlag=true; _navPush(); } };
+  const _cp=closePokeSheet; closePokeSheet=function(){ _cp.apply(this,arguments); if(_navSheetFlag){ _navSheetFlag=false; _navPopQuiet(); } };
+})();
+
 // ===== Telefon bildirimi (Web Push) + uygulama simgesi rozeti =====
 const SH_VAPID_PUB='BBE1mLlb1BontN5FuQsEMQx5AWt_Hnt9VoMzUjChuFnENBrURjzdkQYjwupvUEonzqi-YYK9BspkpvRVmxvNqLM';
 function _b64u2buf(b){ b=b.replace(/-/g,'+').replace(/_/g,'/'); while(b.length%4) b+='='; const r=atob(b), a=new Uint8Array(r.length); for(let i=0;i<r.length;i++) a[i]=r.charCodeAt(i); return a; }
