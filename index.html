@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202l">
+<meta name="sh-build" content="20261202m">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1186,6 +1186,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <div class="form-group"><label>Şifre</label><input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
         <p class="auth-err" id="login-err" style="font-size:1rem;font-weight:700;color:#ff6b81;background:rgba(255,77,109,.12);border-radius:10px;padding:.6rem .8rem;margin:.6rem 0 0;display:none"></p>
         <button class="btn btn-primary" style="width:100%;padding:.9rem;font-size:1rem;font-weight:700;border-radius:12px;margin-top:.6rem" onclick="doLogin()">✦ Giriş Yap</button>
+        <button type="button" class="btn btn-secondary btn-sm al-login-lock" onclick="alOpenSetup()">🔒 Uygulama kilidi (parmak izi / PIN / desen)</button>
       </div>
       <!-- REGISTER -->
       <div id="register-form" style="display:none">
@@ -1745,6 +1746,9 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     <label class="nt-row"><input type="checkbox" id="nt-ftr" onchange="setFeedAutoTr(this.checked)"> Zaman tüneli, ikili tünel gönderi ve yorumlarını otomatik çevir</label>
     <label class="nt-row"><input type="checkbox" id="nt-hide" onchange="_notifSave('hideName',this.checked)"> Gönderen adını gizle ("Biri: Yeni mesaj")</label>
     <div style="display:flex;align-items:center;gap:.6rem;margin:.4rem 0 1.2rem;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" onclick="notifPermClick()">🔔 Bildirim izni iste</button><span id="nt-perm" style="font-size:.78rem;color:var(--txt2)"></span></div>
+    <h4>🔒 Uygulama kilidi</h4>
+    <p style="font-size:.82rem;color:var(--txt2);line-height:1.5;margin-bottom:.5rem">Uygulamayı açarken parmak izi, rakamlı PIN ya da desen sor (isteğe bağlı, yalnızca bu cihazda). Durum: <b id="al-status">kapalı</b></p>
+    <button class="btn btn-secondary" style="width:100%;margin-bottom:1.2rem" onclick="alOpenSetup()">🔒 Uygulama kilidini ayarla</button>
     <h4>📦 Verilerimi indir</h4>
     <p style="font-size:.82rem;color:var(--txt2);line-height:1.5">Profilin, gönderilerin, yorumların ve sohbet mesajların (şifresi çözülmüş olarak) tek bir JSON dosyasına kaydedilir. Dosya yalnızca bu cihazda oluşur, kimseye gönderilmez.</p>
     <button class="btn btn-secondary" id="export-btn" style="width:100%" onclick="exportMyData()">⬇️ Verilerimi indir</button>
@@ -3185,6 +3189,7 @@ function updateTabBadge(){
   try{ updateNavBadges(); }catch(_){}
   const n=(S.rooms||[]).reduce((s,r)=>s+(r._unread||0),0);
   document.title=n>0?`(${n}) SohbetHane`:'SohbetHane';
+  try{ _badgeSet(n); }catch(_){}
   try{
     const sz=32,cv=document.createElement('canvas');cv.width=sz;cv.height=sz;
     const cx=cv.getContext('2d');
@@ -3775,7 +3780,7 @@ async function startApp(){
   // Check invite hash
   checkInviteHash();
   // Notification permission
-  if(Notification.permission==='default') Notification.requestPermission();
+  if(Notification.permission==='default'){ Notification.requestPermission().then(function(){ try{_pushSync();}catch(e){} }); } else { try{_pushSync();}catch(e){} }
   // Settings form
   populateSettingsProfile();
   // Hash profil kontrolü
@@ -4529,7 +4534,7 @@ function renderMessages(msgs){
 // Karşı taraf bir mesaj yazdıysa, ondan önceki mesajlarımı görmüş demektir → ✓✓ yeşil
 // ===== Bildirimler: uygulama içi baloncuk + telefon/PC bildirimi + ayarlar =====
 function _notifCfg(){ let c={}; try{ c=JSON.parse(localStorage.getItem('sh_notif_cfg')||'{}'); }catch(e){} return {off:!!c.off,bubble:c.bubble!==false,sys:c.sys!==false,hideName:!!c.hideName}; }
-function _notifSave(k,v){ const c=_notifCfg(); c[k]=v; try{ localStorage.setItem('sh_notif_cfg',JSON.stringify(c)); }catch(e){} }
+function _notifSave(k,v){ const c=_notifCfg(); c[k]=v; try{ localStorage.setItem('sh_notif_cfg',JSON.stringify(c)); }catch(e){} try{ _pushSync(); }catch(e){} }
 const _notifLast={};
 function notifyMsg(r,name){
   const cfg=_notifCfg(); if(cfg.off||!r) return;
@@ -4570,7 +4575,7 @@ async function _notifFromRow(n){
 }
 async function notifPermClick(){
   if(!('Notification' in window)){ toast('Bu tarayıcı bildirim desteklemiyor','error'); return; }
-  const r=await Notification.requestPermission(); _notifUI();
+  const r=await Notification.requestPermission(); _notifUI(); try{ _pushSync(); }catch(e){}
   toast(r==='granted'?'Bildirimler açıldı ✓':'Bildirim izni verilmedi — tarayıcı ayarlarından açabilirsin', r==='granted'?'success':'error');
 }
 function _notifUI(){
@@ -7655,7 +7660,7 @@ function settingsTab(tab){
   if(tab==='muted') loadMutedList();
   if(tab==='blocked') loadBlockedList();
   if(tab==='tema') renderThemePicker('settings-theme-grid');
-  if(tab==='hesap'){ _notifUI(); const b=document.getElementById('nt-build'); if(b) b.textContent=document.querySelector('meta[name=sh-build]')?.content||'?'; }
+  if(tab==='hesap'){ _notifUI(); try{_alUI();}catch(e){} const b=document.getElementById('nt-build'); if(b) b.textContent=document.querySelector('meta[name=sh-build]')?.content||'?'; }
 }
 async function loadMutedList(){
   const el=document.getElementById('muted-list');
@@ -8873,6 +8878,150 @@ async function translateMsg(msgId, btn){
 })();
 
 // Start
+// ===== Telefon bildirimi (Web Push) + uygulama simgesi rozeti =====
+const SH_VAPID_PUB='BBE1mLlb1BontN5FuQsEMQx5AWt_Hnt9VoMzUjChuFnENBrURjzdkQYjwupvUEonzqi-YYK9BspkpvRVmxvNqLM';
+function _b64u2buf(b){ b=b.replace(/-/g,'+').replace(/_/g,'/'); while(b.length%4) b+='='; const r=atob(b), a=new Uint8Array(r.length); for(let i=0;i<r.length;i++) a[i]=r.charCodeAt(i); return a; }
+function _buf2b64u(buf){ const a=new Uint8Array(buf); let s=''; a.forEach(x=>s+=String.fromCharCode(x)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+async function _pushSync(){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!S.user) return;
+    const reg=await navigator.serviceWorker.ready; const cfg=_notifCfg();
+    let sub=await reg.pushManager.getSubscription();
+    if(cfg.off||!cfg.sys||Notification.permission!=='granted'){
+      if(sub){ try{ await sb.from('push_abonelik').delete().eq('endpoint',sub.endpoint); }catch(e){} try{ await sub.unsubscribe(); }catch(e){} }
+      return;
+    }
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64u2buf(SH_VAPID_PUB)});
+    const j=sub.toJSON();
+    await sb.from('push_abonelik').upsert({user_id:S.user.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+  }catch(e){ console.warn('push',e); }
+}
+function _badgeSet(n){
+  try{ if(navigator.setAppBadge){ if(n>0) navigator.setAppBadge(n).catch(function(){}); else navigator.clearAppBadge().catch(function(){}); } }catch(e){}
+  try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'badge',n:n}); }catch(e){}
+}
+document.addEventListener('visibilitychange',function(){ try{ if(!document.hidden&&S&&S.rooms) updateTabBadge(); }catch(e){} });
+
+// ===== Uygulama kilidi (isteğe bağlı): parmak izi / rakamlı PIN / desen — yalnızca bu cihazda =====
+const AL_KEY='sh_applock';
+function _alCfg(){ try{ return JSON.parse(localStorage.getItem(AL_KEY)||'null'); }catch(e){ return null; } }
+function _alSave(c){ try{ if(c) localStorage.setItem(AL_KEY,JSON.stringify(c)); else localStorage.removeItem(AL_KEY); }catch(e){} }
+async function _alHash(secret,salt){ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),'PBKDF2',false,['deriveBits']); const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256); return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join(''); }
+function _alStyle(){
+  if(document.getElementById('al-style')) return;
+  const st=document.createElement('style'); st.id='al-style';
+  st.textContent='#applock,#applock-setup{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 20%,#3a0f2e,#0b0610 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:1.2rem;overflow:auto;font-family:inherit}#applock-setup{z-index:2147482990}.al-logo{font-size:2.4rem}.al-title{font-size:1.15rem;font-weight:800}.al-sub{font-size:.8rem;opacity:.7;text-align:center;max-width:300px;line-height:1.5}.al-dots{display:flex;gap:.7rem;min-height:18px}.al-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}.al-dot.on{background:#ff5a8a;border-color:#ff5a8a}.al-pad{display:grid;grid-template-columns:repeat(3,72px);gap:.7rem}.al-key{height:62px;border-radius:50%;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:1.5rem;font-weight:700;cursor:pointer}.al-key:active{background:rgba(255,90,138,.4)}.al-err{color:#ff8fa3;font-size:.85rem;min-height:1.2em;text-align:center}.al-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:12px;padding:.6rem 1rem;font-size:.9rem;cursor:pointer}.al-btn.p{background:linear-gradient(135deg,#e0268f,#8a2be2);border-color:transparent;font-weight:700}.al-link{background:none;border:0;color:#ff9aa9;font-size:.8rem;text-decoration:underline;cursor:pointer}.al-grid{position:relative;width:240px;height:240px;touch-action:none;user-select:none}.al-node{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}.al-node i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.7)}.al-node.on{border-color:#ff5a8a;background:rgba(255,90,138,.2)}.al-node.on i{background:#ff5a8a}.al-svg{position:absolute;inset:0;pointer-events:none}.al-row{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}.al-in{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:.6rem .8rem;font-size:1.1rem;text-align:center;letter-spacing:.3em;width:200px}.al-sel{background:#1a0c22;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:.45rem}.al-login-lock{display:block;margin:.7rem auto 0;font-size:.8rem}';
+  document.head.appendChild(st);
+}
+// 3x3 desen bileşeni
+function _alPattern(host,onDone){
+  host.innerHTML='<div class="al-grid"><svg class="al-svg" viewBox="0 0 240 240"><polyline fill="none" stroke="#ff5a8a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points=""></polyline></svg></div>';
+  const g=host.querySelector('.al-grid'), pl=host.querySelector('polyline'); const nodes=[];
+  for(let i=0;i<9;i++){ const n=document.createElement('div'); n.className='al-node'; n.dataset.i=i; n.style.left=(40+(i%3)*80)+'px'; n.style.top=(40+Math.floor(i/3)*80)+'px'; n.innerHTML='<i></i>'; g.appendChild(n); nodes.push(n); }
+  let seq=[], down=false;
+  const pt=function(i){ return [40+(i%3)*80,40+Math.floor(i/3)*80]; };
+  const draw=function(cur){ const pts=seq.map(function(i){return pt(i).join(',');}); if(cur) pts.push(cur.join(',')); pl.setAttribute('points',pts.join(' ')); };
+  const hit=function(x,y){ for(let i=0;i<9;i++){ const p=pt(i); if(Math.hypot(p[0]-x,p[1]-y)<30) return i; } return -1; };
+  const move=function(e){ if(!down) return; const r=g.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top; const i=hit(x,y); if(i>=0&&seq.indexOf(i)<0){ seq.push(i); nodes[i].classList.add('on'); } draw([x,y]); };
+  g.addEventListener('pointerdown',function(e){ down=true; seq=[]; nodes.forEach(function(n){n.classList.remove('on');}); try{g.setPointerCapture(e.pointerId);}catch(_){} move(e); e.preventDefault(); });
+  g.addEventListener('pointermove',move);
+  const up=function(){ if(!down) return; down=false; draw(null); const s=seq.join('-'); const done=onDone; setTimeout(function(){ nodes.forEach(function(n){n.classList.remove('on');}); pl.setAttribute('points',''); },350); if(seq.length) done(s,seq.length); };
+  g.addEventListener('pointerup',up); g.addEventListener('pointercancel',up);
+}
+let _alFails=0, _alLockUntil=0, _alHiddenAt=0, _alOpen=false;
+function alOverlayBuild(){
+  _alStyle(); const c=_alCfg(); if(!c) return;
+  if(document.getElementById('applock')) return;
+  _alOpen=true;
+  const o=document.createElement('div'); o.id='applock'; document.body.appendChild(o);
+  const render=function(){
+    o.innerHTML='<div class="al-logo">🔒</div><div class="al-title">SohbetHane kilitli</div><div class="al-sub">'+(c.type==='pin'?'PIN kodunu gir':'Deseni çiz')+(c.bio?' ya da parmak iziyle aç':'')+'</div><div id="al-body" style="display:flex;flex-direction:column;align-items:center;gap:.8rem"></div><div class="al-err" id="al-err"></div><div class="al-row">'+(c.bio?'<button class="al-btn p" id="al-bio">👆 Parmak izi</button>':'')+'</div><button class="al-link" id="al-forgot">Kilidi unuttum</button>';
+    const body=o.querySelector('#al-body'), err=o.querySelector('#al-err');
+    const fail=function(){ _alFails++; if(_alFails>=5){ _alLockUntil=Date.now()+30000*Math.min(_alFails-4,10); } err.textContent=_alFails>=5?'Çok fazla deneme. Biraz bekle.':'Hatalı, tekrar dene'; if(navigator.vibrate) navigator.vibrate(120); };
+    const check=async function(secret){
+      if(Date.now()<_alLockUntil){ err.textContent=Math.ceil((_alLockUntil-Date.now())/1000)+' sn bekle'; return false; }
+      const h=await _alHash(secret,c.salt); if(h===c.hash){ _alFails=0; alUnlock(); return true; } fail(); return false; };
+    if(c.type==='pin'){
+      let v=''; body.innerHTML='<div class="al-dots" id="al-dots"></div><div class="al-pad">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){ return k===''?'<span></span>':'<button class="al-key" data-k="'+k+'">'+k+'</button>'; }).join('')+'</div>';
+      const dots=body.querySelector('#al-dots'); const paint=function(){ dots.innerHTML=Array.from({length:c.len||4}).map(function(_,i){ return '<span class="al-dot'+(i<v.length?' on':'')+'"></span>'; }).join(''); }; paint();
+      body.addEventListener('click',async function(e){ const b=e.target.closest('.al-key'); if(!b) return; const k=b.dataset.k; if(k==='⌫') v=v.slice(0,-1); else if(v.length<(c.len||4)) v+=k; paint(); err.textContent=''; if(v.length===(c.len||4)){ const ok=await check(v); if(!ok){ v=''; setTimeout(paint,200); } } });
+    } else {
+      _alPattern(body,async function(s,n){ if(n<4){ err.textContent='En az 4 nokta'; return; } await check(s); });
+    }
+    const bio=o.querySelector('#al-bio'); if(bio) bio.onclick=alBioUnlock;
+    o.querySelector('#al-forgot').onclick=function(){
+      if(!confirm('Kilidi unuttuysan hesabından çıkış yapılır ve bu cihazdaki uygulama kilidi kaldırılır. Devam edilsin mi? (Mesajların ve hesabın silinmez.)')) return;
+      _alSave(null); alUnlock(); try{ doLogout(); }catch(e){ location.reload(); }
+    };
+    if(c.bio) setTimeout(alBioUnlock,400);
+  };
+  render();
+}
+function alUnlock(){ const o=document.getElementById('applock'); if(o) o.remove(); _alOpen=false; try{ _focusChatInput(); }catch(e){} }
+async function alBioUnlock(){
+  const c=_alCfg(); if(!c||!c.bio||!c.credId||!window.PublicKeyCredential) return;
+  try{
+    const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:_b64u2buf(c.credId),transports:['internal']}],userVerification:'required',timeout:60000}});
+    if(r){ _alFails=0; alUnlock(); }
+  }catch(e){ const er=document.getElementById('al-err'); if(er&&e&&e.name!=='NotAllowedError') er.textContent='Parmak izi doğrulanamadı'; }
+}
+// Uygulama arka plana gidip dönünce (ayarlı süre sonra) tekrar kilitle
+document.addEventListener('visibilitychange',function(){
+  const c=_alCfg(); if(!c) return;
+  if(document.hidden){ _alHiddenAt=Date.now(); }
+  else if(_alHiddenAt && Date.now()-_alHiddenAt >= (c.auto==null?30:c.auto)*1000){ alOverlayBuild(); }
+});
+// Kurulum / kaldırma penceresi
+function alOpenSetup(){
+  _alStyle(); const old=document.getElementById('applock-setup'); if(old) old.remove();
+  const c=_alCfg(); const o=document.createElement('div'); o.id='applock-setup'; document.body.appendChild(o);
+  const close=function(){ o.remove(); };
+  const home=function(){
+    o.innerHTML='<div class="al-logo">🔒</div><div class="al-title">Uygulama kilidi</div><div class="al-sub">İsteğe bağlı. Uygulamayı açarken parmak izi, rakamlı PIN ya da desen sorulur. Yalnızca <b>bu cihazda</b> geçerlidir; telefonunu başkası eline alırsa sohbetlerin güvende kalır.'+(c?'<br><b>Şu an: '+(c.type==='pin'?'Rakamlı PIN':'Desen')+(c.bio?' + Parmak izi':'')+' açık</b>':'')+'</div><div class="al-row" style="flex-direction:column;align-items:stretch;width:260px"><button class="al-btn p" data-a="pin">🔢 Rakamlı PIN</button><button class="al-btn p" data-a="pattern">✳️ Desen</button><button class="al-btn p" data-a="bio">👆 Parmak izi (yedek PIN ile)</button>'+(c?'<label style="font-size:.8rem;display:flex;gap:.4rem;align-items:center;justify-content:center;margin-top:.3rem">Arka plandan dönünce: <select class="al-sel" id="al-auto"><option value="0">hemen</option><option value="30">30 sn sonra</option><option value="120">2 dk sonra</option><option value="300">5 dk sonra</option></select></label><button class="al-btn" data-a="off">❌ Kilidi kaldır</button>':'')+'<button class="al-link" data-a="close">Vazgeç</button></div>';
+    if(c){ const sel=o.querySelector('#al-auto'); sel.value=String(c.auto==null?30:c.auto); sel.onchange=function(){ const k=_alCfg(); k.auto=parseInt(sel.value,10); _alSave(k); }; }
+    o.querySelectorAll('[data-a]').forEach(function(b){ b.onclick=function(){ const a=b.dataset.a; if(a==='close') close(); else if(a==='off'){ if(confirm('Uygulama kilidi kaldırılsın mı?')){ _alSave(null); toast('Uygulama kilidi kaldırıldı','success'); close(); try{_alUI();}catch(e){} } } else if(a==='bio'){ if(!window.PublicKeyCredential){ toast('Bu cihaz/tarayıcı parmak izini desteklemiyor','error'); return; } step('pin',true); } else step(a,false); }; });
+  };
+  const step=function(type,withBio){
+    let first=null;
+    const title=type==='pin'?(withBio?'Yedek PIN belirle':'PIN belirle'):'Deseni çiz';
+    o.innerHTML='<div class="al-logo">'+(type==='pin'?'🔢':'✳️')+'</div><div class="al-title" id="st-t">'+title+'</div><div class="al-sub" id="st-s">'+(type==='pin'?'4-8 haneli rakam gir':'En az 4 nokta birleştir')+'</div><div id="st-b" style="display:flex;flex-direction:column;align-items:center;gap:.7rem"></div><div class="al-err" id="st-e"></div><button class="al-link" id="st-x">Geri</button>';
+    o.querySelector('#st-x').onclick=home;
+    const b=o.querySelector('#st-b'), e=o.querySelector('#st-e'), t=o.querySelector('#st-t'), sub=o.querySelector('#st-s');
+    const finish=async function(secret){
+      const salt=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function(x){return x.toString(16);}).join('');
+      const cfg={type:type,salt:salt,hash:await _alHash(secret,salt),len:type==='pin'?secret.length:0,bio:false,auto:(c&&c.auto!=null)?c.auto:30};
+      if(withBio){
+        try{
+          const cr=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'SohbetHane'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'sohbethane',displayName:'SohbetHane'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+          cfg.bio=true; cfg.credId=_buf2b64u(cr.rawId);
+        }catch(er){ toast('Parmak izi kaydedilemedi, yalnızca PIN etkin','error'); }
+      }
+      _alSave(cfg); toast('Uygulama kilidi açıldı 🔒','success'); close(); try{_alUI();}catch(x){}
+    };
+    if(type==='pin'){
+      b.innerHTML='<input class="al-in" id="st-p" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="••••"><button class="al-btn p" id="st-ok">Devam</button>';
+      const inp=b.querySelector('#st-p'); setTimeout(function(){inp.focus();},100);
+      b.querySelector('#st-ok').onclick=function(){
+        const v=inp.value.replace(/\D/g,''); if(v.length<4){ e.textContent='En az 4 rakam'; return; }
+        if(first===null){ first=v; inp.value=''; t.textContent='PIN\'i tekrar gir'; e.textContent=''; return; }
+        if(v!==first){ e.textContent='PIN\'ler eşleşmiyor'; first=null; inp.value=''; t.textContent=title; return; }
+        finish(v);
+      };
+    } else {
+      _alPattern(b,function(s,n){
+        if(n<4){ e.textContent='En az 4 nokta'; return; }
+        if(first===null){ first=s; t.textContent='Deseni tekrar çiz'; e.textContent=''; return; }
+        if(s!==first){ e.textContent='Desenler eşleşmiyor'; first=null; t.textContent=title; return; }
+        finish(s);
+      });
+    }
+  };
+  home();
+}
+function _alUI(){ const el=document.getElementById('al-status'); if(el){ const c=_alCfg(); el.textContent=c?('açık: '+(c.type==='pin'?'PIN':'desen')+(c.bio?' + parmak izi':'')):'kapalı'; } }
+// Açılışta kilit varsa hemen göster
+try{ if(_alCfg()) { if(document.body) alOverlayBuild(); else document.addEventListener('DOMContentLoaded',alOverlayBuild); } }catch(e){}
+
 init();
 
 // ============================================================
