@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205a">
+<meta name="sh-build" content="20261205b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4586,7 +4586,7 @@ function notifyMsg(r,name){
     if(navigator.serviceWorker&&navigator.serviceWorker.ready){ navigator.serviceWorker.ready.then(reg=>reg.showNotification('SohbetHane',opts)).catch(fallback); } else fallback();
   }
 }
-try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',ev=>{ if(ev.data&&ev.data.type==='open-room'){ const r=(S.rooms||[]).find(x=>x.id===ev.data.room); if(r) openRoom(r); } }); }catch(_){}
+try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',ev=>{ if(ev.data&&ev.data.type==='open-notif'){ _openNotifById(ev.data.notif); } if(ev.data&&ev.data.type==='open-room'){ const r=(S.rooms||[]).find(x=>x.id===ev.data.room); if(r) openRoom(r); } }); }catch(_){}
 function _notifBubble(r,who){
   _bubble(who,'💬 Yeni mesaj',()=>{ try{ if(document.getElementById('tunel-area')) document.getElementById('tunel-area').classList.remove('visible'); document.getElementById('chat-area').style.display=''; }catch(_){} openRoom(r); });
 }
@@ -6935,6 +6935,7 @@ function initNotifs(){
   if(!S.user||window._notifInit) return; window._notifInit=true;
   const tick=async()=>{ const n=await updateNotifBadge(); _notifPrev=n??0; };
   tick(); setInterval(tick,60000);
+  try{ const q=new URLSearchParams(location.search).get('notif'); if(q){ history.replaceState(null,'',location.pathname); setTimeout(()=>_openNotifById(q),1500); } }catch(_){}
   try{ sb.channel('notif_'+S.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'bildirimler',filter:'alici_id=eq.'+S.user.id},pl=>{ _notifPrev=(_notifPrev<0?0:_notifPrev)+1; updateNotifBadge(); try{ _notifFromRow(pl.new); }catch(_){} }).subscribe(); }catch(e){}
 }
 
@@ -6970,6 +6971,11 @@ function _notifFocusPost(pid,tur,tries){
   card.style.transition='box-shadow .4s'; card.style.boxShadow='0 0 0 2px var(--acc,#a21caf)';
   setTimeout(()=>{ card.style.boxShadow=''; },2500);
   if(tur==='yorum'||tur==='cevap'){ const box=document.getElementById('comments-'+pid); if(box&&!box.classList.contains('open')) toggleComments(pid); }
+}
+
+async function _openNotifById(id){
+  try{ if(!id||!S.user) return; const {data}=await sb.from('bildirimler').select('*').eq('id',id).maybeSingle(); if(!data) return;
+    await sb.from('bildirimler').update({okundu:true}).eq('id',id); updateNotifBadge(); openNotifTarget(data); }catch(e){}
 }
 async function openNotifs(){
   openModal('notif-modal');

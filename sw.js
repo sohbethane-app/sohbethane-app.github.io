@@ -1,5 +1,5 @@
 // SohbetHane servis çalışanı: ağ öncelikli (güncel sürüm her zaman gelir), çevrimdışıyken önbellekten açar.
-const CACHE='sohbethane-shell-v4';
+const CACHE='sohbethane-shell-v5';
 const SHELL=['/','/index.html','/favicon.svg','/icons/icon-192.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{})).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:'window'})).then(cs=>cs.forEach(c=>{ try{ c.navigate(c.url); }catch(_){} }))); });
@@ -13,11 +13,11 @@ self.addEventListener('fetch',e=>{
 // Bildirime tıklayınca siteyi öne getir ve ilgili sohbeti aç
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const room=e.notification.data&&e.notification.data.room;
+  const dd=e.notification.data||{}; const room=dd.room, notif=dd.notif;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
     const c=cs[0];
-    if(c){ c.focus(); if(room) c.postMessage({type:'open-room',room}); return; }
-    return self.clients.openWindow('/'+(room?('?room='+room):''));
+    if(c){ c.focus(); if(notif) c.postMessage({type:'open-notif',notif}); else if(room) c.postMessage({type:'open-room',room}); return; }
+    return self.clients.openWindow('/'+(notif?('?notif='+notif):(room?('?room='+room):'')));
   }));
 });
 
@@ -39,6 +39,6 @@ self.addEventListener('push',e=>{
     const cs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(cs.some(c=>c.visibilityState==='visible'&&c.focused)) return;   // site açık ve önde: sayfa kendi bildirimini gösteriyor
     await _bgBadge(1,null);
-    await self.registration.showNotification(d.title||'SohbetHane',{body:d.body||'Yeni mesaj',tag:d.tag||'sh',renotify:true,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{room:d.room}});
+    await self.registration.showNotification(d.title||'SohbetHane',{body:d.body||'Yeni mesaj',tag:d.tag||'sh',renotify:true,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{room:d.room,notif:d.notif}});
   })());
 });
