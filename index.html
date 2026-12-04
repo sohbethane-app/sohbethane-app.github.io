@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261204e">
+<meta name="sh-build" content="20261205a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -6640,11 +6640,33 @@ async function buildPostEl(post){
         <button class="btn btn-primary btn-sm" onclick="addComment('${post.id}')">Gönder</button>
       </div>
     </div>`;
+  try{ _seenHook(el,post); }catch(e){}
   try{ rxLoad('post',post.id); }catch(e){}
   try{ autoTrNode(el.querySelector('.post-text'),el.querySelector('#post-tr-'+post.id),()=>{ const tb=el.querySelector('.post-action-btn[onclick^="translatePost"]'); if(tb){ tb.textContent='🌐 Kapat'; tb.style.color='var(--acc2)'; } }); }catch(e){}
   return el;
 }
 
+
+// İkili Tünel: karşı taraf paylaşımı görünce kaydedilir; paylaşan kişi ve yönetici "Görüldü" bilgisini görür
+const _seenDone=new Set();
+function _seenHook(el,post){
+  if(!post.ikili_tunel_id||!S.user) return;
+  const mine=post.kullanici_id===S.user.id;
+  if(!mine && !_seenDone.has(post.id) && 'IntersectionObserver' in window){
+    const io=new IntersectionObserver(es=>{ es.forEach(en=>{ if(en.isIntersecting && !document.hidden){ io.disconnect(); _seenDone.add(post.id);
+      sb.from('gonderi_goruldu').upsert({gonderi_id:post.id,kullanici_id:S.user.id},{onConflict:'gonderi_id,kullanici_id',ignoreDuplicates:true}).then(()=>{}); } }); },{threshold:0.6});
+    io.observe(el);
+  }
+  if(mine||S.profile?.yonetici){
+    sb.from('gonderi_goruldu').select('kullanici_id,ilk_gorme').eq('gonderi_id',post.id).then(async({data})=>{
+      const act=el.querySelector('.post-actions'); if(!act) return;
+      let b=act.querySelector('.seen-badge'); if(!b){ b=document.createElement('span'); b.className='seen-badge'; b.style.cssText='margin-left:auto;font-size:.75rem;color:var(--txt2);align-self:center'; act.appendChild(b); }
+      if(!data||!data.length){ b.textContent='👁 Henüz görülmedi'; return; }
+      const names=[]; for(const r of data){ const p=await getProfile(r.kullanici_id); names.push((p?.goruntu_adi||p?.kullanici_adi||'?')+' · '+fmtTime(r.ilk_gorme)); }
+      b.style.color='#3fb950'; b.textContent='👁 Görüldü — '+names.join(', ');
+    });
+  }
+}
 function unblurPost(postId){
   const card = document.querySelector(`.post-card[data-post-id="${postId}"]`);
   if(!card) return;
