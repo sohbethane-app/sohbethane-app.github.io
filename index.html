@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205i">
+<meta name="sh-build" content="20261205j">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -5421,6 +5421,7 @@ function showMsgMenu(e,m){
       items.push({label:isBlurred?'👁️ Görünür Yap':'🔲 Buzla',fn:()=>toggleMsgImgBlur(m.id)});
     }
   }
+  items.push({label:'☑ Seç (toplu sil)',fn:()=>selStart(m.id)});
   if(own||isAdmin){
     if(own&&!m.silindi) items.push({label:'✏️ Düzenle',fn:()=>editMessage(m)});
     if(!m.silindi) items.push({label:own?'↩️ Geri çek (herkesten sil)':'🗑 Herkesten sil',fn:()=>deleteMessage(m)});
@@ -5509,10 +5510,62 @@ async function hideMessageForMe(m){
   const w=document.querySelector('[data-msg-id="'+m.id+'"]'); if(w) w.remove();
   S.messages=(S.messages||[]).filter(function(x){return x.id!==m.id;});
 }
+
+// ===== Toplu mesaj seçme / silme =====
+let _sel=null;
+function _selCss(){
+  if(document.getElementById('sel-css')) return;
+  const st=document.createElement('style'); st.id='sel-css';
+  st.textContent='#messages.sel-mode .msg-wrap{cursor:pointer;padding-left:1.7rem}#messages.sel-mode .msg-wrap::before{content:"";position:absolute;left:.1rem;top:50%;transform:translateY(-50%);width:20px;height:20px;border:2px solid #ffffff88;border-radius:50%;background:#0006}#messages.sel-mode .msg-wrap.own{padding-left:0;padding-right:1.7rem}#messages.sel-mode .msg-wrap.own::before{left:auto;right:.1rem}#messages.sel-mode .msg-wrap.sel-on::before{background:var(--acc,#e11d48);border-color:#fff;content:"✓";color:#fff;font-size:13px;text-align:center;line-height:18px}#messages.sel-mode .msg-wrap.sel-on .msg-bubble{outline:2px solid var(--acc,#e11d48)}#sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:300;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;justify-content:center;padding:.55rem .6rem calc(.55rem + env(safe-area-inset-bottom));background:var(--bg2,#161b22);border-top:1px solid var(--brd,#30363d)}#sel-bar .btn{font-size:.8rem}';
+  document.head.appendChild(st);
+}
+function selStart(firstId){
+  const c=document.getElementById('messages'); if(!c||!S.currentRoom) return;
+  _selCss(); _sel=new Set(); c.classList.add('sel-mode');
+  if(!c._selH){ c._selH=function(e){ if(!_sel) return; const w=e.target.closest('.msg-wrap'); if(!w||!c.contains(w)) return; e.preventDefault(); e.stopPropagation(); selToggle(w.dataset.msgId); }; c.addEventListener('click',c._selH,true); }
+  let bar=document.getElementById('sel-bar'); if(!bar){ bar=document.createElement('div'); bar.id='sel-bar'; document.body.appendChild(bar); }
+  bar.style.display='flex';
+  if(firstId) selToggle(firstId); else selBar();
+}
+function selToggle(id){ if(!_sel||!id) return; if(_sel.has(id)) _sel.delete(id); else _sel.add(id); const w=document.getElementById('msg_'+id); if(w) w.classList.toggle('sel-on',_sel.has(id)); selBar(); }
+function selBar(){
+  const bar=document.getElementById('sel-bar'); if(!bar||!_sel) return; const n=_sel.size;
+  bar.innerHTML='<b style="font-size:.85rem">'+n+' seçili</b><button class="btn btn-secondary btn-sm" onclick="selAll()">Tümünü seç</button><button class="btn btn-secondary btn-sm" onclick="selDel(false)"'+(n?'':' disabled')+'>🗑 Benden sil</button><button class="btn btn-sm" style="background:#da3633;color:#fff" onclick="selDel(true)"'+(n?'':' disabled')+'>🗑 Herkesten sil</button><button class="btn btn-secondary btn-sm" onclick="selEnd()">✕ Vazgeç</button>';
+}
+function selAll(){ document.querySelectorAll('#messages .msg-wrap').forEach(function(w){ if(w.dataset.msgId){ _sel.add(w.dataset.msgId); w.classList.add('sel-on'); } }); selBar(); }
+function selEnd(){
+  const c=document.getElementById('messages'); if(c){ c.classList.remove('sel-mode'); c.querySelectorAll('.sel-on').forEach(function(w){ w.classList.remove('sel-on'); }); }
+  const bar=document.getElementById('sel-bar'); if(bar) bar.style.display='none'; _sel=null;
+}
+async function selDel(everyone){
+  if(!_sel||!_sel.size) return;
+  const ids=[..._sel]; const isAdm=!!(S.profile&&S.profile.yonetici);
+  const msgs=ids.map(function(id){ return (S.messages||[]).find(function(x){ return x.id===id; }); }).filter(Boolean);
+  let targets=ids;
+  if(everyone&&!isAdm){ targets=msgs.filter(function(m){ return m.gonderen_id===S.user.id; }).map(function(m){ return m.id; }); }
+  const skipped=ids.length-targets.length;
+  if(!targets.length){ toast('Seçilenlerin hiçbiri sana ait değil; "Benden sil" kullan','error'); return; }
+  if(!confirm(targets.length+' mesaj '+(everyone?'HERKESTEN silinsin mi? Geri alınamaz.':'yalnızca senden silinsin mi? Karşı tarafta kalır.')+(skipped?'\n('+skipped+' mesaj başkasına ait olduğu için atlanacak)':''))) return;
+  let ok=0;
+  try{
+    if(everyone){
+      for(let i=0;i<targets.length;i+=100){ const part=targets.slice(i,i+100); const {error}=await sb.from('mesajlar').update({silindi:true}).in('id',part); if(!error) ok+=part.length; else toast(error.message,'error'); }
+    } else {
+      const rows=targets.map(function(id){ return {mesaj_id:id}; });
+      for(let i=0;i<rows.length;i+=100){ const part=rows.slice(i,i+100); const {error}=await sb.from('mesaj_gizli').upsert(part,{onConflict:'kullanici_id,mesaj_id',ignoreDuplicates:true}); if(!error||/duplicate/i.test(error.message)) ok+=part.length; else toast(error.message,'error'); }
+    }
+  }catch(e){ toast('Silinemedi: '+(e.message||e),'error'); }
+  const set=new Set(targets);
+  document.querySelectorAll('#messages .msg-wrap').forEach(function(w){ if(set.has(w.dataset.msgId)) w.remove(); });
+  S.messages=(S.messages||[]).filter(function(x){ return !set.has(x.id); });
+  try{ if(everyone) _bcMsg(S.currentRoom.id,null); }catch(e){}
+  toast('🗑 '+ok+' mesaj silindi','success'); selEnd();
+}
 function openClearMenu(e){
   if(!S.currentRoom){ return; }
   const r=e.currentTarget.getBoundingClientRect();
   showContextMenu(r.left,r.bottom+4,[
+    {label:'☑ Mesajları seç (toplu sil)',fn:()=>selStart()},
     {label:'🧹 Geçmişi benden temizle',fn:()=>clearChatHistory(false)},
     {label:'🧹 Geçmişi herkesten temizle',fn:()=>clearChatHistory(true)}
   ]);
