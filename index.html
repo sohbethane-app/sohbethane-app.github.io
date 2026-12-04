@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205k">
+<meta name="sh-build" content="20261205l">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -5421,7 +5421,7 @@ function showMsgMenu(e,m){
       items.push({label:isBlurred?'👁️ Görünür Yap':'🔲 Buzla',fn:()=>toggleMsgImgBlur(m.id)});
     }
   }
-  items.push({label:'☑ Seç (toplu sil)',fn:()=>selStart(m.id)});
+  items.push({label:'☑ Herkesten (toplu sil)',fn:()=>selStart(m.id)});
   if(own||isAdmin){
     if(own&&!m.silindi) items.push({label:'✏️ Düzenle',fn:()=>editMessage(m)});
     if(!m.silindi) items.push({label:own?'↩️ Tek mesajı herkesten sil (geri çek)':'🗑 Tek mesajı herkesten sil',fn:()=>deleteMessage(m)});
@@ -5565,7 +5565,7 @@ function openClearMenu(e){
   if(!S.currentRoom){ return; }
   const r=e.currentTarget.getBoundingClientRect();
   showContextMenu(r.left,r.bottom+4,[
-    {label:'☑ Mesajları seç (toplu sil)',fn:()=>selStart()},
+    {label:'☑ Herkesten (toplu sil)',fn:()=>selStart()},
     {label:'🧹 Geçmişi benden temizle',fn:()=>clearChatHistory(false)},
     {label:'🧹 Geçmişi herkesten temizle',fn:()=>clearChatHistory(true)}
   ]);
