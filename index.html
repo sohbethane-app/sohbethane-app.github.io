@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261204c">
+<meta name="sh-build" content="20261204d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4604,7 +4604,7 @@ async function _notifFromRow(n){
   const cfg=_notifCfg(); if(cfg.off) return;
   const p=n.gonderen_id?await getProfile(n.gonderen_id):null; const nm=cfg.hideName?'Biri':(p?.goruntu_adi||p?.kullanici_adi||'Biri');
   const sub=n.tur==='takip'?'➕ Seni takip etti':n.tur==='grup'?'👥 Seni "'+(n.ozet||'')+'" grubuna ekledi':n.tur==='tunel'?'🔗 İkili Tünel\'de paylaşım yaptı':n.tur==='yorum'?'💬 Gönderine yorum yazdı':n.tur==='cevap'?'↩ Yorumuna cevap verdi':'😊 '+(n.ozet||'')+' tepkisi verdi';
-  const open=()=>{ if(n.tur==='takip'&&n.gonderen_id){ viewProfile(n.gonderen_id); } else if(n.tur==='grup'){ const gt=document.getElementById('stab-grup'); if(gt) switchSideTab(gt,'grup'); } else if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
+  const open=()=>{ try{ sb.from('bildirimler').update({okundu:true}).eq('id',n.id).then(()=>updateNotifBadge()); }catch(_){} openNotifTarget(n); };
   if(cfg.bubble&&!document.hidden) _bubble(nm,sub,open);
   if(cfg.sys&&'Notification' in window&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
     try{ const o={body:nm+': '+sub,tag:'shn_'+n.id,icon:'icons/icon-192.png'}; if(navigator.serviceWorker&&navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(reg=>reg.showNotification('SohbetHane',o)).catch(()=>{}); else new Notification('SohbetHane',o); }catch(_){}
@@ -6915,6 +6915,40 @@ function initNotifs(){
   tick(); setInterval(tick,60000);
   try{ sb.channel('notif_'+S.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'bildirimler',filter:'alici_id=eq.'+S.user.id},pl=>{ _notifPrev=(_notifPrev<0?0:_notifPrev)+1; updateNotifBadge(); try{ _notifFromRow(pl.new); }catch(_){} }).subscribe(); }catch(e){}
 }
+
+// Bildirime tıklayınca bildirimin geldiği yeri aç (İkili Tünel / akış / profil / grup + ilgili gönderi)
+async function openNotifTarget(n){
+  try{
+    if(n.tur==='takip'&&n.gonderen_id){ viewProfile(n.gonderen_id); return; }
+    if(n.tur==='grup'){ const gt=document.getElementById('stab-grup'); if(gt) switchSideTab(gt,'grup'); return; }
+    let post=null;
+    if(n.gonderi_id){ const {data}=await sb.from('gonderiler').select('id,kullanici_id,ikili_tunel_id,genel').eq('id',n.gonderi_id).maybeSingle(); post=data; }
+    if(n.tur==='tunel'&&!post&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); return; }
+    if(post&&post.ikili_tunel_id){
+      const {data:t}=await sb.from('ikili_tuneller').select('*').eq('id',post.ikili_tunel_id).maybeSingle();
+      if(t){
+        const other=t.kullanici1_id===S.user.id?t.kullanici2_id:t.kullanici1_id;
+        const tab=document.getElementById('stab-duvar'); if(tab) switchSideTab(tab,'duvar');
+        await openIkiliTunelById(post.ikili_tunel_id,other,await getProfile(other));
+        _notifFocusPost(post.id,n.tur); return;
+      }
+    }
+    if(post){
+      const tab=document.getElementById('stab-duvar'); if(tab) switchSideTab(tab,'duvar');
+      await viewUserFeed(post.kullanici_id); _notifFocusPost(post.id,n.tur); return;
+    }
+    viewUserFeed(S.user.id);
+  }catch(e){ console.warn('bildirim aç',e); try{ viewUserFeed(S.user.id); }catch(_){} }
+}
+function _notifFocusPost(pid,tur,tries){
+  tries=tries||0;
+  const card=document.querySelector('.post-card[data-post-id="'+pid+'"]');
+  if(!card){ if(tries<20) setTimeout(()=>_notifFocusPost(pid,tur,tries+1),300); return; }
+  card.scrollIntoView({behavior:'smooth',block:'center'});
+  card.style.transition='box-shadow .4s'; card.style.boxShadow='0 0 0 2px var(--acc,#a21caf)';
+  setTimeout(()=>{ card.style.boxShadow=''; },2500);
+  if(tur==='yorum'||tur==='cevap'){ const box=document.getElementById('comments-'+pid); if(box&&!box.classList.contains('open')) toggleComments(pid); }
+}
 async function openNotifs(){
   openModal('notif-modal');
   const el=document.getElementById('notif-list'); el.innerHTML='<p class="text-muted">⏳ Yükleniyor...</p>';
@@ -6927,7 +6961,7 @@ async function openNotifs(){
     const d=document.createElement('div');
     d.style.cssText='padding:.6rem .5rem;border-bottom:1px solid var(--brd);cursor:pointer;font-size:.85rem;line-height:1.4'+(n.okundu?';opacity:.6':';background:rgba(124,92,255,.08)');
     d.innerHTML=`${txt}<div style="font-size:.72rem;color:var(--txt2);margin-top:.15rem">${fmtTime(n.olusturma_tarihi)}</div>`;
-    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); if(n.tur==='takip'&&n.gonderen_id){ viewProfile(n.gonderen_id); } else if(n.tur==='grup'){ const gt=document.getElementById('stab-grup'); if(gt) switchSideTab(gt,'grup'); } else if(n.tur==='tunel'&&n.gonderen_id){ const bt=document.getElementById('pm-ikili-tunel-btn'); if(bt) bt.dataset.uid=n.gonderen_id; openIkiliTunel(); } else viewUserFeed(S.user.id); };
+    d.onclick=async()=>{ closeModal('notif-modal'); await sb.from('bildirimler').update({okundu:true}).eq('id',n.id); updateNotifBadge(); openNotifTarget(n); };
     el.appendChild(d);
   }
 }
