@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205g">
+<meta name="sh-build" content="20261205h">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -9589,9 +9589,9 @@ function _psNormalBtn(){
 // "Normal sohbete dön": konu açıldığından beri yazılan mesajları (şifreli olsun olmasın) iki taraftan siler, sonra temizler
 async function _normalBack(){
   const rm=S.currentRoom; if(!rm) return;
-  const act=_activePokeTopics[rm.id]; const since=new Date((act&&act.t)||(Date.now()-12*3600*1000)).toISOString();
+  const act=_activePokeTopics[rm.id]; const hasT=!!(act&&act.t); const since=new Date(hasT?act.t:Date.now()).toISOString();
   let ids=[];
-  try{
+  try{ if(!hasT) throw new Error('konu zamanı yok');   // konunun ne zaman açıldığı bilinmiyorsa HİÇBİR mesaj silinmez
     const isAdm=!!(S.profile&&S.profile.yonetici);
     let q=sb.from('mesajlar').select('id,gonderen_id').eq('oda_id',rm.id).eq('silindi',false).gte('olusturma_tarihi',since).limit(2000);
     const {data}=await q; ids=(data||[]).filter(function(x){ return isAdm||x.gonderen_id===S.user.id; }).map(function(x){ return x.id; });
