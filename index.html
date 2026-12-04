@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205h">
+<meta name="sh-build" content="20261205i">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1522,6 +1522,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
       <button class="btn btn-primary" style="flex:1;max-width:140px" onclick="confirmLock()">Aç</button>
       <button class="btn btn-secondary" style="flex:1;max-width:140px" onclick="cancelLock()">İptal</button>
     </div>
+    <button class="btn" id="lock-destroy" style="display:none;margin-top:.7rem;background:#da3633;color:#fff;width:100%;max-width:290px" onclick="if(window._lockDestroyCb)window._lockDestroyCb()">🔥 Her şeyi yok et</button>
     <p id="lock-error" style="color:var(--danger);font-size:.8rem;margin-top:.5rem;display:none">Hatalı şifre!</p>
   </div>
 </div>
@@ -3240,6 +3241,16 @@ document.addEventListener('mouseup',e=>{
 
 function closeChat(){
   if(!S.currentRoom) return;
+  const _l=_konuAktif(S.currentRoom.id);
+  if(_l&&_KONU_HASSAS.indexOf(_l)>=0&&!window._kxBusy){
+    window._kxBusy=true; const rid=S.currentRoom.id;
+    _konuExit('close').then(function(r){ window._kxBusy=false; if(r==='cancel') return; if(r==='lock'||r==='destroy') _konuEndActive(rid); _closeChatNow(); }).catch(function(){ window._kxBusy=false; });
+    return;
+  }
+  _closeChatNow();
+}
+function _closeChatNow(){
+  if(!S.currentRoom) return;
   S.currentRoom=null; S.messages=[];
   const m=document.getElementById('messages'); if(m) m.innerHTML='';
   try{renderWelcomePanel();}catch(e){}
@@ -4311,7 +4322,7 @@ async function renderRoomList(rooms){
       else if(r._lastMsg.mesaj_tipi==='poke') preview='👉 Konu talebi';
       else if(r._lastMsg.mesaj_tipi==='poke_yanit') preview=_tUI('✅ Talebi kabul etti');
       else if(r._lastMsg.silindi) preview='Bu mesaj silindi.';
-      else preview='🔒 Şifreli mesaj';
+      else preview=(r._lastMsg.konu&&_tlLocked(r.id,r._lastMsg.konu))?'🔒 Şifreli konu':'🔒 Şifreli mesaj';
     }
     el.innerHTML=`
       <div class="room-avatar" style="background:${_isDm(r)?userColor(r._otherUserId||''):'var(--acc)'}">
@@ -4494,6 +4505,8 @@ async function loadMessages(roomId){
     const hid=new Set(((hh&&hh.data)||[]).map(function(x){return x.mesaj_id;}));
     if(ct||hid.size) msgs=msgs.filter(function(x){ return !hid.has(x.id)&&(!ct||new Date(x.olusturma_tarihi)>ct); });
   }catch(e){}
+  try{ msgs=msgs.filter(function(x){ return !(x.konu&&_tlLocked(x.oda_id,x.konu)); }); }catch(e){}
+  try{ setTimeout(function(){ _konuOlayKontrol(roomId); },600); }catch(e){}
   // For DM rooms, fetch recipient's last seen time to mark seen ticks
   let recipientLastSeen = null;
   if(_isDm(S.currentRoom) && S.currentRoom?._otherUserId){
@@ -4660,6 +4673,7 @@ function scrollChatBottom(){
   c.querySelectorAll('img,video').forEach(el=>{ if(!el.complete) el.addEventListener('load',go,{once:true}); });
 }
 function appendMessageEl(m, container, lastDate, setDate){
+  if(m&&m.konu&&_tlLocked(m.oda_id,m.konu)) return;
   if(m&&m.gonderen_id===S.user?.id&&container&&container.id==='messages') setTimeout(scrollChatBottom,0);
   if(m&&m.gonderen_id!==S.user?.id&&m.olusturma_tarihi&&container&&container.id==='messages') setTimeout(()=>_markMySeenUpTo(new Date(m.olusturma_tarihi)),0);
   if(m&&m.oda_id) _roomTypingEnd(m.oda_id);
@@ -4926,6 +4940,7 @@ async function sendTextMessage(text, overrideRoom){
       const {enc,iv}=await aesEncrypt(gk,text);
       row={...row,enc,iv};
     }
+    try{ const _k=_konuTag(room); if(_k) row.konu=_k; }catch(_){}
     const {data:ins,error}=await sb.from('mesajlar').insert(row).select('id,olusturma_tarihi').single();
     if(error) throw error;
     // Anında göster: gerçek zamanlı olayı bekleme (aynı id ile tekrar eklenmez)
@@ -5131,6 +5146,7 @@ function subscribeRooms(){
     const bcCh=sb.channel('room_bc_'+room.id)
       .on('broadcast',{event:'typing'},({payload})=>{ if(payload&&payload.uid!==S.user.id) _roomTyping(room.id,payload.name||'Biri'); })
       .on('broadcast',{event:'unc'},({payload})=>{ _uncOnPeer(room.id,payload); })
+      .on('broadcast',{event:'konu_cikis'},({payload})=>{ try{ if(payload&&payload.from!==S.user.id) _konuPeerExit(payload.oda_id,payload.konu,payload.islem); }catch(e){} })
       .on('broadcast',{event:'msg'},async({payload})=>{
         const{from,oda_id,msg_id,dev}=payload||{};
         if(!from) return;
@@ -5615,6 +5631,7 @@ async function sendFileDirectly(file, caption){
       const {enc:ge,iv:gi}=await aesEncrypt(gk,keyMeta);
       row={...row,enc:ge,iv:gi};
     }
+    try{ const _k=_konuTag(room); if(_k) row.konu=_k; }catch(_){}
     const {data:_fi,error}=await sb.from('mesajlar').insert(row).select('id').single();
     if(error) throw error;
     _bcMsg(room.id,_fi?.id);
@@ -6062,6 +6079,7 @@ async function sendVoice(blob, mimeType){
       const {enc:ge,iv:gi}=await aesEncrypt(gk,keyMeta);
       row={...row,enc:ge,iv:gi};
     }
+    try{ const _k=_konuTag(room); if(_k) row.konu=_k; }catch(_){}
     const {data:_vi}=await sb.from('mesajlar').insert(row).select('id').single();
     _bcMsg(room.id,_vi?.id);
     toast('Ses mesajı gönderildi','success');
@@ -8258,7 +8276,7 @@ async function sendPoke(emoji,label){
     const {error}=await sb.from('mesajlar').insert({
       oda_id:room.id,
       gonderen_id:S.user.id,
-      mesaj_tipi:'poke',
+      mesaj_tipi:'poke',konu:(function(){try{return _konuTag(room)||null;}catch(e){return null;}})(),
       enc_alici:ea,iv_alici:ia,enc_gonderen:es,iv_gonderen:is,eph_anahtar:ephPubJwk
     });
     if(error) throw error;
@@ -8283,7 +8301,7 @@ async function declinePoke(msgId){
     const sendKey=await deriveSharedKey(ephPair.privateKey,sendPub);
     const {enc:ea,iv:ia}=await aesEncrypt(recipKey,plaintext);
     const {enc:es,iv:is}=await aesEncrypt(sendKey,plaintext);
-    const {error}=await sb.from('mesajlar').insert({oda_id:room.id,gonderen_id:S.user.id,mesaj_tipi:'poke_yanit',enc_alici:ea,iv_alici:ia,enc_gonderen:es,iv_gonderen:is,eph_anahtar:ephPubJwk});
+    const {error}=await sb.from('mesajlar').insert({oda_id:room.id,gonderen_id:S.user.id,mesaj_tipi:'poke_yanit',konu:(function(){try{return _konuTag(room)||null;}catch(e){return null;}})(),enc_alici:ea,iv_alici:ia,enc_gonderen:es,iv_gonderen:is,eph_anahtar:ephPubJwk});
     if(error) throw error;
   }catch(e){ toast(e?.message||'Gönderilemedi','error'); }
 }
@@ -8317,7 +8335,7 @@ async function acceptPoke(msgId){
     const {error}=await sb.from('mesajlar').insert({
       oda_id:room.id,
       gonderen_id:S.user.id,
-      mesaj_tipi:'poke_yanit',
+      mesaj_tipi:'poke_yanit',konu:(function(){try{return _konuTag(room)||null;}catch(e){return null;}})(),
       enc_alici:ea,iv_alici:ia,enc_gonderen:es,iv_gonderen:is,eph_anahtar:ephPubJwk
     });
     if(error) throw error;
@@ -9224,15 +9242,21 @@ let _lockResolve=null;
 
 // ===== Sohbet/konu şifreleme yardımcıları =====
 const SEX_TOPICS=['Şehvet','Tutku','Fantezi','Gece Sohbeti','Oyuncu'];
-function _tlKey(l){ return 'topic_lock_'+((S.user&&S.user.id)||'x')+'_'+l; }
-function _tlHash(l){ try{ return localStorage.getItem(_tlKey(l)); }catch(e){ return null; } }
+const _KONU_HASSAS=['Şehvet','Tutku','Fantezi','Gece Sohbeti','Oyuncu','Flört','Romantik'];
+function _konuAktif(rid){ rid=rid||(S.currentRoom&&S.currentRoom.id); const a=rid&&_activePokeTopics[rid]; return a&&a.label?a.label:null; }
+function _konuTag(room){ const l=room&&_konuAktif(room.id); return (l&&_KONU_HASSAS.indexOf(l)>=0)?l:null; }
+function _tlKey(l,rid){ rid=rid||(S.currentRoom&&S.currentRoom.id)||'x'; return 'topic_lock2_'+((S.user&&S.user.id)||'x')+'_'+rid+'_'+l; }
+function _tlHash(l,rid){ try{ return localStorage.getItem(_tlKey(l,rid)); }catch(e){ return null; } }
+let _tlOpen={};
+function _tlLocked(rid,l){ return !!(rid&&l&&_tlHash(l,rid)&&!_tlOpen[rid+'|'+l]); }
 function _lockBtnUpdate(){
   const b=document.getElementById('qa-lock-btn'); if(!b||!S.currentRoom) return;
   const on=!!localStorage.getItem('conv_lock_'+S.currentRoom.id);
   b.textContent=on?'🔐 Şifreli':'🔓 Şifrele'; b.classList.toggle('on',on);
 }
-function promptLockWith(title,desc,hash){ window._lockOverrideHash=hash; return promptLock(title,desc,hash); }
+function promptLockWith(title,desc,hash){ window._lockOverrideHash=hash; const bd=document.getElementById('lock-destroy'); if(bd) bd.style.display=window._lockDestroyCb?'':'none'; return promptLock(title,desc,hash); }
 let _tlSkip={}, _tlPassed={};
+function _tlSkipKey(l){ return ((S.currentRoom&&S.currentRoom.id)||'x')+'|'+l; }
 function _topicLockOffer(label,emoji){
   return new Promise(function(resolve){
     let m=document.getElementById('topic-lock-modal');
@@ -9244,25 +9268,156 @@ function _topicLockOffer(label,emoji){
       +'<div style="display:flex;gap:.5rem"><button class="btn btn-primary" style="flex:1" id="tl-save">🔐 Şifrele ve aç</button><button class="btn btn-secondary" id="tl-skip">Şifresiz devam</button></div></div>';
     m.classList.add('show'); m.style.display='flex';
     const done=function(){ m.classList.remove('show'); m.style.display='none'; resolve(); };
-    m.querySelector('#tl-x').onclick=function(){ _tlSkip[label]=1; done(); };
-    m.querySelector('#tl-skip').onclick=function(){ _tlSkip[label]=1; done(); };
+    m.querySelector('#tl-x').onclick=function(){ _tlSkip[_tlSkipKey(label)]=1; done(); };
+    m.querySelector('#tl-skip').onclick=function(){ _tlSkip[_tlSkipKey(label)]=1; done(); };
     m.querySelector('#tl-save').onclick=function(){
       const a=m.querySelector('#tl-p1').value,b=m.querySelector('#tl-p2').value;
       if(!a){ toast('Şifre boş olamaz','error'); return; } if(a!==b){ toast('Şifreler eşleşmiyor','error'); return; }
-      try{ localStorage.setItem(_tlKey(label),simpleHash(a)); }catch(e){}
+      try{ localStorage.setItem(_tlKey(label),simpleHash(a)); _tlOpen[((S.currentRoom&&S.currentRoom.id)||'x')+'|'+label]=true; }catch(e){}
       toast('🔐 '+label+' konusu şifrelendi','success'); done();
     };
     setTimeout(function(){ const i=m.querySelector('#tl-p1'); if(i) i.focus(); },80);
   });
 }
 async function _topicGate(label,emoji){
-  if(_tlPassed[label]&&Date.now()-_tlPassed[label]<4000) return true;
+  const rid=S.currentRoom&&S.currentRoom.id;
+  if(_tlPassed[(rid||'x')+'|'+label]&&Date.now()-_tlPassed[(rid||'x')+'|'+label]<4000) return true;
   const h=_tlHash(label);
-  if(h){ const ok=await promptLockWith('🔐 '+label,'Bu konu şifreyle korunuyor. Şifre girilirse açılır.',h); if(ok) _tlPassed[label]=Date.now(); return !!ok; }
-  if(SEX_TOPICS.indexOf(label)>=0 && !_tlSkip[label]) await _topicLockOffer(label,emoji);
-  _tlPassed[label]=Date.now(); return true;
+  if(h){
+    window._lockDestroyCb=async function(){ try{ if(await _konuDestroyConfirm(label,emoji)){ window._lockDestroyed=true; closeLockOverlay(false); } }catch(e){} };
+    window._lockDestroyed=false;
+    const ok=await promptLockWith('🔐 '+label,'Bu konu şifreyle korunuyor. Şifre girilirse açılır.',h);
+    window._lockDestroyCb=null; const bd=document.getElementById('lock-destroy'); if(bd) bd.style.display='none';
+    if(ok){ _tlOpen[rid+'|'+label]=true; _tlPassed[(rid||'x')+'|'+label]=Date.now(); try{ if(rid) await loadMessages(rid); }catch(e){} return true; }
+    if(!window._lockDestroyed) return false;
+    // her şey yok edildi: aynı konu yeniden açılabilir, yeni şifre belirlenir
+  }
+  if(SEX_TOPICS.indexOf(label)>=0 || _KONU_HASSAS.indexOf(label)>=0){ if(!_tlSkip[_tlSkipKey(label)]) await _topicLockOffer(label,emoji); }
+  _tlPassed[(rid||'x')+'|'+label]=Date.now(); return true;
 }
 
+// ===== Konudan çıkış: "Her şeyi yok et" / "Şifrele, her şeyi koru" =====
+async function _konuDestroyConfirm(label,emoji){
+  return confirm('🔥 '+(emoji||'')+' '+label+' konusunun TÜM içeriği (mesajlar, fotoğraf, video, ses, dosya) iki taraftan KALICI silinecek.\n\nBu işlem geri alınamaz. Devam edilsin mi?') ? (await _konuDestroy(S.currentRoom&&S.currentRoom.id,label),true) : false;
+}
+async function _konuDestroy(rid,label){
+  if(!rid||!label) return 0;
+  try{
+    // 1) kendi dosyalarının gerçek içeriğini depolamadan kaldır (diğerlerini sunucu fonksiyonu siler)
+    try{
+      const {data:fm}=await sb.from('mesajlar').select('dosya_url').eq('oda_id',rid).eq('konu',label).not('dosya_url','is',null).limit(2000);
+      const paths=(fm||[]).map(function(x){ const mm=(x.dosya_url||'').match(/\/object\/(?:public|authenticated)\/dosyalar\/([^?]+)/); return mm?decodeURIComponent(mm[1]):null; }).filter(Boolean);
+      for(let i=0;i<paths.length;i+=100) await sb.storage.from('dosyalar').remove(paths.slice(i,i+100));
+    }catch(e){}
+    const {data,error}=await sb.rpc('konu_yok_et',{p_oda:rid,p_konu:label});
+    if(error) throw error;
+    _konuDestroyLocal(rid,label);
+    _konuOlayYaz(rid,label,'destroy');
+    toast('🔥 '+label+' konusunun tüm içeriği silindi ('+((data&&data.silinen)||0)+' mesaj)','success');
+    return (data&&data.silinen)||0;
+  }catch(e){ toast('Silinemedi: '+(e.message||e),'error'); throw e; }
+}
+function _konuDestroyLocal(rid,label){
+  try{ localStorage.removeItem(_tlKey(label,rid)); }catch(e){}
+  delete _tlOpen[rid+'|'+label]; delete _tlSkip[rid+'|'+label]; delete _tlPassed[rid+'|'+label];
+  const ids=new Set((S.messages||[]).filter(function(x){ return x.oda_id===rid&&x.konu===label; }).map(function(x){ return x.id; }));
+  document.querySelectorAll('[data-msg-id]').forEach(function(w){ if(ids.has(w.getAttribute('data-msg-id'))) w.remove(); });
+  S.messages=(S.messages||[]).filter(function(x){ return !ids.has(x.id); });
+}
+// kilitli konunun mesajlarını bu cihazda gizle
+
+// Karşı tarafa bildir (canlı + çevrimdışıysa sonraki girişte)
+async function _konuOlayYaz(rid,label,islem){
+  try{ const ch=S.bcChannels&&S.bcChannels[rid]; if(ch) ch.send({type:'broadcast',event:'konu_cikis',payload:{oda_id:rid,konu:label,islem:islem,from:S.user.id}}); }catch(e){}
+  try{ const {data}=await sb.from('konu_olay').insert({oda_id:rid,konu:label,islem:islem,kimden:S.user.id}).select('id').single(); if(data) _konuOlaySeen(data.id); }catch(e){}
+}
+function _konuOlaySeen(id){ try{ const k='konu_olay_seen_'+S.user.id; const a=JSON.parse(localStorage.getItem(k)||'[]'); if(a.indexOf(id)<0){ a.push(id); localStorage.setItem(k,JSON.stringify(a.slice(-200))); } }catch(e){} }
+function _konuOlayIsSeen(id){ try{ return JSON.parse(localStorage.getItem('konu_olay_seen_'+S.user.id)||'[]').indexOf(id)>=0; }catch(e){ return false; } }
+function _konuEndActive(rid){ try{ delete _activePokeTopics[rid]; _saveActivePokeTopics(); if(S.currentRoom&&S.currentRoom.id===rid){ _normalReset(); } }catch(e){} }
+let _konuPeerBusy={};
+async function _konuPeerExit(rid,label,islem,olayId){
+  if(olayId){ if(_konuOlayIsSeen(olayId)) return; _konuOlaySeen(olayId); }
+  if(_konuPeerBusy[rid+'|'+label]) return; _konuPeerBusy[rid+'|'+label]=1;
+  try{
+    const a=_activePokeTopics[rid]; const emoji=a&&a.emoji;
+    if(islem==='destroy'){
+      _konuDestroyLocal(rid,label); _konuEndActive(rid);
+      toast('🔥 Karşı taraf '+label+' konusunu yok etti; içerik iki taraftan silindi','info');
+      try{ if(S.currentRoom&&S.currentRoom.id===rid) loadMessages(rid); }catch(e){}
+    } else if(islem==='lock'){
+      const r=S.currentRoom; const prevRoom=r;
+      // şifre/yok et seçimini bu tarafta da yaptır (konu bu oda için aktif sayılır)
+      const had=_activePokeTopics[rid]; if(!had) _activePokeTopics[rid]={label:label,emoji:''};
+      if(!S.currentRoom||S.currentRoom.id!==rid){ _konuPeerBusy[rid+'|'+label]=0; /* oda açılınca sor */ window._konuPeerPending=window._konuPeerPending||{}; window._konuPeerPending[rid]=label; return; }
+      const res=await _konuExitFlow(label,emoji,'peer');
+      if(res==='lock') await _konuOlayYaz(rid,label,'lock');
+      _konuEndActive(rid);
+    }
+  }finally{ _konuPeerBusy[rid+'|'+label]=0; }
+}
+async function _konuOlayKontrol(rid){
+  try{
+    const since=new Date(Date.now()-30*86400000).toISOString();
+    const {data}=await sb.from('konu_olay').select('id,konu,islem,kimden,olusturma').eq('oda_id',rid).neq('kimden',S.user.id).gte('olusturma',since).order('olusturma',{ascending:true}).limit(20);
+    for(const o of (data||[])){ if(_konuOlayIsSeen(o.id)) continue; await _konuPeerExit(rid,o.konu,o.islem,o.id); }
+    const pend=window._konuPeerPending&&window._konuPeerPending[rid]; if(pend){ delete window._konuPeerPending[rid]; await _konuPeerExit(rid,pend,'lock'); }
+  }catch(e){}
+}
+function _konuLockLocal(rid,label){ delete _tlOpen[rid+'|'+label]; delete _tlPassed[rid+'|'+label]; try{ loadMessages(rid); }catch(e){} }
+function _konuExitFlow(label,emoji,mode){
+  return new Promise(function(resolve){
+    const rid=S.currentRoom&&S.currentRoom.id;
+    let m=document.getElementById('konu-exit-modal');
+    if(!m){ m=document.createElement('div'); m.id='konu-exit-modal'; m.className='modal-overlay'; document.body.appendChild(m); }
+    const hasPw=!!_tlHash(label);
+    const peer=(mode==='peer');
+    const stay=(mode==='close')?'<button class="btn btn-secondary" id="kx-leave" style="width:100%;margin-top:.4rem">Olduğu gibi bırak, çık</button>':'';
+    function home(){
+      m.innerHTML='<div class="modal" style="max-width:400px"><div class="modal-header"><span class="modal-title">'+escHtml((emoji||'')+' '+label)+' konusundan çıkış</span>'+(peer?'':'<button class="modal-close" id="kx-x">✕</button>')+'</div>'
+       +'<p style="font-size:.85rem;line-height:1.5;margin-bottom:.8rem">'+(peer?'Karşı taraf bu konudan çıktı ve içeriği şifreledi. Sen de seç: ':'')+'Bu konudaki mesajlar, fotoğraflar, videolar ne olsun?</p>'
+       +'<button class="btn" id="kx-del" style="width:100%;background:#da3633;color:#fff;margin-bottom:.4rem">🔥 Her şeyi yok et</button>'
+       +'<div style="font-size:.72rem;color:var(--txt2);margin:-.1rem 0 .6rem">Konunun tüm içeriği iki taraftan kalıcı silinir. Geri alınamaz.</div>'
+       +'<button class="btn btn-primary" id="kx-lock" style="width:100%">🔐 Şifrele, her şeyi koru</button>'
+       +'<div style="font-size:.72rem;color:var(--txt2);margin:.2rem 0 .4rem">İçerik gizlenir; konu yeniden açılırken şifre sorulur.</div>'
+       +stay+(peer?'':'<button class="btn btn-secondary" id="kx-cancel" style="width:100%;margin-top:.4rem">Vazgeç, konuda kal</button>')+'</div>';
+      if(!peer) m.querySelector('#kx-x').onclick=m.querySelector('#kx-cancel').onclick=function(){ end('cancel'); };
+      const lv=m.querySelector('#kx-leave'); if(lv) lv.onclick=function(){ end('leave'); };
+      m.querySelector('#kx-del').onclick=sure;
+      m.querySelector('#kx-lock').onclick=function(){ if(hasPw){ _konuLockLocal(rid,label); toast('🔐 '+label+' konusu şifrelendi','success'); end('lock'); } else setPw(); };
+    }
+    function sure(){
+      m.innerHTML='<div class="modal" style="max-width:400px"><div class="modal-header"><span class="modal-title">🔥 Emin misin?</span></div>'
+       +'<p style="font-size:.85rem;line-height:1.5;margin-bottom:.8rem"><b>'+escHtml((emoji||'')+' '+label)+'</b> konusunun tüm mesajları, fotoğrafları, videoları, sesleri ve dosyaları <b>iki taraftan kalıcı olarak silinecek</b>. Geri alınamaz.</p>'
+       +'<button class="btn" id="kx-yes" style="width:100%;background:#da3633;color:#fff">Evet, her şeyi yok et</button><button class="btn btn-secondary" id="kx-no" style="width:100%;margin-top:.4rem">Vazgeç</button></div>';
+      m.querySelector('#kx-no').onclick=home;
+      m.querySelector('#kx-yes').onclick=async function(){ this.disabled=true; this.textContent='Siliniyor…'; try{ await _konuDestroy(rid,label); end('destroy'); }catch(e){ home(); } };
+    }
+    function setPw(){
+      m.innerHTML='<div class="modal" style="max-width:400px"><div class="modal-header"><span class="modal-title">🔐 Şifre belirle</span></div>'
+       +'<p style="font-size:.82rem;color:var(--txt2);margin-bottom:.6rem">Bu konuyu yeniden açarken bu şifre sorulacak. Şifreyi unutursan içeriğe ancak "Her şeyi yok et" ile sıfırlayabilirsin.</p>'
+       +'<div class="form-group"><label>Şifre</label><input type="password" id="kx-p1"></div><div class="form-group"><label>Tekrar</label><input type="password" id="kx-p2"></div>'
+       +'<button class="btn btn-primary" id="kx-save" style="width:100%">🔐 Şifrele ve çık</button><button class="btn btn-secondary" id="kx-back" style="width:100%;margin-top:.4rem">Geri</button></div>';
+      m.querySelector('#kx-back').onclick=home;
+      m.querySelector('#kx-save').onclick=function(){
+        const a=m.querySelector('#kx-p1').value,b=m.querySelector('#kx-p2').value;
+        if(!a){ toast('Şifre boş olamaz','error'); return; } if(a!==b){ toast('Şifreler eşleşmiyor','error'); return; }
+        try{ localStorage.setItem(_tlKey(label),simpleHash(a)); }catch(e){}
+        _konuLockLocal(rid,label); toast('🔐 '+label+' konusu şifrelendi','success'); end('lock');
+      };
+      setTimeout(function(){ const i=m.querySelector('#kx-p1'); if(i) i.focus(); },80);
+    }
+    function end(r){ m.classList.remove('show'); m.style.display='none'; resolve(r); }
+    home(); m.classList.add('show'); m.style.display='flex';
+  });
+}
+async function _konuExit(mode){
+  const rm=S.currentRoom; if(!rm) return 'none';
+  const l=_konuAktif(rm.id); if(!l||_KONU_HASSAS.indexOf(l)<0) return 'none';
+  const a=_activePokeTopics[rm.id];
+  const r=await _konuExitFlow(l,a&&a.emoji,mode);
+  if(r==='lock') _konuOlayYaz(rm.id,l,'lock');
+  return r;
+}
 
 function simpleHash(str){
   // Simple deterministic hash for local password storage
@@ -9586,27 +9741,10 @@ function _psNormalBtn(){
 
 // "Normal sohbete dön": konu temasıyla birlikte öneri/cümle kalıntılarını da temizle
 
-// "Normal sohbete dön": konu açıldığından beri yazılan mesajları (şifreli olsun olmasın) iki taraftan siler, sonra temizler
+// "Normal sohbete dön": önce konudan çıkış seçeneği (yok et / şifrele)
 async function _normalBack(){
-  const rm=S.currentRoom; if(!rm) return;
-  const act=_activePokeTopics[rm.id]; const hasT=!!(act&&act.t); const since=new Date(hasT?act.t:Date.now()).toISOString();
-  let ids=[];
-  try{ if(!hasT) throw new Error('konu zamanı yok');   // konunun ne zaman açıldığı bilinmiyorsa HİÇBİR mesaj silinmez
-    const isAdm=!!(S.profile&&S.profile.yonetici);
-    let q=sb.from('mesajlar').select('id,gonderen_id').eq('oda_id',rm.id).eq('silindi',false).gte('olusturma_tarihi',since).limit(2000);
-    const {data}=await q; ids=(data||[]).filter(function(x){ return isAdm||x.gonderen_id===S.user.id; }).map(function(x){ return x.id; });
-  }catch(e){}
-  const whenTxt=new Date(since).toLocaleString('tr-TR');
-  if(ids.length){
-    if(!confirm('🗑 '+ids.length+' mesaj iki taraftan SİLİNECEK ('+whenTxt+' tarihinden beri). Geri alınamaz.\n\nDevam edilsin mi?\n\nİptal = mesajlar kalır, yalnızca normal sohbete dönülür.')){ _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success'); return; }
-    let ok=0;
-    for(let i=0;i<ids.length;i+=100){ const part=ids.slice(i,i+100); const {error}=await sb.from('mesajlar').update({silindi:true}).in('id',part); if(!error) ok+=part.length; }
-    const set=new Set(ids);
-    document.querySelectorAll('[data-msg-id]').forEach(function(w){ if(set.has(w.getAttribute('data-msg-id'))) w.remove(); });
-    S.messages=(S.messages||[]).filter(function(x){ return !set.has(x.id); });
-    try{ _bcMsg(rm.id,null); }catch(e){}
-    toast('🗑 '+ok+' mesaj silindi','success');
-  }
+  const r=await _konuExit('back');
+  if(r==='cancel') return;
   _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success');
 }
 function _normalReset(){
