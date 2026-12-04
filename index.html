@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205d">
+<meta name="sh-build" content="20261205e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1214,6 +1214,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
       <h2>SohbetHane</h2>
       <button id="davet-invite-btn" title="Davet linkini paylaş" onclick="toggleInviteLinkPopup()">🔗</button>
       <button class="icon-btn" id="notif-btn" title="Bildirimler" onclick="openNotifs()" style="position:relative">🔔<span id="notif-badge" style="display:none;position:absolute;top:-2px;right:-2px;background:#ff4d6d;color:#fff;border-radius:999px;font-size:.62rem;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 3px"></span></button>
+      <button class="icon-btn" id="gizli-quick-btn" style="display:none" onclick="toggleGizliQuick()">🟢</button>
       <button class="icon-btn" title="Yeni sohbet" onclick="openModal('new-room-modal')">✏️</button>
       <button class="icon-btn" title="Davet" onclick="openModal('invite-modal')">✉️</button>
       <button class="icon-btn" title="Ayarlar" onclick="openModal('settings-modal');populateSettingsProfile()">⚙️</button>
@@ -1715,8 +1716,8 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
     <div class="form-group"><label>🌐 Web sitesi</label><input id="settings-website" placeholder="https://..." autocomplete="off"></div>
     <button class="btn btn-primary" onclick="saveProfile()">Kaydet</button>
     <hr style="margin:1rem 0;border-color:var(--brd)">
-    <!-- GİZLİ MOD -->
-    <div style="background:var(--bg2);border:1px solid var(--brd);border-radius:10px;padding:.7rem .85rem;margin-bottom:.8rem">
+    <!-- GİZLİ MOD (şimdilik yalnızca yönetici) -->
+    <div id="gizli-mod-wrap" style="display:none;background:var(--bg2);border:1px solid var(--brd);border-radius:10px;padding:.7rem .85rem;margin-bottom:.8rem">
       <div style="font-size:.78rem;color:var(--txt2);margin-bottom:.5rem;font-weight:600">🔒 Gizlilik</div>
       <div style="display:flex;align-items:center;justify-content:space-between">
         <div>
@@ -3689,7 +3690,7 @@ async function galSend(i){
   }catch(e){ toast('Gönderilemedi: '+(e.message||e),'error'); }
 }
 function _medyaButtons(){
-  galProbe();
+  galProbe(); try{ _gizliBtnUI(); if(!(S.profile&&S.profile.yonetici)&&localStorage.getItem('sh_gizli_mod')){ localStorage.removeItem('sh_gizli_mod'); sb.from('profiller').update({aktif_gizli:false}).eq('id',S.user.id).then(()=>{}); } }catch(e){}
   const on=!!(S.profile&&S.profile.yonetici);
   ['medya-btn','medya-ai-btn','kalip-btn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=on?'':'none'; });
 }
@@ -7324,9 +7325,10 @@ function fmtAgo(isoDate){
   return new Date(isoDate).toLocaleDateString(_UI_LANG==='tr'?'tr-TR':_UI_LANG);
 }
 
+function _gizliOn(){ try{ return !!(S.profile&&S.profile.yonetici)&&localStorage.getItem('sh_gizli_mod')==='1'; }catch(e){ return false; } }
 function startGlobalPresence(){
   if(_presenceChannel) return;
-  const isGizli=localStorage.getItem('sh_gizli_mod')==='1';
+  const isGizli=_gizliOn();
   _presenceChannel=sb.channel('presence:global',{config:{presence:{key:S.user.id}}});
   _presenceChannel
     .on('presence',{event:'sync'},()=>{
@@ -7369,7 +7371,7 @@ function startGlobalPresence(){
 
 async function updateSonAktif(){
   if(!S.user||!_presenceChannel) return;
-  const isGizli=localStorage.getItem('sh_gizli_mod')==='1';
+  const isGizli=_gizliOn();
   const now=new Date().toISOString();
   _presenceChannel.track({gizli:isGizli,son_aktif:now}).catch(()=>{});
   // Also update DB (ignore error if column doesn't exist)
@@ -7438,11 +7440,19 @@ function updateChatHeaderPresence(otherUserId){
 }
 
 function setGizliMod(val){
+  if(!(S.profile&&S.profile.yonetici)){ val=false; }
   if(val) localStorage.setItem('sh_gizli_mod','1');
   else localStorage.removeItem('sh_gizli_mod');
   if(_presenceChannel) _presenceChannel.track({gizli:val,son_aktif:new Date().toISOString()}).catch(()=>{});
   try{ sb.from('profiller').update({aktif_gizli:!!val}).eq('id',S.user.id).then(()=>{}).catch(()=>{}); }catch(e){}
   toast(val?'Gizli mod açık — diğerleri seni göremez 👻':'Gizli mod kapatıldı — çevrimiçi görünüyorsun','info');
+  try{ _gizliBtnUI(); }catch(e){}
+}
+function toggleGizliQuick(){ setGizliMod(localStorage.getItem('sh_gizli_mod')!=='1'); const c=document.getElementById('gizli-mod-chk'); if(c) c.checked=localStorage.getItem('sh_gizli_mod')==='1'; }
+function _gizliBtnUI(){
+  const on=!!(S.profile&&S.profile.yonetici); const b=document.getElementById('gizli-quick-btn'); const w=document.getElementById('gizli-mod-wrap');
+  if(w) w.style.display=on?'':'none';
+  if(b){ b.style.display=on?'':'none'; const g=localStorage.getItem('sh_gizli_mod')==='1'; b.textContent=g?'👻':'🟢'; b.title=g?'Pasifsin (gizli) — aktif olmak için tıkla':'Aktifsin (çevrimiçi) — pasif olmak için tıkla'; b.style.opacity=g?'.7':'1'; }
 }
 
 async function loadAdminAktif(){
