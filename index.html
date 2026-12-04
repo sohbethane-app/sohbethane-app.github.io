@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205f">
+<meta name="sh-build" content="20261205g">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -8080,7 +8080,7 @@ Object.keys(POKE_TOPIC_EMOJIS).forEach(function(k){POKE_TOPIC_EMOJIS[k]=Array.fr
 let _pokeSelectedTopic=null, _pokeSelectedEmoji=null;
 let _activePokeTopics={};
 try{ const saved=localStorage.getItem('sh_poke_active_topics'); if(saved) _activePokeTopics=JSON.parse(saved); }catch(e){}
-function _saveActivePokeTopics(){ try{ localStorage.setItem('sh_poke_active_topics',JSON.stringify(_activePokeTopics)); }catch(e){} }
+function _saveActivePokeTopics(){ try{ Object.keys(_activePokeTopics).forEach(function(k){ const a=_activePokeTopics[k]; if(a&&!a.t) a.t=Date.now(); }); }catch(e){} try{ localStorage.setItem('sh_poke_active_topics',JSON.stringify(_activePokeTopics)); }catch(e){} }
 function updatePokeQuickBtn(){
   const btn=document.getElementById('poke-quick-btn');
   if(!btn) return;
@@ -9580,11 +9580,35 @@ function _psNormalBtn(){
   let b=document.getElementById('normal-back');
   if(!label||PS_FX_TOPICS.indexOf(label)<0){ if(b) b.remove(); return; }
   const ca=document.getElementById('chat-area'); if(!ca) return;
-  if(!b){ b=document.createElement('button'); b.id='normal-back'; b.type='button'; b.onclick=function(){ _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success'); }; ca.appendChild(b); }
+  if(!b){ b=document.createElement('button'); b.id='normal-back'; b.type='button'; b.onclick=function(){ _normalBack(); }; ca.appendChild(b); }
   b.textContent='↩ '+_tUI('Normal sohbete dön');
 }
 
 // "Normal sohbete dön": konu temasıyla birlikte öneri/cümle kalıntılarını da temizle
+
+// "Normal sohbete dön": konu açıldığından beri yazılan mesajları (şifreli olsun olmasın) iki taraftan siler, sonra temizler
+async function _normalBack(){
+  const rm=S.currentRoom; if(!rm) return;
+  const act=_activePokeTopics[rm.id]; const since=new Date((act&&act.t)||(Date.now()-12*3600*1000)).toISOString();
+  let ids=[];
+  try{
+    const isAdm=!!(S.profile&&S.profile.yonetici);
+    let q=sb.from('mesajlar').select('id,gonderen_id').eq('oda_id',rm.id).eq('silindi',false).gte('olusturma_tarihi',since).limit(2000);
+    const {data}=await q; ids=(data||[]).filter(function(x){ return isAdm||x.gonderen_id===S.user.id; }).map(function(x){ return x.id; });
+  }catch(e){}
+  const whenTxt=new Date(since).toLocaleString('tr-TR');
+  if(ids.length){
+    if(!confirm('🗑 '+ids.length+' mesaj iki taraftan SİLİNECEK ('+whenTxt+' tarihinden beri). Geri alınamaz.\n\nDevam edilsin mi?\n\nİptal = mesajlar kalır, yalnızca normal sohbete dönülür.')){ _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success'); return; }
+    let ok=0;
+    for(let i=0;i<ids.length;i+=100){ const part=ids.slice(i,i+100); const {error}=await sb.from('mesajlar').update({silindi:true}).in('id',part); if(!error) ok+=part.length; }
+    const set=new Set(ids);
+    document.querySelectorAll('[data-msg-id]').forEach(function(w){ if(set.has(w.getAttribute('data-msg-id'))) w.remove(); });
+    S.messages=(S.messages||[]).filter(function(x){ return !set.has(x.id); });
+    try{ _bcMsg(rm.id,null); }catch(e){}
+    toast('🗑 '+ok+' mesaj silindi','success');
+  }
+  _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success');
+}
 function _normalReset(){
   try{
     _psPreviewTopic=null; _psPick=null;
