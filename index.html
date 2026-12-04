@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261204b">
+<meta name="sh-build" content="20261204c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4887,6 +4887,8 @@ async function sendTextMessage(text, overrideRoom){
   const room = overrideRoom||S.currentRoom;
   if(!room) return;
   const isMuted = S.muteList.length>0;
+  let _pend=null;
+  try{ if(S.currentRoom?.id===room.id){ const c=document.getElementById('messages'); if(c){ _pend=document.createElement('div'); _pend.style.cssText='align-self:flex-end;max-width:75%;margin:.3rem .8rem;padding:.5rem .8rem;border-radius:14px;background:var(--acc,#a21caf);color:#fff;opacity:.55;font-size:.9rem;white-space:pre-wrap;word-break:break-word;margin-left:auto'; _pend.textContent=text+' ⏳'; c.appendChild(_pend); c.scrollTop=c.scrollHeight; } } }catch(_){}
   try{
     let sendText=text;
     let row={oda_id:room.id, gonderen_id:S.user.id, mesaj_tipi:'metin'};
@@ -4900,12 +4902,9 @@ async function sendTextMessage(text, overrideRoom){
         sb.from('engellemeler').select('id').eq('engelleyen_id',op.id).eq('engellenen_id',S.user.id).maybeSingle(),
         sb.from('sessize_almalar').select('id').eq('sessizleyen_id',op.id).eq('sessizdeki_id',S.user.id).maybeSingle()]);
       const _tgtLang = (op?.dil_secildi && op.dil) ? op.dil : _targetLang;
-      if(_autoSendTranslate && _myLang && _tgtLang && _myLang !== _tgtLang){
-        try{
-          const translated = await myMemoryTranslate(text, 'autodetect', _tgtLang);
-          if(translated && translated !== text) sendText = translated;
-        }catch(te){ /* silently ignore translation errors */ }
-      }
+      // Çeviri arka planda başlasın; anahtar hazırlığı bununla paralel yürüsün
+      const _trP=(_autoSendTranslate && _myLang && _tgtLang && _myLang !== _tgtLang)
+        ? myMemoryTranslate(text, 'autodetect', _tgtLang).catch(()=>null) : null;
       if(!op?.acik_anahtar) throw new Error('Karşı taraf henüz şifreleme anahtarını oluşturmamış.');
       const ephPair=await generateKeyPair();
       const ephPubJwk=await exportPublicJwk(ephPair.publicKey);
@@ -4913,6 +4912,7 @@ async function sendTextMessage(text, overrideRoom){
       const sendPub=await importPublicJwk(S.profile.acik_anahtar);
       const recipKey=await deriveSharedKey(ephPair.privateKey,recipPub);
       const sendKey=await deriveSharedKey(ephPair.privateKey,sendPub);
+      if(_trP){ const translated=await _trP; if(translated && translated !== text) sendText = translated; }
       const {enc:ea,iv:ia}=await aesEncrypt(recipKey,sendText);
       const {enc:es,iv:is}=await aesEncrypt(sendKey,sendText);
       const [{data:bl},{data:ml}]=await _guard;
@@ -4945,7 +4945,7 @@ async function sendTextMessage(text, overrideRoom){
   } catch(e){
     const msg = e?.message || e?.details || (typeof e==='string'?e:'Mesaj gönderilemedi');
     throw new Error(msg);
-  }
+  } finally { try{ if(_pend) _pend.remove(); }catch(_){} }
 }
 let _enterToSend = true;
 function setEnterToSend(val){
