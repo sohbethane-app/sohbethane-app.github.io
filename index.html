@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261204a">
+<meta name="sh-build" content="20261204b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3247,7 +3247,13 @@ function closeChat(){
   document.querySelectorAll('.room-item.active').forEach(e=>e.classList.remove('active'));
   if(window.innerWidth<=768) showSidebar();
 }
-document.addEventListener('keydown',e=>{
+// Kenar çubuğunun boş alanına tıklayınca açık sohbetten çık
+document.addEventListener('click',e=>{
+  const sb=document.getElementById('sidebar'); if(!sb||!S.currentRoom) return;
+  const t=e.target; if(!sb.contains(t)) return;
+  if(t===sb||t.id==='room-list'||t.id==='room-section-info'||t.id==='user-search-results') closeChat();
+});
+document.addEventListener('keydown',e=>{document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!S.currentRoom) return;
   if(document.querySelector('.modal-overlay.show,.modal.show,.lightbox.show,[id$="-modal"][style*="flex"],#my-lightbox.open')) return;
   const t=e.target; if(t&&/INPUT|TEXTAREA/.test(t.tagName)&&t.value) { t.blur(); return; }
