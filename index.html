@@ -3253,7 +3253,7 @@ document.addEventListener('click',e=>{
   const t=e.target; if(!sb.contains(t)) return;
   if(t===sb||t.id==='room-list'||t.id==='room-section-info'||t.id==='user-search-results') closeChat();
 });
-document.addEventListener('keydown',e=>{document.addEventListener('keydown',e=>{
+document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!S.currentRoom) return;
   if(document.querySelector('.modal-overlay.show,.modal.show,.lightbox.show,[id$="-modal"][style*="flex"],#my-lightbox.open')) return;
   const t=e.target; if(t&&/INPUT|TEXTAREA/.test(t.tagName)&&t.value) { t.blur(); return; }
