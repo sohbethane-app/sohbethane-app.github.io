@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261202p">
+<meta name="sh-build" content="20261204a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1922,7 +1922,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 const UI_LANGS=[['tr','Türkçe'],['en','English'],['id','Bahasa Indonesia'],['ar','العربية'],['de','Deutsch'],['fr','Français'],['es','Español'],['ru','Русский'],['zh','中文'],['ja','日本語'],['ko','한국어'],['pt','Português'],['am','አማርኛ'],['om','Afaan Oromoo'],['ti','ትግርኛ']];
 const UI_LANG_CODES=UI_LANGS.map(x=>x[0]);
 function _uiLangStored(){try{const v=localStorage.getItem('sh_ui_lang');return UI_LANG_CODES.includes(v)?v:null;}catch(e){return null;}}
-let _UI_LANG=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q==='reset'){try{localStorage.removeItem('sh_ui_lang');}catch(e){}}else if(q&&UI_LANG_CODES.includes(q)){return q;}}catch(e){}const st=_uiLangStored();if(st)return st;const list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];for(const x of list){const l=String(x).toLowerCase().split('-')[0];if(UI_LANG_CODES.includes(l))return l;}return 'en';})();
+let _UI_LANG=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q==='reset'){try{localStorage.removeItem('sh_ui_lang');}catch(e){}}else if(q&&UI_LANG_CODES.includes(q)){return q;}}catch(e){}const st=_uiLangStored();if(st)return st;const list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];try{const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone||'');const idTz=/^Asia\/(Jakarta|Makassar|Pontianak|Jayapura)$/.test(tz);const idReg=list.some(x=>/[-_]id$/i.test(String(x)));const first=String(list[0]||'').toLowerCase().split(/[-_]/)[0];if((idTz||idReg)&&(first==='en'||first==='in'||first==='id'||!UI_LANG_CODES.includes(first)))return 'id';}catch(e){}for(const x of list){let l=String(x).toLowerCase().split(/[-_]/)[0];if(l==='in')l='id';if(UI_LANG_CODES.includes(l))return l;}return 'en';})();
 const I18N={
 tr:{
   'auth.tagline1':'Mesajlarınız yalnızca size aittir.',
@@ -2471,9 +2471,9 @@ function _i18nCapture(){
 }
 async function _i18nLoadDict(lang){
   if(lang==='tr'||_UI_DICT[lang])return;
-  try{const r=await fetch('i18n/'+lang+'.json?v='+_I18N_VER);_UI_DICT[lang]=r.ok?await r.json():{};
+  try{const r=await fetch('i18n/'+lang+'.json?v='+_I18N_VER);if(!r.ok)throw new Error('i18n '+r.status);_UI_DICT[lang]=await r.json();
     if(lang==='am'||lang==='om'||lang==='ti'){ try{ const e=await fetch('i18n/en.json?v='+_I18N_VER); const ed=e.ok?await e.json():{}; _UI_DICT[lang]=Object.assign({},ed,_UI_DICT[lang]); }catch(x){} }}
-  catch(e){_UI_DICT[lang]={};}
+  catch(e){console.warn('dil dosyası yüklenemedi',lang,e);}
 }
 function _i18nApply(){
   _i18nCapture();
@@ -8523,7 +8523,7 @@ initEnterToSend();
 // TRANSLATION (MyMemory free API)
 // ============================================================
 function detectBrowserLang(){
-  const raw = (navigator.language||navigator.userLanguage||'tr').toLowerCase().split('-')[0];
+  let raw = (navigator.language||navigator.userLanguage||'tr').toLowerCase().split('-')[0]; if(raw==='in') raw='id'; try{ if(typeof _UI_LANG!=='undefined'&&_UI_LANG==='id'&&raw==='en') raw='id'; }catch(e){}
   return LANGS.find(l=>l.code===raw)?.code || 'tr';
 }
 function langInfo(code){ return LANGS.find(l=>l.code===code)||{code,name:code,flag:'🌐'}; }
@@ -8610,6 +8610,7 @@ function initTranslation(){
     _autoSendTranslate = true;
   }
   if(S.profile?.dil_secildi && S.profile.dil) _myLang = S.profile.dil;
+  try{ if(S.profile?.dil_secildi && S.profile.dil && !_uiLangStored() && S.profile.dil!==_UI_LANG && UI_LANG_CODES.includes(S.profile.dil)) _setUiLang(S.profile.dil,false); }catch(e){}
   // Populate selects
   populateLangSelects();
   updateLangBar();
