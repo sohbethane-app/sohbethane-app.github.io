@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205j">
+<meta name="sh-build" content="20261205k">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -5424,9 +5424,9 @@ function showMsgMenu(e,m){
   items.push({label:'☑ Seç (toplu sil)',fn:()=>selStart(m.id)});
   if(own||isAdmin){
     if(own&&!m.silindi) items.push({label:'✏️ Düzenle',fn:()=>editMessage(m)});
-    if(!m.silindi) items.push({label:own?'↩️ Geri çek (herkesten sil)':'🗑 Herkesten sil',fn:()=>deleteMessage(m)});
+    if(!m.silindi) items.push({label:own?'↩️ Tek mesajı herkesten sil (geri çek)':'🗑 Tek mesajı herkesten sil',fn:()=>deleteMessage(m)});
   }
-  if(!m.silindi) items.push({label:'🗑 Benden sil',fn:()=>hideMessageForMe(m)});
+  if(!m.silindi) items.push({label:'🗑 Tek mesajı benden sil',fn:()=>hideMessageForMe(m)});
   if(isAdmin&&m.bek_onay){
     items.push({label:'✅ Onayla',fn:()=>approveMessage(m)});
     items.push({label:'❌ Reddet',fn:()=>rejectMessage(m)});
@@ -5530,7 +5530,7 @@ function selStart(firstId){
 function selToggle(id){ if(!_sel||!id) return; if(_sel.has(id)) _sel.delete(id); else _sel.add(id); const w=document.getElementById('msg_'+id); if(w) w.classList.toggle('sel-on',_sel.has(id)); selBar(); }
 function selBar(){
   const bar=document.getElementById('sel-bar'); if(!bar||!_sel) return; const n=_sel.size;
-  bar.innerHTML='<b style="font-size:.85rem">'+n+' seçili</b><button class="btn btn-secondary btn-sm" onclick="selAll()">Tümünü seç</button><button class="btn btn-secondary btn-sm" onclick="selDel(false)"'+(n?'':' disabled')+'>🗑 Benden sil</button><button class="btn btn-sm" style="background:#da3633;color:#fff" onclick="selDel(true)"'+(n?'':' disabled')+'>🗑 Herkesten sil</button><button class="btn btn-secondary btn-sm" onclick="selEnd()">✕ Vazgeç</button>';
+  bar.innerHTML='<b style="font-size:.85rem">'+n+' seçili</b><button class="btn btn-secondary btn-sm" onclick="selAll()">Tümünü seç</button><button class="btn btn-secondary btn-sm" onclick="selDel(false)"'+(n?'':' disabled')+'>🗑 Seçilenleri benden sil</button><button class="btn btn-sm" style="background:#da3633;color:#fff" onclick="selDel(true)"'+(n?'':' disabled')+'>🗑 Seçilenleri herkesten sil</button><button class="btn btn-secondary btn-sm" onclick="selEnd()">✕ Vazgeç</button>';
 }
 function selAll(){ document.querySelectorAll('#messages .msg-wrap').forEach(function(w){ if(w.dataset.msgId){ _sel.add(w.dataset.msgId); w.classList.add('sel-on'); } }); selBar(); }
 function selEnd(){
