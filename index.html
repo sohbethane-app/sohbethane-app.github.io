@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205e">
+<meta name="sh-build" content="20261205f">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -9580,8 +9580,25 @@ function _psNormalBtn(){
   let b=document.getElementById('normal-back');
   if(!label||PS_FX_TOPICS.indexOf(label)<0){ if(b) b.remove(); return; }
   const ca=document.getElementById('chat-area'); if(!ca) return;
-  if(!b){ b=document.createElement('button'); b.id='normal-back'; b.type='button'; b.onclick=function(){ _psPreviewTopic=null; clearRoomTopic(); try{_psRefreshStarters(true);}catch(e){} toast('💬 '+_tUI('Normal sohbete dönüldü'),'success'); }; ca.appendChild(b); }
+  if(!b){ b=document.createElement('button'); b.id='normal-back'; b.type='button'; b.onclick=function(){ _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success'); }; ca.appendChild(b); }
   b.textContent='↩ '+_tUI('Normal sohbete dön');
+}
+
+// "Normal sohbete dön": konu temasıyla birlikte öneri/cümle kalıntılarını da temizle
+function _normalReset(){
+  try{
+    _psPreviewTopic=null; _psPick=null;
+    const rid=S.currentRoom&&S.currentRoom.id;
+    const inp=document.getElementById('chat-input');
+    if(inp&&_psPending&&inp.value===_psPending.v){ inp.value=''; try{autoResize(inp);}catch(e){} }   // başlatıcıdan gelen yazıyı temizle
+    _psPending=null;
+    if(rid){ if(_psUsed[rid]) _psUsed[rid].clear(); try{ delete S._kalipStage[rid]; }catch(e){} delete _activePokeTopics[rid]; _saveActivePokeTopics(); }
+    try{ _kalipForce=''; _kalipUsed={}; }catch(e){}
+    ['ps-all-overlay','kalip-box','ai-inline','my-pick'].forEach(function(id){ const e=document.getElementById(id); if(e){ if(id==='ps-all-overlay') e.remove(); else { e.style.display='none'; if(id!=='my-pick') e.innerHTML=''; } } });
+    clearRoomTopic();
+    try{ _psRefreshStarters(true); }catch(e){}
+    try{ _lockBtnUpdate(); }catch(e){}
+  }catch(e){ console.warn('normal reset',e); }
 }
 function applyRoomTopicTheme(roomId){
   const ca=document.getElementById('chat-area'); if(!ca) return;
