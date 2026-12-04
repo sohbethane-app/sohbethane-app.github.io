@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261204d">
+<meta name="sh-build" content="20261204e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -7011,7 +7011,11 @@ async function toggleComments(postId,btn){
   if(!box) return;
   const opening=!box.classList.contains('open');
   box.classList.toggle('open',opening);
-  if(opening) loadComments(postId);
+  if(opening){
+    try{ box.style.display='block'; }catch(_){}
+    try{ box.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(_){}
+    loadComments(postId).then(()=>{ try{ box.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(_){} }).catch(e=>{ const l=document.getElementById('comment-list-'+postId); if(l) l.innerHTML='<div style="padding:.5rem;font-size:.8rem;color:#f85149">Yorumlar yüklenemedi: '+escHtml(e.message||e)+'</div>'; });
+  } else { try{ box.style.display=''; }catch(_){} }
 }
 
 async function loadComments(postId){
@@ -7027,6 +7031,7 @@ async function loadComments(postId){
   const ordered=[];
   tops.forEach(t=>{ ordered.push([t,false]); comments.filter(c=>c.ust_id===t.id).forEach(r=>ordered.push([r,true])); });
   for(const [c,isReply] of ordered){
+   try{
     const p=await getProfile(c.kullanici_id);
     const name=p?.goruntu_adi||p?.kullanici_adi||'?';
     const canDel=c.kullanici_id===S.user?.id||S.profile?.yonetici;
@@ -7038,6 +7043,7 @@ async function loadComments(postId){
     list.appendChild(item);
     rxLoad('c',c.id);
     autoTrNode(item.querySelector('.comment-text'),item.querySelector('#ctr-'+c.id));
+   }catch(e){ console.warn('yorum çizilemedi',e); }
   }
 }
 const _cReply={};
