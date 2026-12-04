@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205c">
+<meta name="sh-build" content="20261205d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -8896,7 +8896,7 @@ async function _llmTranslate(text,to){
   const key=to+'|'+text; if(_llmMemo.has(key)) return _llmMemo.get(key);
   let ctx=''; try{ const ms=(S.messages||[]).filter(function(m){ return m&&m._text&&m._text!==text&&m.mesaj_tipi!=='dosya'; }).slice(-3); ctx=ms.map(function(m){ return (m.gonderen_id===S.user.id?'Me: ':'Other: ')+String(m._text).slice(0,160); }).join('\n'); }catch(e){}
   try{
-    const res=await Promise.race([sb.functions.invoke('ceviri',{body:{text:text,to:to,ctx:ctx}}),new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('zaman aşımı')); },10000); })]);
+    const res=await Promise.race([sb.functions.invoke('ceviri',{body:{text:text,to:to,ctx:ctx,grok:!!window._uncNow}}),new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('zaman aşımı')); },10000); })]);
     const d=res&&res.data;
     if(d&&d.ok&&d.text){ _llmMemo.set(key,d.text); if(_llmMemo.size>300) _llmMemo.delete(_llmMemo.keys().next().value); return d.text; }
     if(d&&/anahtar yok|kredi|bakiye/i.test(String(d.error||''))) _llmDownUntil=Date.now()+5*60000;
