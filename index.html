@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205l">
+<meta name="sh-build" content="20261205m">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -5146,6 +5146,7 @@ function subscribeRooms(){
     const bcCh=sb.channel('room_bc_'+room.id)
       .on('broadcast',{event:'typing'},({payload})=>{ if(payload&&payload.uid!==S.user.id) _roomTyping(room.id,payload.name||'Biri'); })
       .on('broadcast',{event:'unc'},({payload})=>{ _uncOnPeer(room.id,payload); })
+      .on('broadcast',{event:'sohbet_sifir'},({payload})=>{ try{ if(payload&&payload.from!==S.user.id){ _sohbetSifirLocal(payload.oda_id); toast('☠️ Karşı taraf sohbeti ilk günden herkesten sildi','info'); } }catch(e){} })
       .on('broadcast',{event:'konu_cikis'},({payload})=>{ try{ if(payload&&payload.from!==S.user.id) _konuPeerExit(payload.oda_id,payload.konu,payload.islem); }catch(e){} })
       .on('broadcast',{event:'msg'},async({payload})=>{
         const{from,oda_id,msg_id,dev}=payload||{};
@@ -5561,13 +5562,69 @@ async function selDel(everyone){
   try{ if(everyone) _bcMsg(S.currentRoom.id,null); }catch(e){}
   toast('🗑 '+ok+' mesaj silindi','success'); selEnd();
 }
+
+// ===== Sohbeti ilk günden herkesten tamamen sil =====
+function sohbetSifirlaAc(){
+  const room=S.currentRoom; if(!room) return;
+  let m=document.getElementById('sifirla-modal');
+  if(!m){ m=document.createElement('div'); m.id='sifirla-modal'; m.className='modal-overlay'; document.body.appendChild(m); }
+  const nm=escHtml(room._otherName||room.isim||'Bu sohbet');
+  m.innerHTML='<div class="modal" style="max-width:430px;border:2px solid #da3633"><div class="modal-header"><span class="modal-title" style="color:#ff6b6b">☠️ SOHBET TAMAMEN SİLİNECEK</span><button class="modal-close" id="sf-x">✕</button></div>'
+   +'<div style="font-size:.85rem;line-height:1.6;background:rgba(218,54,51,.12);border:1px solid rgba(218,54,51,.5);border-radius:10px;padding:.7rem .8rem;margin-bottom:.8rem">'
+   +'<b>'+nm+'</b> sohbetinin <b>ilk günden bugüne HER ŞEYİ</b> silinecek: tüm mesajlar, fotoğraflar, videolar, sesler, dosyalar ve konu içerikleri.<br><br>'
+   +'• <b>HERKESTEN silinir.</b> Karşı tarafta da hiçbir şey kalmaz.<br>'
+   +'• <b>ASLA geri alınamaz.</b> Yedeği yoktur, kimse geri getiremez.<br>'
+   +'• Mesajlar <b>uçtan uca şifreli</b> olduğu için, silindikten sonra <b>hiçbir şekilde ulaşılamaz</b>; ne sen, ne karşı taraf, ne de yönetici içeriği görebilir.</div>'
+   +'<label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.82rem;margin-bottom:.6rem"><input type="checkbox" id="sf-chk" style="margin-top:.2rem"> Yukarıdakileri okudum; her şeyin kalıcı olarak silineceğini anlıyorum.</label>'
+   +'<div class="form-group"><label>Onaylamak için <b>SİL</b> yaz</label><input id="sf-txt" autocomplete="off" placeholder="SİL"></div>'
+   +'<button class="btn" id="sf-go" disabled style="width:100%;background:#da3633;color:#fff;opacity:.5">☠️ Her şeyi kalıcı olarak sil</button>'
+   +'<button class="btn btn-secondary" id="sf-no" style="width:100%;margin-top:.4rem">Vazgeç</button></div>';
+  m.classList.add('show'); m.style.display='flex';
+  const chk=m.querySelector('#sf-chk'), txt=m.querySelector('#sf-txt'), go=m.querySelector('#sf-go');
+  const upd=function(){ const ok=chk.checked&&txt.value.trim().toLocaleUpperCase('tr-TR')==='SİL'; go.disabled=!ok; go.style.opacity=ok?1:.5; };
+  chk.onchange=upd; txt.oninput=upd;
+  const close=function(){ m.classList.remove('show'); m.style.display='none'; };
+  m.querySelector('#sf-x').onclick=m.querySelector('#sf-no').onclick=close;
+  go.onclick=async function(){ go.disabled=true; go.textContent='Siliniyor…'; const r=await sohbetSifirla(room); close(); };
+}
+async function sohbetSifirla(room){
+  const rid=room.id;
+  try{
+    try{
+      const {data:fm}=await sb.from('mesajlar').select('dosya_url').eq('oda_id',rid).not('dosya_url','is',null).limit(5000);
+      const paths=(fm||[]).map(function(x){ const mm=(x.dosya_url||'').match(/\/object\/(?:public|authenticated)\/dosyalar\/([^?]+)/); return mm?decodeURIComponent(mm[1]):null; }).filter(Boolean);
+      for(let i=0;i<paths.length;i+=100) await sb.storage.from('dosyalar').remove(paths.slice(i,i+100));
+    }catch(e){}
+    const {data,error}=await sb.rpc('sohbet_sifirla',{p_oda:rid});
+    if(error) throw error;
+    if(data&&data.sonuc==='herkes_temizlendi'){
+      _sohbetSifirLocal(rid);
+      try{ const ch=S.bcChannels&&S.bcChannels[rid]; if(ch) ch.send({type:'broadcast',event:'sohbet_sifir',payload:{oda_id:rid,from:S.user.id}}); }catch(e){}
+      toast('☠️ Sohbet ilk günden herkesten silindi ('+(data.silinen||0)+' mesaj)','success');
+    } else {
+      _sohbetSifirLocal(rid);
+      toast('Bu sohbeti herkesten silme yetkin yok; yalnızca senden temizlendi','info');
+    }
+  }catch(e){ toast('Silinemedi: '+(e.message||e),'error'); }
+}
+function _sohbetSifirLocal(rid){
+  try{
+    S.messages=[]; if(S.currentRoom&&S.currentRoom.id===rid){ renderMessages([]); try{ _normalReset(); }catch(e){} }
+    const pre='topic_lock2_'+((S.user&&S.user.id)||'x')+'_'+rid+'_';
+    Object.keys(localStorage).forEach(function(k){ if(k.indexOf(pre)===0) localStorage.removeItem(k); });
+    Object.keys(_tlOpen).forEach(function(k){ if(k.indexOf(rid+'|')===0) delete _tlOpen[k]; });
+    delete _activePokeTopics[rid]; _saveActivePokeTopics();
+    const r=(S.rooms||[]).find(function(x){ return x.id===rid; }); if(r){ r._lastMsg=null; } try{ renderRoomList(S.rooms); }catch(e){}
+  }catch(e){}
+}
 function openClearMenu(e){
   if(!S.currentRoom){ return; }
   const r=e.currentTarget.getBoundingClientRect();
   showContextMenu(r.left,r.bottom+4,[
     {label:'☑ Herkesten (toplu sil)',fn:()=>selStart()},
     {label:'🧹 Geçmişi benden temizle',fn:()=>clearChatHistory(false)},
-    {label:'🧹 Geçmişi herkesten temizle',fn:()=>clearChatHistory(true)}
+    {label:'🧹 Geçmişi herkesten temizle',fn:()=>clearChatHistory(true)},
+    {label:'☠️ Sohbeti ilk günden herkesten sil',fn:()=>sohbetSifirlaAc()}
   ]);
 }
 async function clearChatHistory(everyone){
