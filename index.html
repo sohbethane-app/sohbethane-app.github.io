@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261205m">
+<meta name="sh-build" content="20261206a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4711,7 +4711,7 @@ function appendMessageEl(m, container, lastDate, setDate){
   else if(m.mesaj_tipi==='dosya'){ content=renderFileContent(m); }
   else if(m.mesaj_tipi==='ses'){ content=renderVoiceContent(m); }
   else {
-    const txt = (m._text||'🔒').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    const txt = emoticonToEmoji(m._text||'🔒').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
     content=`<div class="msg-text">${txt}</div>`;
   }
   // Reactions
@@ -9041,7 +9041,15 @@ async function _llmTranslate(text,to){
   }catch(e){ _llmDownUntil=Date.now()+60000; }
   return null;
 }
+
+// Yazı yüzlerini emojiye çevir  :) → 🙂  (yalnızca kelime/boşluk sınırında; bağlantılara dokunmaz)
+const _EMO_MAP={':)':'🙂',':-)':'🙂','(:':'🙂',':(':'🙁',':-(':'🙁',':D':'😀',':-D':'😀','xD':'😆','XD':'😆',':P':'😛',':p':'😛',':-P':'😛',';)':'😉',';-)':'😉',':*':'😘',':-*':'😘','<3':'❤️','</3':'💔',":'(":'😢',':O':'😮',':o':'😮',':-O':'😮',':/':'😕',':-/':'😕',':|':'😐','B)':'😎','8)':'😎','^^':'😊','^_^':'😊','-_-':'😑','>:(':'😠',':3':'😺','O:)':'😇',':$':'😳'};
+const _EMO_RE=new RegExp('(^|[\\s(])('+Object.keys(_EMO_MAP).sort(function(a,b){return b.length-a.length;}).map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|')+')(?=$|[\\s.,!?)])','g');
+function emoticonToEmoji(t){ if(!t||typeof t!=='string') return t; return t.replace(_EMO_RE,function(_,a,b){ return a+(_EMO_MAP[b]||b); }); }
 async function myMemoryTranslate(text, from, to){
+  const _r=await _myMemoryTranslate0(text,from,to); return (typeof _r==='string')?emoticonToEmoji(_r):_r;
+}
+async function _myMemoryTranslate0(text, from, to){
   window._trEngine='';
   if(!text||!to) return text;
   const _unc=_uncTr||_uncHas(text); window._uncNow=_unc;   // argo içeren mesajda sansürsüz otomatik devreye girer
