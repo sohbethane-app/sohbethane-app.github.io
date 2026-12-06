@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261206c">
+<meta name="sh-build" content="20261206d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -353,7 +353,7 @@ a{color:var(--acc2);text-decoration:none}
 .msg-wrap.other .msg-bubble{border-bottom-left-radius:3px}
 .msg-sender{font-size:.72rem;color:#ff6b8a;font-weight:600;margin-bottom:.2rem}
 .msg-text{font-size:.9rem;line-height:1.4;word-break:break-word;white-space:pre-wrap}
-img.aemo{width:1.6em;height:1.6em;vertical-align:-.35em;display:inline-block}img.aemo-big{width:32px;height:32px;display:block;margin:auto}#aemo-row{display:none;padding:.3rem .6rem 0}.aemo-scroll{display:flex;gap:.2rem;overflow-x:auto;padding-bottom:.2rem;scrollbar-width:thin}.aemo-b{flex:0 0 auto;background:none;border:0;padding:.15rem;border-radius:10px;cursor:pointer}.aemo-b:hover{background:rgba(255,255,255,.1)}
+img.aemo{width:1.6em;height:1.6em;vertical-align:-.35em;display:inline-block}img.aemo-big{width:24px;height:24px;display:block;margin:auto}#aemo-row{display:none;padding:.15rem 0 0}.aemo-scroll{display:flex;gap:.2rem;overflow-x:auto;padding-bottom:.2rem;scrollbar-width:thin}.aemo-b{flex:0 0 auto;background:none;border:0;padding:.15rem;border-radius:10px;cursor:pointer}.aemo-b:hover{background:rgba(255,255,255,.1)}
 .msg-text a{color:var(--acc2)}
 .msg-meta{display:flex;align-items:center;gap:.3rem;margin-top:.2rem;justify-content:flex-end}
 .msg-time{font-size:.68rem;color:var(--txt2)}
@@ -1029,6 +1029,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 
 #emoji-quick{display:flex;gap:.15rem;align-items:center;overflow-x:auto;scrollbar-width:none;padding:.25rem 0 .1rem}
 #emoji-quick::-webkit-scrollbar{display:none}
+#emoji-quick button{font-size:1.15rem;padding:.1rem .2rem}#enter-send-hint{display:none}#enter-send-row{padding:.1rem 0 0}
 .eq-btn{background:none;border:0;font-size:1.25rem;cursor:pointer;padding:.15rem .3rem;border-radius:8px;flex:0 0 auto;transition:transform .1s,background .1s}
 .eq-btn:hover{background:var(--bg3);transform:scale(1.2)}
 .eq-plus{font-size:.85rem;background:linear-gradient(135deg,#7c5cff,#c2208f);color:#fff;border-radius:999px;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;margin-left:.2rem}
@@ -1336,8 +1337,8 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
       </div>
-      <div id="aemo-row"></div>
       <div id="emoji-quick"></div>
+      <div id="aemo-row"></div>
       <div id="enter-send-row">
         <label><input type="checkbox" id="enter-send-chk" onchange="setEnterToSend(this.checked)"> Enter'a basınca gönder</label>
         <span id="enter-send-hint" style="color:var(--txt2);font-size:.7rem">(kapalı: Shift+Enter gönderir)</span>
@@ -9076,10 +9077,12 @@ function animateEmojiHtml(html){
 let _aemoStaged=[], _aemoKey='';
 function _aemoTokens(){ return _aemoStaged.map(function(c){ return ':ae_'+_aemoCode(c)+':'; }).join(''); }
 function _aemoClear(){ _aemoStaged=[]; _aemoRender(true); }
-function aemoPick(ch){ if(_aemoStaged.length>=5){ toast('En fazla 5 hareketli emoji eklenir','info'); return; } _aemoStaged.push(ch); _aemoRender(true); const inp=document.getElementById('chat-input'); if(inp) inp.focus(); }
+function aemoPick(ch){ if(_aemoStaged.length>=5){ toast('En fazla 5 hareketli emoji eklenir','info'); return; } _aemoStaged.push(ch); _aemoRender(true); _aemoAutoClose(); const inp=document.getElementById('chat-input'); if(inp) inp.focus(); }
 function aemoUnstage(i){ _aemoStaged.splice(i,1); _aemoRender(true); }
-function _aemoVisible(){ try{ return localStorage.getItem('sh_aemo_row')!=='0'; }catch(e){ return true; } }
-function aemoToggle(){ try{ localStorage.setItem('sh_aemo_row',_aemoVisible()?'0':'1'); }catch(e){} _aemoRender(true); }
+let _aemoTimer=null;
+function _aemoVisible(){ try{ return localStorage.getItem('sh_aemo_row')==='1'; }catch(e){ return false; } }
+function _aemoAutoClose(){ clearTimeout(_aemoTimer); if(!_aemoVisible()) return; _aemoTimer=setTimeout(function(){ if(!_aemoStaged.length){ try{ localStorage.setItem('sh_aemo_row','0'); }catch(e){} _aemoRender(true); } else _aemoAutoClose(); },12000); }
+function aemoToggle(){ try{ localStorage.setItem('sh_aemo_row',_aemoVisible()?'0':'1'); }catch(e){} _aemoRender(true); _aemoAutoClose(); }
 function _aemoRender(force){
   const row=document.getElementById('aemo-row'); if(!row) return;
   const rid=S.currentRoom&&S.currentRoom.id; const a=rid&&_activePokeTopics[rid];
@@ -9088,8 +9091,8 @@ function _aemoRender(force){
   if(!force&&key===_aemoKey) return; _aemoKey=key;
   if(!rid||!_aemoVisible()){ row.style.display='none'; row.innerHTML=''; return; }
   row.style.display='block';
-  const staged=_aemoStaged.length?'<div style="display:flex;align-items:center;gap:.3rem;margin-bottom:.3rem;font-size:.72rem;color:var(--txt2)">Mesaja eklenecek:'+_aemoStaged.map(function(c,i){ return '<span onclick="aemoUnstage('+i+')" title="Kaldır" style="cursor:pointer"><img class="aemo-big" style="width:26px;height:26px;display:inline-block" alt="'+c+'" src="'+_aemoUrl(c)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></span>'; }).join('')+'<span onclick="_aemoClear()" style="cursor:pointer;margin-left:.3rem">✕ temizle</span></div>':'';
-  row.innerHTML='<div style="font-size:.7rem;color:var(--txt2);margin:0 0 .2rem">✨ Hareketli emojiler · '+escHtml(label)+'</div>'+staged
+  const staged=_aemoStaged.length?'<div style="display:flex;align-items:center;gap:.3rem;margin-bottom:.3rem;font-size:.72rem;color:var(--txt2)">Mesaja eklenecek:'+_aemoStaged.map(function(c,i){ return '<span onclick="aemoUnstage('+i+')" title="Kaldır" style="cursor:pointer"><img class="aemo-big" style="width:20px;height:20px;display:inline-block" alt="'+c+'" src="'+_aemoUrl(c)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></span>'; }).join('')+'<span onclick="_aemoClear()" style="cursor:pointer;margin-left:.3rem">✕ temizle</span></div>':'';
+  row.innerHTML='<div style="font-size:.66rem;color:var(--txt2);margin:0 0 .1rem">✨ '+escHtml(label)+'</div>'+staged
     +'<div class="aemo-scroll">'+AEMO_TOPIC[label].map(function(em){ return '<button type="button" class="aemo-b" data-em="'+em+'"><img class="aemo-big" alt="'+em+'" loading="lazy" src="'+_aemoUrl(em)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></button>'; }).join('')+'</div>';
   row.onclick=function(ev){ const b=ev.target.closest('button[data-em]'); if(b) aemoPick(b.dataset.em); };
 }
