@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261206d">
+<meta name="sh-build" content="20261206e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -9080,8 +9080,8 @@ function _aemoClear(){ _aemoStaged=[]; _aemoRender(true); }
 function aemoPick(ch){ if(_aemoStaged.length>=5){ toast('En fazla 5 hareketli emoji eklenir','info'); return; } _aemoStaged.push(ch); _aemoRender(true); _aemoAutoClose(); const inp=document.getElementById('chat-input'); if(inp) inp.focus(); }
 function aemoUnstage(i){ _aemoStaged.splice(i,1); _aemoRender(true); }
 let _aemoTimer=null;
-function _aemoVisible(){ try{ return localStorage.getItem('sh_aemo_row')==='1'; }catch(e){ return false; } }
-function _aemoAutoClose(){ clearTimeout(_aemoTimer); if(!_aemoVisible()) return; _aemoTimer=setTimeout(function(){ if(!_aemoStaged.length){ try{ localStorage.setItem('sh_aemo_row','0'); }catch(e){} _aemoRender(true); } else _aemoAutoClose(); },12000); }
+function _aemoVisible(){ try{ return localStorage.getItem('sh_aemo_row')!=='0'; }catch(e){ return true; } }
+function _aemoAutoClose(){ return; clearTimeout(_aemoTimer); if(!_aemoVisible()) return; _aemoTimer=setTimeout(function(){ if(!_aemoStaged.length){ try{ localStorage.setItem('sh_aemo_row','0'); }catch(e){} _aemoRender(true); } else _aemoAutoClose(); },12000); }
 function aemoToggle(){ try{ localStorage.setItem('sh_aemo_row',_aemoVisible()?'0':'1'); }catch(e){} _aemoRender(true); _aemoAutoClose(); }
 function _aemoRender(force){
   const row=document.getElementById('aemo-row'); if(!row) return;
