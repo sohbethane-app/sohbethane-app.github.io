@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261206e">
+<meta name="sh-build" content="20261207a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4582,7 +4582,7 @@ function renderMessages(msgs){
   container.scrollTop=container.scrollHeight;
   // Auto-translate last 10 incoming messages on room load
   if(_autoRecvTranslate||_autoSendTranslate){
-    const incoming=msgs.filter(m=>(m.gonderen_id!==S.user.id||_autoSendTranslate)&&m._text&&m.mesaj_tipi==='metin');
+    const incoming=msgs.filter(m=>(m.gonderen_id!==S.user.id||_autoSendTranslate)&&_trSrc(m).length>1);
     incoming.slice(-10).forEach((m,i)=>setTimeout(()=>autoTranslateMsg(m),i*120));
   }
 }
@@ -9148,17 +9148,23 @@ async function _myMemoryTranslate0(text, from, to){
 function _trShow(trEl,out){
   trEl.innerHTML='🌐 '+escHtml(out);
 }
+function _trSrc(m){
+  if(!m) return '';
+  if(m.mesaj_tipi==='dosya'||m.mesaj_tipi==='ses'){ try{ const km=JSON.parse(m._text||'{}'); return km&&km.caption?String(km.caption):''; }catch(_){ return ''; } }
+  if(m.mesaj_tipi&&m.mesaj_tipi!=='metin') return '';
+  return m._text||'';
+}
 async function autoTranslateMsg(m){
   if(!_autoRecvTranslate&&!(_autoSendTranslate&&m&&m.gonderen_id===S.user.id)) return;
   if(!m||(m.gonderen_id===S.user.id&&!_autoSendTranslate)) return;
-  if(!m._text||m._text.length<2) return;
-  if(m.mesaj_tipi&&m.mesaj_tipi!=='metin') return;
+  const _src=_trSrc(m);
+  if(!_src||_src.length<2) return;
   const trEl=document.getElementById('tr_'+m.id);
   if(!trEl||trEl.style.display!=='none') return;
   const toLang=_myLang||_UI_LANG||'tr';
   try{
-    const out=await myMemoryTranslate(m._text,'autodetect',toLang);
-    if(out&&out!==m._text){
+    const out=await myMemoryTranslate(_src,'autodetect',toLang);
+    if(out&&out!==_src){
       _trShow(trEl,out);
       trEl.style.display='block';
       const btn=trEl.closest('.msg-bubble')?.querySelector('.msg-translate-btn');
@@ -9171,7 +9177,7 @@ async function translateMsg(msgId, btn){
   if(!trEl) return;
   if(trEl.style.display!=='none'){trEl.style.display='none';btn.style.color='';return;}
   const msg = S.messages.find(m=>m.id===msgId);
-  const txt = msg?._text;
+  const txt = _trSrc(msg);
   if(!txt||txt.length<2) return;
   btn.textContent='⏳'; btn.disabled=true;
   try{
