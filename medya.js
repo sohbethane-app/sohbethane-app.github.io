@@ -46,6 +46,7 @@ function css(){
   st.textContent=`
 #my-modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9000;display:none;align-items:stretch;justify-content:center}
 #my-modal.open{display:flex}
+@media(min-width:900px){#my-modal.open{inset:auto;top:0;right:0;bottom:0;width:min(470px,40vw);background:transparent;z-index:60;border-left:1px solid var(--brd,#30363d)}#my-modal.open #my-box{width:100%;height:100%;max-height:100%;margin:0;border-radius:0;border:0}body.my-dock #chat-area{margin-right:min(470px,40vw)}}
 #my-box{background:var(--bg,#0d1117);color:var(--txt,#e6edf3);width:min(1100px,100%);max-height:100%;margin:auto;display:flex;flex-direction:column;border:1px solid var(--brd,#30363d);border-radius:14px;overflow:hidden;height:min(92vh,860px)}
 #my-head{display:flex;align-items:center;gap:.5rem;padding:.6rem .9rem;border-bottom:1px solid var(--brd,#30363d)}
 #my-head b{flex:1}
@@ -131,11 +132,11 @@ function ui(){
 }
 MY.open=async function(tab){
   if(!S||!S.profile||!S.profile.yonetici) return;
-  ui(); $('my-modal').classList.add('open');
+  ui(); $('my-modal').classList.add('open'); document.body.classList.add('my-dock');
   await Promise.all([loadFolders(),loadKeys()]);
   MY.tab(tab||ST.tab||'lib');
 };
-MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); };
+MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); document.body.classList.remove('my-dock'); };
 MY.tab=function(t){
   ST.tab=t;
   document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));

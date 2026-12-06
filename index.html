@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261206b">
+<meta name="sh-build" content="20261206c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -353,7 +353,7 @@ a{color:var(--acc2);text-decoration:none}
 .msg-wrap.other .msg-bubble{border-bottom-left-radius:3px}
 .msg-sender{font-size:.72rem;color:#ff6b8a;font-weight:600;margin-bottom:.2rem}
 .msg-text{font-size:.9rem;line-height:1.4;word-break:break-word;white-space:pre-wrap}
-img.aemo{width:1.45em;height:1.45em;vertical-align:-.3em;display:inline-block}img.aemo-big{width:34px;height:34px;display:block;margin:auto}
+img.aemo{width:1.6em;height:1.6em;vertical-align:-.35em;display:inline-block}img.aemo-big{width:32px;height:32px;display:block;margin:auto}#aemo-row{display:none;padding:.3rem .6rem 0}.aemo-scroll{display:flex;gap:.2rem;overflow-x:auto;padding-bottom:.2rem;scrollbar-width:thin}.aemo-b{flex:0 0 auto;background:none;border:0;padding:.15rem;border-radius:10px;cursor:pointer}.aemo-b:hover{background:rgba(255,255,255,.1)}
 .msg-text a{color:var(--acc2)}
 .msg-meta{display:flex;align-items:center;gap:.3rem;margin-top:.2rem;justify-content:flex-end}
 .msg-time{font-size:.68rem;color:var(--txt2)}
@@ -1327,7 +1327,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="translate-input-btn" onclick="toggleTranslatePanel()" title="Çeviri Ayarları">🌐<span class="tib-badge">OTO</span></button>
         <button class="input-btn" onclick="toggleEmoji()">😊</button>
         <button id="poke-quick-btn" onclick="togglePokeQuickPanel()" title="Konu ikonları">🎯</button>
-        <button id="aemo-btn" class="input-btn" onclick="aemoOpen(event)" title="Hareketli emojiler (konuya özel)">✨</button>
+        <button id="aemo-btn" class="input-btn" onclick="aemoToggle()" title="Hareketli emojiler şeridini aç/kapat">✨</button>
         <button id="medya-gal-btn" class="input-btn" style="display:none" onclick="galOpen()" title="Açık medya klasörleri">🖼</button>
         <button id="medya-btn" class="input-btn" style="display:none" onclick="_medyaLoad('lib')" title="Multimedya (yalnızca yönetici)">🗂</button>
         <button class="input-btn" id="voice-record-btn" onclick="toggleVoice()" title="Ses kaydı (tıkla başlat, tekrar tıkla gönder)">🎤</button>
@@ -1336,6 +1336,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
       </div>
+      <div id="aemo-row"></div>
       <div id="emoji-quick"></div>
       <div id="enter-send-row">
         <label><input type="checkbox" id="enter-send-chk" onchange="setEnterToSend(this.checked)"> Enter'a basınca gönder</label>
@@ -3671,7 +3672,7 @@ function _medyaLoad(tab){
   if(!S.profile||!S.profile.yonetici) return;
   const go=()=>window.MY&&(tab==='inline'?window.MY.inline():window.MY.open(tab));
   if(window.MY){ go(); return; }
-  const sc=document.createElement('script'); sc.src='medya.js?v=20261202c'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
+  const sc=document.createElement('script'); sc.src='medya.js?v=20261206a'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
   document.head.appendChild(sc);
 }
 // Kullanıcılara açılmış medya klasörleri (yönetici dilediği klasörü açar)
@@ -4878,7 +4879,7 @@ async function sendMessage(){
   try{ const inp0=document.getElementById('chat-input'); if(_psPending&&inp0&&inp0.value===_psPending.v){ (_psUsed[_psPending.rid]||(_psUsed[_psPending.rid]=new Set())).add(_psPending.t); _psPending=null; setTimeout(function(){ try{_psRefreshStarters(true);}catch(e){} },300); } }catch(e){}
 
   const inp=document.getElementById('chat-input');
-  const text=inp.value.trim();
+  const text=(inp.value.trim()+' '+_aemoTokens()).trim();
   // Pending file (pasted or selected) → send with optional caption
   if(_pendingPasteFile){
     const file=_pendingPasteFile;
@@ -4894,6 +4895,7 @@ async function sendMessage(){
   inp.value=''; autoResize(inp);
   scrollChatBottom();
   try{
+    _aemoClear();
     await sendTextMessage(text);
     scrollChatBottom();
   } catch(e){
@@ -9046,8 +9048,7 @@ async function _llmTranslate(text,to){
 }
 
 
-// ===== Hareketli emojiler (Noto Animated Emoji) — konuya özel seçici + mesajlarda otomatik hareketli gösterim =====
-const _AEMO_ON=function(){ try{ return localStorage.getItem('sh_anim_emoji')!=='0'; }catch(e){ return true; } };
+// ===== Hareketli emojiler (Noto Animated Emoji) — normal emojilerden AYRI; mesaj kutusunun altında konuya özel şerit =====
 const AEMO_TOPIC={
   'Genel':['😀','😂','🤣','😊','😉','😍','🥰','😘','😎','🤔','👍','👏','🙏','🎉','✨','🔥','❤️','😭','🥺','😴'],
   'Günlük Hayat':['😀','😂','😊','😎','🤗','😴','☕','🎉','👍','👏','🤔','😅','🥳','😋','🙌','💪','🌞','✨','😇','🤝'],
@@ -9063,42 +9064,47 @@ const AEMO_TOPIC={
   'Gece Sohbeti':['🌙','⭐','😴','🌌','🥂','🍷','😏','😘','🔥','💫','✨','🦉','🌃','🛌','😈','💋','🌠','😌','🕯️','😍'],
   'Oyuncu':['😜','😈','🤪','😏','🎲','🎮','🔥','😘','🤭','😉','🥳','🎯','💥','🃏','😎','👻','🤩','😛','🎉','🧨']
 };
-function _aemoUrl(ch){
-  const cps=Array.from(ch).map(function(c){ return c.codePointAt(0).toString(16); });
-  return 'https://fonts.gstatic.com/s/e/notoemoji/latest/'+cps.join('_')+'/512.gif';
-}
-const _AEMO_RE=/((?:[\u{1F300}-\u{1FAFF}]|❤️|✨|⭐)(?:️)?(?:‍(?:[\u{1F300}-\u{1FAFF}]|❤)️?)*)/gu;
+function _aemoCode(ch){ return Array.from(ch).map(function(c){ return c.codePointAt(0).toString(16); }).join('_'); }
+function _aemoUrl(ch){ return 'https://fonts.gstatic.com/s/e/notoemoji/latest/'+_aemoCode(ch)+'/512.gif'; }
+function _aemoChar(code){ try{ return String.fromCodePoint.apply(null,code.split('_').map(function(h){ return parseInt(h,16); })); }catch(e){ return '✨'; } }
+const _AEMO_TOK=/:ae_([0-9a-f_]+):/g;
+// mesaj metnindeki :ae_xxx: işaretlerini hareketli görsele çevir (normal emojilere dokunmaz)
 function animateEmojiHtml(html){
-  if(!_AEMO_ON()||!html) return html;
-  let n=0; (html.match(_AEMO_RE)||[]).forEach(function(){ n++; });
-  if(!n||n>8) return html;   // çok fazla emojiyi hareketlendirme (hız)
-  return html.replace(_AEMO_RE,function(m){
-    const ch=m.replace(/️/g,'');
-    const full=(m.indexOf('‍')>=0||m==='❤️')?m:(m.indexOf('️')>=0&&/[☀-➿]/.test(m)?m:ch);
-    return '<img class="aemo" loading="lazy" alt="'+m+'" src="'+_aemoUrl(full)+'" onerror="this.replaceWith(document.createTextNode(this.alt))">';
-  });
+  if(!html||html.indexOf(':ae_')<0) return html;
+  return html.replace(_AEMO_TOK,function(_,code){ const ch=_aemoChar(code); return '<img class="aemo" loading="lazy" alt="'+ch+'" src="https://fonts.gstatic.com/s/e/notoemoji/latest/'+code+'/512.gif" onerror="this.replaceWith(document.createTextNode(this.alt))">'; });
 }
-function aemoOpen(e){
-  if(e) e.stopPropagation();
-  let pop=document.getElementById('aemo-pop'); if(pop){ pop.remove(); return; }
-  const rid=S.currentRoom&&S.currentRoom.id; const a=rid&&_activePokeTopics[rid]; const label=(a&&a.label&&AEMO_TOPIC[a.label])?a.label:'Genel';
-  const sets=[label]; if(label!=='Genel') sets.push('Genel');
-  pop=document.createElement('div'); pop.id='aemo-pop';
-  pop.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:260;width:min(92vw,360px);max-height:50vh;overflow:auto;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:14px;padding:.6rem;box-shadow:0 8px 30px #0008';
-  pop.innerHTML=sets.map(function(k){ return '<div style="font-size:.75rem;color:var(--txt2);margin:.2rem 0 .3rem">✨ '+escHtml(k)+' hareketli emojileri</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">'+AEMO_TOPIC[k].map(function(em){ return '<button type="button" data-em="'+em+'" style="background:none;padding:.25rem;border-radius:10px;cursor:pointer"><img class="aemo-big" loading="lazy" alt="'+em+'" src="'+_aemoUrl(em.replace(/️/g,'').length===em.length?em:em)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></button>'; }).join('')+'</div>'; }).join('')
-    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;font-size:.75rem;color:var(--txt2)"><label><input type="checkbox" id="aemo-on" '+(_AEMO_ON()?'checked':'')+'> Mesajlarda hareketli göster</label><span onclick="document.getElementById(\'aemo-pop\').remove()" style="cursor:pointer">✕ kapat</span></div>';
-  document.body.appendChild(pop);
-  pop.onclick=function(ev){ ev.stopPropagation(); const b=ev.target.closest('button[data-em]'); if(!b) return; const inp=document.getElementById('chat-input'); if(!inp) return; const st=inp.selectionStart||inp.value.length; inp.value=inp.value.slice(0,st)+b.dataset.em+inp.value.slice(inp.selectionEnd||st); inp.focus(); try{ autoResize(inp); }catch(_){} };
-  pop.querySelector('#aemo-on').onchange=function(){ try{ localStorage.setItem('sh_anim_emoji',this.checked?'1':'0'); }catch(_){} toast(this.checked?'Hareketli emoji açık':'Hareketli emoji kapalı','info'); };
-  setTimeout(function(){ document.addEventListener('click',function h(ev){ const p=document.getElementById('aemo-pop'); if(p&&!p.contains(ev.target)) p.remove(); document.removeEventListener('click',h); }); },0);
+let _aemoStaged=[], _aemoKey='';
+function _aemoTokens(){ return _aemoStaged.map(function(c){ return ':ae_'+_aemoCode(c)+':'; }).join(''); }
+function _aemoClear(){ _aemoStaged=[]; _aemoRender(true); }
+function aemoPick(ch){ if(_aemoStaged.length>=5){ toast('En fazla 5 hareketli emoji eklenir','info'); return; } _aemoStaged.push(ch); _aemoRender(true); const inp=document.getElementById('chat-input'); if(inp) inp.focus(); }
+function aemoUnstage(i){ _aemoStaged.splice(i,1); _aemoRender(true); }
+function _aemoVisible(){ try{ return localStorage.getItem('sh_aemo_row')!=='0'; }catch(e){ return true; } }
+function aemoToggle(){ try{ localStorage.setItem('sh_aemo_row',_aemoVisible()?'0':'1'); }catch(e){} _aemoRender(true); }
+function _aemoRender(force){
+  const row=document.getElementById('aemo-row'); if(!row) return;
+  const rid=S.currentRoom&&S.currentRoom.id; const a=rid&&_activePokeTopics[rid];
+  const label=(a&&a.label&&AEMO_TOPIC[a.label])?a.label:'Genel';
+  const key=(rid||'')+'|'+label+'|'+_aemoVisible()+'|'+_aemoStaged.join('');
+  if(!force&&key===_aemoKey) return; _aemoKey=key;
+  if(!rid||!_aemoVisible()){ row.style.display='none'; row.innerHTML=''; return; }
+  row.style.display='block';
+  const staged=_aemoStaged.length?'<div style="display:flex;align-items:center;gap:.3rem;margin-bottom:.3rem;font-size:.72rem;color:var(--txt2)">Mesaja eklenecek:'+_aemoStaged.map(function(c,i){ return '<span onclick="aemoUnstage('+i+')" title="Kaldır" style="cursor:pointer"><img class="aemo-big" style="width:26px;height:26px;display:inline-block" alt="'+c+'" src="'+_aemoUrl(c)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></span>'; }).join('')+'<span onclick="_aemoClear()" style="cursor:pointer;margin-left:.3rem">✕ temizle</span></div>':'';
+  row.innerHTML='<div style="font-size:.7rem;color:var(--txt2);margin:0 0 .2rem">✨ Hareketli emojiler · '+escHtml(label)+'</div>'+staged
+    +'<div class="aemo-scroll">'+AEMO_TOPIC[label].map(function(em){ return '<button type="button" class="aemo-b" data-em="'+em+'"><img class="aemo-big" alt="'+em+'" loading="lazy" src="'+_aemoUrl(em)+'" onerror="this.replaceWith(document.createTextNode(this.alt))"></button>'; }).join('')+'</div>';
+  row.onclick=function(ev){ const b=ev.target.closest('button[data-em]'); if(b) aemoPick(b.dataset.em); };
 }
-
+setInterval(function(){ try{ _aemoRender(false); }catch(e){} },1200);
 // Yazı yüzlerini emojiye çevir  :) → 🙂  (yalnızca kelime/boşluk sınırında; bağlantılara dokunmaz)
 const _EMO_MAP={':)':'🙂',':-)':'🙂','(:':'🙂',':(':'🙁',':-(':'🙁',':D':'😀',':-D':'😀','xD':'😆','XD':'😆',':P':'😛',':p':'😛',':-P':'😛',';)':'😉',';-)':'😉',':*':'😘',':-*':'😘','<3':'❤️','</3':'💔',":'(":'😢',':O':'😮',':o':'😮',':-O':'😮',':/':'😕',':-/':'😕',':|':'😐','B)':'😎','8)':'😎','^^':'😊','^_^':'😊','-_-':'😑','>:(':'😠',':3':'😺','O:)':'😇',':$':'😳'};
 const _EMO_RE=new RegExp('(^|[\\s(])('+Object.keys(_EMO_MAP).sort(function(a,b){return b.length-a.length;}).map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|')+')(?=$|[\\s.,!?)])','g');
 function emoticonToEmoji(t){ if(!t||typeof t!=='string') return t; return t.replace(_EMO_RE,function(_,a,b){ return a+(_EMO_MAP[b]||b); }); }
 async function myMemoryTranslate(text, from, to){
-  const _r=await _myMemoryTranslate0(text,from,to); return (typeof _r==='string')?emoticonToEmoji(_r):_r;
+  const _tk=(typeof text==='string')?(text.match(/:ae_[0-9a-f_]+:/g)||[]):[];
+  const _clean=_tk.length?text.replace(/:ae_[0-9a-f_]+:/g,'').trim():text;
+  if(_tk.length&&!_clean) return text;
+  const _r=await _myMemoryTranslate0(_clean,from,to);
+  const _o=(typeof _r==='string')?emoticonToEmoji(_r):_r;
+  return (_tk.length&&typeof _o==='string')?(_o+' '+_tk.join('')):_o;
 }
 async function _myMemoryTranslate0(text, from, to){
   window._trEngine='';
