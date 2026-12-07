@@ -1323,6 +1323,10 @@ function loadingHtml(q){
 function _searchBtn(b){ document.querySelectorAll('.my-yx .bar .btn-primary').forEach(x=>{ x.disabled=b; x.innerHTML=b?'<span class="hg">⏳</span> Aranıyor…':'🔎 Ara'; }); }
 MY.collect=async function(reset){
   if(ST.busy) return;
+  try{ return await _collect(reset); }catch(e){ ST.busy=false; try{ _searchBtn(false); }catch(_){} toast('Arama hatası: '+(e.message||e),'error'); }
+};
+async function _collect(reset){
+  if(reset) ST._empty=0;
   const q=($('my-tq')?.value||'').trim();
   const list=[...ST.srcs];
   if(!q){ toast(list[0]==='site'?'Site adresi yaz':'Anahtar kelime yaz','error'); return; }
@@ -1348,6 +1352,9 @@ MY.collect=async function(reset){
   for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(!seen.has(key)){ seen.add(key); mixed.push(x); } } });
   if(ST.seenSnap) mixed.forEach(x=>{ if(_isMedia(x)) x._seen=ST.seenSnap.has(_sk(x.url)); });
   mixed.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+  if(!reset&&!mixed.length&&more&&(ST._empty=(ST._empty||0)+1)<=4){ ST.busy=false; return _collect(false); }
+  if(!reset&&!mixed.length&&!ST.autoFill){ toast(more?'Yeni sonuç gelmedi, biraz sonra tekrar dene':'Bu aramada başka sonuç kalmadı','info'); }
+  if(mixed.length) ST._empty=0;
   ST.res=ST.res.concat(mixed); ST.more=more; if(ST.autoFill) ST.res.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
   if(!reset&&mixed.length&&!ST.autoFill) ST.focusIdx=_oldLen;
   const note=ST.notes.length?'<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+ST.notes.map(esc).join('<br>')+'</div>':'';
@@ -1355,12 +1362,12 @@ MY.collect=async function(reset){
   ST.busy=false; _searchBtn(false);
   if(ST.autoFill){
     const nn=ST.res.filter(x=>_isMedia(x)&&!x._seen).length;
-    if(nn<24&&ST.more&&ST._auto<2&&ST.res.length){ ST._auto++; return MY.collect(false); }
+    if(nn<24&&ST.more&&ST._auto<2&&ST.res.length){ ST._auto++; return _collect(false); }
     ST.autoFill=false;
   }
   _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
   if(ST.res.length) loadSiteBox(ST.lastQuery||q);
-};
+}
 function _sugFolder(r){
   if(!r) return null;
   if(r._klasor) return ST.folders.find(f=>f.id===r._klasor)||null;
