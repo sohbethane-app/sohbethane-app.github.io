@@ -89,6 +89,9 @@ function css(){
 .my-ck{position:absolute;top:6px;left:6px;z-index:6;width:24px;height:24px;border-radius:7px;background:rgba(13,17,23,.78);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .my-ck input{width:17px;height:17px;cursor:pointer;accent-color:#e11d48}
 .my-card>.my-badge{top:auto;bottom:30px;left:6px}
+.my-grp{display:flex;justify-content:space-between;align-items:center;gap:.3rem;padding:.35rem .5rem;margin-top:.45rem;border-radius:8px;cursor:pointer;font-size:.78rem;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.05)}
+.my-grp:hover{background:rgba(255,255,255,.09)}
+.my-grpb{background:transparent;border:0;cursor:pointer;opacity:.55;font-size:.8rem;padding:0 .2rem;color:inherit}.my-grpb:hover{opacity:1}
 .my-selbar{position:sticky;top:0;z-index:20;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.5rem .65rem;margin-bottom:.6rem;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .my-selbar select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.3rem .5rem;font:inherit;max-width:180px}
 .my-auto{font-size:.7rem;color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.05rem .45rem}
@@ -332,11 +335,56 @@ function hydrateThumbs(root){ hydrateVideos(root);
   if(!_thIO&&'IntersectionObserver' in window){ _thIO=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ _thIO.unobserve(e.target); _thQ.push(e.target); } }); _thPump(); },{root:document.getElementById('my-body'),rootMargin:'700px'}); }
   root.querySelectorAll('img[data-turl]').forEach(im=>{ if(im.src||im.dataset.q) return; im.dataset.q='1'; if(_thIO) _thIO.observe(im); else { _thQ.push(im); } }); _thPump(); }
 
+// ───────── klasör grupları (otomatik) ─────────
+const GRUP_DEF=[['🔞 Cinsellik',/sex|seks|erotik|sevis|sevisme|cinsel|sehvet|nsfw|porn|yatak|oral|bdsm|fetis|azdir|tutku|sensual|mastur|orgazm/],
+  ['💞 Romantik',/gul|romant|ask|sevgi|cicek|kalp|buket|evlilik|nisan|ozlem/],
+  ['👥 İnsanlar',/erkek|kadin|bayan|cift|genc|insan|model/],
+  ['💬 Söz & Emoji',/soz|veciz|emoji|sticker|gif|ikon|mesaj|alinti|siir/]];
+const GRUP_DIGER='📁 Diğer';
+function autoGrup(ad){ const n=TURKEY(ad); for(const [g,re] of GRUP_DEF){ if(re.test(n)) return g; } return GRUP_DIGER; }
+function grupOf(f){ return f.grup||autoGrup(f.ad); }
+function grupList(){ const set=new Set(ST.folders.map(grupOf)); const order=GRUP_DEF.map(x=>x[0]).concat([GRUP_DIGER]); return [...set].sort((a,b)=>{ const ia=order.indexOf(a),ib=order.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b,'tr'); }); }
+function _gcol(){ try{ return JSON.parse(localStorage.getItem('my_gcol')||'{}'); }catch(e){ return {}; } }
+function foldersHtml(){
+  const gl=grupList(); ST._grps=gl; const col=_gcol(); const act=ST.folderId&&!ST.q;
+  return gl.map((g,gi)=>{
+    const fs=ST.folders.filter(f=>grupOf(f)===g);
+    const open=!col[g]||fs.some(f=>f.id===ST.folderId&&act);
+    return `<div class="my-grp" onclick="MY.grpTog(${gi})"><span>${open?'▾':'▸'} ${esc(g)} <span class="my-muted">(${fs.length})</span></span><button class="my-grpb" title="Grup adını değiştir" onclick="event.stopPropagation();MY.grpRename(${gi})">✏️</button></div>`
+     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}" style="margin-left:.6rem" onclick="MY.pickFolder('${f.id}')"><span>📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`).join(''):'');
+  }).join('');
+}
+MY.grpTog=function(gi){ const g=(ST._grps||[])[gi]; if(g==null) return; const c=_gcol(); c[g]=!c[g]; try{ localStorage.setItem('my_gcol',JSON.stringify(c)); }catch(e){} renderLib(); };
+async function _setGrup(ids,g){ if(!ids.length) return; const {error}=await sb.from('medya_klasorler').update({grup:g}).in('id',ids); if(error){ toast('Grup değiştirilemedi: '+error.message,'error'); return false; } ST.folders.forEach(f=>{ if(ids.includes(f.id)) f.grup=g; }); return true; }
+MY.grpRename=async function(gi){
+  const g=(ST._grps||[])[gi]; if(g==null) return; const n=(prompt('Grup adı:',g)||'').trim(); if(!n||n===g) return;
+  if(await _setGrup(ST.folders.filter(f=>grupOf(f)===g).map(f=>f.id),n)) renderLib();
+};
+MY.grpMove=function(fid,btn){
+  MY.closePick&&MY.closePick(); const gl=grupList(); const box=document.createElement('div'); box.id='my-pick'; box.className='my-pick';
+  box.innerHTML='<div class="my-pick-h">🗂 Hangi gruba taşınsın? <span onclick="MY.closePick()" style="cursor:pointer;float:right">✕</span></div><div class="my-pick-l">'+gl.map((g,i)=>'<button class="btn btn-secondary btn-sm" onclick="MY.grpDo(\''+fid+'\','+i+')">'+esc(g)+'</button>').join('')+'</div><div class="my-pick-n"><input id="my-grp-new" class="input" placeholder="+ Yeni grup adı" maxlength="40"><button class="btn btn-primary btn-sm" onclick="MY.grpDo(\''+fid+'\',-1)">Oluştur</button></div>';
+  document.body.appendChild(box); ST._grpPick=gl;
+  const r=btn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); box.style.width=w+'px'; box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  const h=box.offsetHeight; box.style.top=(r.bottom+h+8>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px';
+  setTimeout(()=>document.addEventListener('mousedown',MY._pickOut=function(e){ if(!box.contains(e.target)) MY.closePick(); }),0);
+};
+MY.grpDo=async function(fid,i){
+  const g=i>=0?(ST._grpPick||[])[i]:($('my-grp-new')?.value||'').trim(); if(!g) return; MY.closePick();
+  if(await _setGrup([fid],g)) renderLib();
+};
+MY.grpAuto=async function(){
+  if(!confirm('Tüm klasörler adlarına göre yeniden otomatik gruplansın mı? (Elle yaptığın grup değişiklikleri sıfırlanır)')) return;
+  const by={}; ST.folders.forEach(f=>{ const g=autoGrup(f.ad); (by[g]=by[g]||[]).push(f.id); });
+  for(const g of Object.keys(by)) await _setGrup(by[g],g);
+  toast('Klasörler otomatik gruplandı ✓','success'); renderLib();
+};
+
 // ───────── veri ─────────
 async function loadFolders(){
   const {data,error}=await sb.from('medya_klasorler').select('*').order('ad');
   if(error){ toast('Klasörler alınamadı: '+error.message,'error'); return; }
   ST.folders=data||[];
+  { const need=ST.folders.filter(f=>!f.grup); need.forEach(f=>{ f.grup=autoGrup(f.ad); sb.from('medya_klasorler').update({grup:f.grup}).eq('id',f.id).then(()=>{},()=>{}); }); }
   if(!ST.folderId||!ST.folders.find(f=>f.id===ST.folderId)) ST.folderId=ST.folders[0]?.id||null;
 }
 async function loadSent(){
@@ -376,7 +424,7 @@ async function renderLib(){
   await Promise.all([loadSent(),loadItems()]);
   const room=S.currentRoom;
   const roomLbl=room?('Açık sohbet: <b>'+esc(room.tur==='dm'?'Birebir sohbet':(room.isim||'Oda'))+'</b>'):'<span style="color:#f0883e">Gönderebilmek için önce bir sohbet aç</span>';
-  const folders=ST.folders.map(f=>`<div class="my-fold ${f.id===ST.folderId&&!ST.q?'on':''}" onclick="MY.pickFolder('${f.id}')"><span>📁 ${esc(f.ad)}</span></div>`).join('');
+  const folders=foldersHtml();
   body.innerHTML=`<div class="my-row">
       <input class="grow" id="my-q" placeholder="Ara: örn. beyaz çiçek (tüm klasörlerde)" value="${esc(ST.q)}" onkeydown="if(event.key==='Enter')MY.search()">
       <button class="btn btn-primary btn-sm" onclick="MY.search()">🔍 Ara</button>
@@ -386,7 +434,7 @@ async function renderLib(){
     <div class="my-muted" style="margin-bottom:.5rem">${roomLbl} · bu sohbette zaten gönderdiklerin varsayılan olarak gizlenir.</div>
     <div class="my-split"><div>
       ${folders}
-      <div class="my-row" style="margin-top:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button></div>
+      <div class="my-row" style="margin-top:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button><button class="btn btn-secondary btn-sm" title="Klasörleri adlarına göre otomatik grupla" onclick="MY.grpAuto()">⚡ Otomatik grupla</button></div>
       ${ST.folderId&&!ST.q?`<div class="my-row"><button class="btn btn-secondary btn-sm" onclick="MY.renameFolder()">✏️</button><button class="btn btn-danger btn-sm" onclick="MY.delFolder()">🗑 Klasörü sil</button></div>`:''}
     </div><div id="my-grid"></div></div>`;
   drawGrid();
