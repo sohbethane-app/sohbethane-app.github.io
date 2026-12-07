@@ -807,8 +807,16 @@ async function findSites(kw){
     doc.querySelectorAll('li.b_algo h2 a').forEach(an=>add(_decBing(an.getAttribute('href')||''),an.textContent)); }catch(e){} }
   return out.slice(0,30);
 }
+const _urlList=v=>{ const m=String(v||'').match(/https?:\/\/[^\s"'<>]+/gi)||[]; return [...new Set(m.map(x=>x.replace(/[),.;]+$/,'')))]; };
+MY.importList=function(urls){
+  ST._link=null; ST.res=mkItems(urls,'lst',0,'bağlantı listesi',false,1000); ST.sel=new Set(); ST.sims={}; ST.more=false; ST.siteList=[]; ST.lastQuery='bağlantı listesi'; ST.focusIdx=null;
+  ST.notes=[urls.length+' adres yapıştırıldı → '+ST.res.length+' resim/GIF/video listelendi. Beğendiklerini seçip klasöre kaydet ("Hepsini kaydet" ile hepsini).'];
+  if(!ST.res.length){ $('my-res').innerHTML='<div style="color:#f0883e">Geçerli resim adresi bulunamadı.</div>'; return; }
+  drawRes(false);
+};
 MY.smart=async function(v){
   v=String(v||'').trim(); if(!v) return;
+  { const L=_urlList(v); if(L.length>=2){ return MY.importList(L); } }
   ST.res=[]; ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.siteList=[]; ST.focusIdx=null;
   let u=null; try{ u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v); }catch(e){}
   if(!u) return MY.collect(true);
@@ -908,12 +916,18 @@ MY.tarz=function(i){
   srcRefresh(); MY.collect(true);
 };
 function tarzRow(){ return '<div class="my-row" style="gap:.35rem"><span class="my-muted">Tarz:</span>'+TARZ.map((t,i)=>`<button class="btn btn-secondary btn-sm" style="border-radius:999px" onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')+'</div>'; }
+const BM_CODE="javascript:(async()=>{for(let i=0;i<6;i++){scrollTo(0,document.body.scrollHeight);await new Promise(r=>setTimeout(r,800));}const h=document.documentElement.innerHTML.replace(/&quot;/g,'\"').replace(/&amp;/g,'&');const s=new Set();for(const m of h.matchAll(/\"img_href\":\"(https?:[^\"]+)\"/g))s.add(m[1].replace(/^http:/,'https:'));for(const i of document.images){if(i.naturalWidth>200&&/^https?:/.test(i.src)&&!/yandex|ya\\.ru|bing\\.com|gstatic/.test(i.src))s.add(i.src);}const t=[...s].join(' ');try{await navigator.clipboard.writeText(t);alert(s.size+' resim adresi kopyalandı. SohbetHane Multimedya arama kutusuna yapıştır (Ctrl+V).');}catch(e){prompt(s.size+' adres: hepsini kopyala (Ctrl+A, Ctrl+C):',t);}})();";
 function renderTopla(){
   const body=$('my-body');
   const fopts=ST.folders.map(f=>`<option value="${f.id}" ${f.id===(ST.tf||ST.folderId)?'selected':''}>${esc(f.ad)}</option>`).join('');
   body.innerHTML=`<div class="my-yx">
       <div class="bar"><input id="my-tq" placeholder="Anahtar kelime ya da bağlantı yaz/yapıştır (Yandex, Pinterest, site adresi…)" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
         <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
+      <details class="my-bm" style="margin:.3rem 0 .5rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">📥 Yandex sayfasındaki tüm resimleri tek tıkla topla (yer imi)</summary>
+        <div class="my-muted" style="font-size:.8rem;margin-top:.4rem;line-height:1.5">Yandex doğrulaması sunucudan taramayı engellediği için, sayfayı kendi tarayıcında açıp resim adreslerini kopyalamak en sağlam yoldur.<br>
+        1) Bu düğmeyi <b>yer imleri çubuğuna sürükle</b>: <a class="btn btn-secondary btn-sm" href="${esc(BM_CODE)}" onclick="event.preventDefault();toast('Düğmeyi tıklama; yer imleri çubuğuna sürükle','info')" draggable="true">📥 SohbetHane: resimleri topla</a><br>
+        2) Yandex'te (ya da herhangi bir resim arama sayfasında) aramanı aç, yer imine tıkla: sayfa kendi kendine aşağı kayar ve adresler kopyalanır.<br>
+        3) Buradaki arama kutusuna <b>yapıştır</b> (Ctrl+V) ve Enter: resimler listelenir, klasöre kaydedebilirsin.</div></details>
       <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')">${ST.modes.has(k)?'☑':'☐'} ${l}</button>`).join('')}</div>
       <div class="flt">
         <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['pinterest','Pinterest'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -1396,7 +1410,7 @@ function loadingHtml(q){
 function _searchBtn(b){ document.querySelectorAll('.my-yx .bar .btn-primary').forEach(x=>{ x.disabled=b; x.innerHTML=b?'<span class="hg">⏳</span> Aranıyor…':'🔎 Ara'; }); }
 MY.collect=async function(reset){
   if(reset){ const v=($('my-tq')?.value||'').trim();
-    if(v&&(/^https?:\/\//i.test(v)||looksUrl(v))&&!/\s/.test(v)&&!ST._inSmart){ ST._inSmart=true; try{ return await MY.smart(v); } finally{ ST._inSmart=false; } }
+    if(v&&(_urlList(v).length>=2||((/^https?:\/\//i.test(v)||looksUrl(v))&&!/\s/.test(v)))&&!ST._inSmart){ ST._inSmart=true; try{ return await MY.smart(v); } finally{ ST._inSmart=false; } }
     if(v&&ST.eng==='pinterest'){ ST.pinT=new Set(ST.modes); ST.lastQuery=v; return MY.pinSearch(v); } }
   if(ST.busy) return;
   try{ return await _collect(reset); }catch(e){ ST.busy=false; try{ _searchBtn(false); }catch(_){} toast('Arama hatası: '+(e.message||e),'error'); }
