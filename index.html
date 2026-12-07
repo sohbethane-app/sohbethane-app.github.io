@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261207zf">
+<meta name="sh-build" content="20261207zg">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1106,6 +1106,8 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 }
 .quick-act-btn.qa-lock{border-color:rgba(255,77,109,.55);color:#ff9aa9;font-weight:700;background:rgba(255,77,109,.08)}.quick-act-btn.qa-lock.on{background:linear-gradient(135deg,#e0268f,#8a2be2);color:#fff;border-color:transparent}
 
+html[data-own] #chat-area .msg-wrap.own .msg-bubble{background:linear-gradient(135deg,var(--oa),var(--ob))!important;box-shadow:0 6px 20px color-mix(in srgb,var(--oa) 40%,transparent)!important}
+html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!important}
 .msg-text{font-size:calc(.9rem*var(--tz,1))!important}
 #chat-input{font-size:calc(.9rem*var(--tz,1))!important}
 </style>
@@ -1903,6 +1905,15 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
 <div class="modal-overlay" id="wallpaper-modal">
 <div class="modal">
   <div class="modal-header"><span class="modal-title">🎨 Duvar Kağıdı</span><button class="modal-close" onclick="closeModal('wallpaper-modal')">✕</button></div>
+  <div id="bub-pick" style="padding:.2rem .2rem .8rem">
+    <div style="font-weight:700;margin-bottom:.4rem">💬 Gönderdiğin mesajların rengi</div>
+    <div id="bub-own" style="display:flex;gap:.4rem;flex-wrap:wrap"></div>
+    <div style="display:flex;gap:.5rem;align-items:center;margin:.5rem 0;flex-wrap:wrap"><span style="font-size:.8rem;opacity:.7">Kendi rengin:</span><input type="color" id="bub-a" value="#e0268f" oninput="bubCustom()"><input type="color" id="bub-b" value="#8a2be2" oninput="bubCustom()"></div>
+    <div style="font-weight:700;margin:.6rem 0 .4rem">💬 Karşı tarafın mesaj rengi</div>
+    <div id="bub-oth" style="display:flex;gap:.4rem;flex-wrap:wrap"></div>
+    <div style="margin-top:.6rem"><button class="btn btn-secondary btn-sm" onclick="bubReset()">↺ Varsayılan renkler</button></div>
+    <div style="font-weight:700;margin:.9rem 0 .2rem">🖼 Duvar kağıdı</div>
+  </div>
   <div class="wp-grid" id="wp-grid"></div>
 </div>
 </div>
@@ -3269,6 +3280,21 @@ function _closeChatNow(){
   document.querySelectorAll('.room-item.active').forEach(e=>e.classList.remove('active'));
   if(window.innerWidth<=768) showSidebar();
 }
+// Mesaj balonu renkleri
+const BUB_OWN=[['Pembe-mor','#e0268f','#8a2be2'],['Mavi','#1d6fe0','#0b3d91'],['Yeşil','#12a150','#0a5c30'],['Turuncu','#f07b1d','#c2410c'],['Kırmızı','#e11d48','#7f1230'],['Mor','#8b5cf6','#4c1d95'],['Turkuaz','#0ea5a8','#155e75'],['Altın','#b8860b','#6b4e0a'],['Siyah','#2a2f3a','#0d1117']];
+const BUB_OTH=[['Koyu',null],['Gri','#3a3f4b'],['Lacivert','#16264a'],['Bordo','#4a1226'],['Orman','#12382a'],['Mor','#2e1f55']];
+function bubApply(){ try{ const r=document.documentElement; const o=JSON.parse(localStorage.getItem('sh_bub')||'{}');
+  if(o.a&&o.b){ r.style.setProperty('--oa',o.a); r.style.setProperty('--ob',o.b); r.setAttribute('data-own','1'); } else { r.removeAttribute('data-own'); }
+  if(o.c){ r.style.setProperty('--oc',o.c); r.setAttribute('data-oth','1'); } else { r.removeAttribute('data-oth'); } }catch(e){} }
+function bubSave(p){ let o={}; try{ o=JSON.parse(localStorage.getItem('sh_bub')||'{}'); }catch(e){} Object.assign(o,p); Object.keys(o).forEach(k=>{ if(o[k]==null) delete o[k]; }); try{ localStorage.setItem('sh_bub',JSON.stringify(o)); }catch(e){} bubApply(); }
+function bubOwn(i){ const p=BUB_OWN[i]; bubSave(i===0?{a:null,b:null}:{a:p[1],b:p[2]}); }
+function bubOth(i){ bubSave({c:BUB_OTH[i][1]}); }
+function bubCustom(){ bubSave({a:document.getElementById('bub-a').value,b:document.getElementById('bub-b').value}); }
+function bubReset(){ try{ localStorage.removeItem('sh_bub'); }catch(e){} bubApply(); }
+function bubBuild(){ const o=document.getElementById('bub-own'), t=document.getElementById('bub-oth'); if(!o||o.childElementCount) return;
+  o.innerHTML=BUB_OWN.map((p,i)=>'<button type="button" title="'+p[0]+'" onclick="bubOwn('+i+')" style="width:38px;height:28px;border-radius:10px;border:2px solid #fff3;cursor:pointer;background:linear-gradient(135deg,'+p[1]+','+p[2]+')"></button>').join('');
+  t.innerHTML=BUB_OTH.map((p,i)=>'<button type="button" title="'+p[0]+'" onclick="bubOth('+i+')" style="width:38px;height:28px;border-radius:10px;border:2px solid #fff3;cursor:pointer;background:'+(p[1]||'#1c1c22')+'"></button>').join(''); }
+bubApply(); document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[onclick*="wallpaper-modal"]')) setTimeout(bubBuild,0); });
 // Yazı boyutu (mesajlar + yazı alanı)
 (function(){ try{ const v=parseFloat(localStorage.getItem('sh_tz')||'1'); if(v>=.8&&v<=1.8) document.documentElement.style.setProperty('--tz',v); }catch(e){} })();
 function tzSet(v){ v=Math.max(.8,Math.min(1.8,Math.round(v*100)/100)); document.documentElement.style.setProperty('--tz',v); try{ localStorage.setItem('sh_tz',String(v)); }catch(e){} const l=document.getElementById('tz-pct'); if(l) l.textContent=Math.round(v*100)+'%'; try{ autoResize(document.getElementById('chat-input')); }catch(e){} }
