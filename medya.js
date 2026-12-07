@@ -1232,7 +1232,7 @@ async function linkMore(first){
   const _old=ST.res.length; ST.res=ST.res.concat(add); ST.more=more; ST.busy=false; _searchBtn(false);
   if(!ST.res.length){ $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(errs[0]||'Bu bağlantıda resim bulunamadı')+'</div>'; return; }
   if(!first&&add.length) ST.focusIdx=_old;
-  if(errs.length) ST.notes=[errs[0]];
+  ST.notes=errs.length?[errs[0]]:[]; try{ const uu=new URL(L.url); ST.notes.unshift('Taranan bağlantı: '+uu.hostname+uu.pathname+' · parametreler: '+[...uu.searchParams.keys()].filter(k=>k!=='p').join(', ')+' · '+ST.res.length+' sonuç'); }catch(e){}
   drawRes(ST.more); _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
   if(!first&&!add.length) toast(more?'Yeni sonuç gelmedi, tekrar dene':'Bağlantıda başka sonuç kalmadı','info');
 }
