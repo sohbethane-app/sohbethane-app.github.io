@@ -101,6 +101,7 @@ function css(){
 .my-skel i{display:block;height:150px;border-radius:10px;background:linear-gradient(90deg,#161b22 25%,#222b36 50%,#161b22 75%);background-size:200% 100%;animation:mysk 1.2s linear infinite}
 @keyframes mysk{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .my-card.seen .my-prev{opacity:.5}
+.my-tgrp{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin:.9rem 0 .4rem;padding:.35rem .6rem;border-left:3px solid #e11d48;background:rgba(255,255,255,.05);border-radius:0 8px 8px 0;font-weight:700;font-size:.85rem}
 .my-selbar{position:sticky;top:0;z-index:20;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.5rem .65rem;margin-bottom:.6rem;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .my-selbar select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.3rem .5rem;font:inherit;max-width:180px}
 .my-auto{font-size:.7rem;color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.05rem .45rem}
@@ -464,7 +465,7 @@ async function drawGrid(){
       <button class="btn btn-danger btn-sm" ${nsel?'':'disabled'} onclick="MY.lDelSel()">🗑 Seçilenleri sil (${nsel})</button>
       <select class="btn btn-secondary btn-sm" ${nsel?'':'disabled'} onchange="MY.lMoveSel(this.value)"><option value="">Seçilenleri taşı…</option>${fopts}</select>
     </div>`;
-  g.innerHTML=bar+(items.some(i=>i.tur==='video')?vfBar():'')+'<div class="my-grid">'+items.map(it=>{
+  const card=it=>{
     const u=ST.urls[it.dosya_yolu]||'';
     let prev;
     if(it.tur==='video') prev=`<div class="my-prev"><video data-lib="1" src="${esc(u)}" controls loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#000"></video></div>`;
@@ -479,9 +480,20 @@ async function drawGrid(){
         <select class="btn btn-secondary btn-sm" style="max-width:70px" onchange="MY.move('${it.id}',this.value)"><option value="">Taşı…</option>${fopts}</select>
         <button class="btn btn-danger btn-sm" onclick="MY.del('${it.id}')">🗑</button>
       </div></div>`;
-  }).join('')+'</div>';
+  };
+  const TG=[['resim','🖼 Resimler'],['gif','🎞 GIF\'ler'],['video','🎬 Videolar'],['emoji','😀 Emojiler'],['soz','💬 Sözler']];
+  const known=TG.map(x=>x[0]); const col=(()=>{ try{ return JSON.parse(localStorage.getItem('my_tcol')||'{}'); }catch(e){ return {}; } })();
+  let secs=''; const used=new Set();
+  TG.concat([['_diger','📎 Diğer']]).forEach(([t,l])=>{
+    const its=items.filter(x=>t==='_diger'?known.indexOf(x.tur)<0:x.tur===t); if(!its.length) return; its.forEach(x=>used.add(x.id));
+    const closed=!!col[t];
+    secs+=`<div class="my-tgrp"><span onclick="MY.tTog('${t}')" style="cursor:pointer">${closed?'▸':'▾'} ${l} <span class="my-muted">(${its.length})</span></span><button class="btn btn-secondary btn-sm" onclick="MY.lSelType('${t}')">☑ Bu türü seç</button></div>`+(closed?'':'<div class="my-grid">'+its.map(card).join('')+'</div>');
+  });
+  g.innerHTML=bar+(items.some(i=>i.tur==='video')?vfBar():'')+secs;
   g.querySelectorAll('video[data-lib]').forEach(trackDur); applyVF();
 }
+MY.tTog=function(t){ let c={}; try{ c=JSON.parse(localStorage.getItem('my_tcol')||'{}'); }catch(e){} c[t]=!c[t]; try{ localStorage.setItem('my_tcol',JSON.stringify(c)); }catch(e){} drawGrid(); };
+MY.lSelType=function(t){ if(!ST.lsel) ST.lsel=new Set(); let items=ST.items; if(S.currentRoom&&!ST.showSent) items=items.filter(i=>!ST.sent.has(i.id)); const known=['resim','gif','video','emoji','soz']; const its=items.filter(x=>t==='_diger'?known.indexOf(x.tur)<0:x.tur===t); const all=its.every(x=>ST.lsel.has(x.id)); its.forEach(x=>{ if(all) ST.lsel.delete(x.id); else ST.lsel.add(x.id); }); drawGrid(); };
 MY.lToggle=function(id){ if(!ST.lsel) ST.lsel=new Set(); if(ST.lsel.has(id)) ST.lsel.delete(id); else ST.lsel.add(id); drawGrid(); };
 MY.lSelAll=function(){ if(!ST.lsel) ST.lsel=new Set(); let items=ST.items; if(S.currentRoom&&!ST.showSent) items=items.filter(i=>!ST.sent.has(i.id)); if(ST.lsel.size&&ST.lsel.size===items.length) ST.lsel=new Set(); else ST.lsel=new Set(items.map(i=>i.id)); drawGrid(); };
 MY.lDelSel=async function(){
