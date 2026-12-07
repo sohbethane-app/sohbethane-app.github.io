@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261207ze">
+<meta name="sh-build" content="20261207zf">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -385,7 +385,7 @@ img.aemo{width:1.6em;height:1.6em;vertical-align:-.35em;display:inline-block}img
 #chat-input-area{padding:.7rem 1rem;border-top:1px solid var(--brd);background:var(--bg2)}
 #chat-input-wrap{display:flex;align-items:flex-end;gap:.5rem;background:rgba(30,15,30,.8);border:1px solid rgba(201,24,74,.22);border-radius:16px;padding:.4rem .6rem;transition:.3s}
 #chat-input-wrap:focus-within{border-color:rgba(255,77,109,.5);box-shadow:0 0 0 3px rgba(201,24,74,.12),0 4px 20px rgba(201,24,74,.1)}
-#chat-input{flex:1;background:none;color:var(--txt);resize:none;max-height:120px;font-size:.9rem;padding:.3rem;line-height:1.4}
+#chat-input{flex:1;background:none;color:var(--txt);resize:none;max-height:200px;font-size:.9rem;padding:.3rem;line-height:1.4}
 #chat-input::placeholder{color:var(--txt2)}
 .input-btn{background:none;color:var(--txt2);padding:.3rem;font-size:1.1rem;border-radius:6px;transition:.2s}
 .input-btn:hover{color:var(--txt);background:rgba(255,255,255,.08)}
@@ -1105,6 +1105,9 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   #messages{padding-left:.5rem!important;padding-right:.5rem!important}
 }
 .quick-act-btn.qa-lock{border-color:rgba(255,77,109,.55);color:#ff9aa9;font-weight:700;background:rgba(255,77,109,.08)}.quick-act-btn.qa-lock.on{background:linear-gradient(135deg,#e0268f,#8a2be2);color:#fff;border-color:transparent}
+
+.msg-text{font-size:calc(.9rem*var(--tz,1))!important}
+#chat-input{font-size:calc(.9rem*var(--tz,1))!important}
 </style>
 </head>
 <body>
@@ -1265,6 +1268,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
         <div id="chat-header-name">SohbetHane</div>
         <div id="chat-header-sub"></div>
       </div>
+      <button class="icon-btn" id="tz-btn" title="Yazı boyutu" onclick="tzPanel(event)" style="font-weight:800;font-size:.95rem">Aa</button>
       <button class="icon-btn" title="Arama" onclick="openSearch()">🔍</button>
       <button class="icon-btn" id="chat-close-btn" title="Sohbetten çık (Esc)" onclick="closeChat()">✕</button>
       <button class="icon-btn ps-tgl" id="ps-toggle-btn" title="Profil panelini aç/kapat" onclick="togglePS()">👤</button>
@@ -3225,7 +3229,7 @@ document.addEventListener('visibilitychange',()=>{
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o) o.classList.remove('open');}));
-function autoResize(ta){ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,120)+'px'; }
+function autoResize(ta){ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,200)+'px'; }
 // Sohbet kutusu hep hazır: sohbet açıkken yazmaya başlayınca / boşluğa tıklayınca imleç kutuya gelir
 function _focusChatInput(){
   if(!S.currentRoom) return;
@@ -3264,6 +3268,17 @@ function _closeChatNow(){
   const sub=document.getElementById('chat-header-sub'); if(sub) sub.textContent='';
   document.querySelectorAll('.room-item.active').forEach(e=>e.classList.remove('active'));
   if(window.innerWidth<=768) showSidebar();
+}
+// Yazı boyutu (mesajlar + yazı alanı)
+(function(){ try{ const v=parseFloat(localStorage.getItem('sh_tz')||'1'); if(v>=.8&&v<=1.8) document.documentElement.style.setProperty('--tz',v); }catch(e){} })();
+function tzSet(v){ v=Math.max(.8,Math.min(1.8,Math.round(v*100)/100)); document.documentElement.style.setProperty('--tz',v); try{ localStorage.setItem('sh_tz',String(v)); }catch(e){} const l=document.getElementById('tz-pct'); if(l) l.textContent=Math.round(v*100)+'%'; try{ autoResize(document.getElementById('chat-input')); }catch(e){} }
+function tzCur(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tz'))||1; }
+function tzPanel(e){
+  if(e) e.stopPropagation(); let p=document.getElementById('tz-panel'); if(p){ p.remove(); return; }
+  p=document.createElement('div'); p.id='tz-panel'; const b=document.getElementById('tz-btn').getBoundingClientRect();
+  p.style.cssText='position:fixed;z-index:100000;top:'+(b.bottom+6)+'px;left:'+Math.max(8,Math.min(b.left-60,innerWidth-200))+'px;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.6rem .7rem;display:flex;gap:.5rem;align-items:center;box-shadow:0 8px 24px #0008';
+  p.innerHTML='<span style="font-size:.78rem;opacity:.7">Yazı boyutu</span><button class="btn btn-secondary btn-sm" onclick="tzSet(tzCur()-.1)">A−</button><b id="tz-pct" style="min-width:2.8rem;text-align:center">'+Math.round(tzCur()*100)+'%</b><button class="btn btn-secondary btn-sm" onclick="tzSet(tzCur()+.1)">A+</button><button class="btn btn-secondary btn-sm" onclick="tzSet(1)">Sıfırla</button>';
+  document.body.appendChild(p); setTimeout(()=>document.addEventListener('click',function f(ev){ if(!p.contains(ev.target)){ p.remove(); document.removeEventListener('click',f); } }),0);
 }
 // Kenar çubuğunun boş alanına tıklayınca açık sohbetten çık
 document.addEventListener('click',e=>{
