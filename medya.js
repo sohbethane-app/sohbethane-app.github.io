@@ -99,6 +99,7 @@ function css(){
 .my-skel{display:flex;flex-wrap:wrap;gap:6px}
 .my-skel i{display:block;height:150px;border-radius:10px;background:linear-gradient(90deg,#161b22 25%,#222b36 50%,#161b22 75%);background-size:200% 100%;animation:mysk 1.2s linear infinite}
 @keyframes mysk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.my-card.seen .my-prev{opacity:.5}
 .my-selbar{position:sticky;top:0;z-index:20;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.5rem .65rem;margin-bottom:.6rem;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .my-selbar select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.3rem .5rem;font:inherit;max-width:180px}
 .my-auto{font-size:.7rem;color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.05rem .45rem}
@@ -682,7 +683,7 @@ MY.siteScan=async function(){
   if(ST.busy) return;
   const a=($('my-site')?.value||'').trim(); ST.siteAddr=a;
   if(!a){ toast('Site adresi ya da anahtar kelime yaz','error'); return; }
-  if(!looksUrl(a)){ return MY.siteFind(a); }
+  if(!looksUrl(a)){ const t=$('my-tq'); if(t) t.value=a; return MY.collect(true); }
   return MY.siteScanMany([a.startsWith('http')?a:'https://'+a]);
 };
 MY.siteFind=async function(kw){
@@ -691,16 +692,22 @@ MY.siteFind=async function(kw){
   try{ ST.siteList=await findSites(kw); }catch(e){}
   ST.busy=false; ST.siteKw=kw; drawSiteList();
 };
-function drawSiteList(){
+function siteBoxHtml(){
   const l=ST.siteList||[]; const sel=ST.siteSelU||new Set();
-  if(!l.length){ $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">Bu anahtar kelime için site bulunamadı. Farklı/İngilizce kelime dene ya da doğrudan site adresi yaz.</div>'; return; }
-  $('my-res').innerHTML=`<div class="my-row"><b>🔗 “${esc(ST.siteKw)}” için bulunan siteler (${l.length})</b>
+  if(!l.length) return '<div id="my-sitebox"></div>';
+  return `<div id="my-sitebox" class="my-sitebox"><div class="my-row" style="margin-top:1rem"><b>🔗 “${esc(ST.siteKw||'')}” için içerik sunan siteler (${l.length})</b>
     <button class="btn btn-secondary btn-sm" onclick="MY.siteSelAll()">${sel.size===l.length?'Seçimi bırak':'☑ Tümünü seç'}</button>
     <button class="btn btn-primary btn-sm" ${sel.size?'':'disabled'} onclick="MY.siteScanSel()">🔎 Seçilenleri tara (${sel.size})</button></div>
-    <div class="my-sitelist">${l.map((x,i)=>`<label class="my-siterow ${sel.has(x.url)?'on':''}"><input type="checkbox" ${sel.has(x.url)?'checked':''} onchange="MY.siteSelTog(${i})"><div style="min-width:0"><div class="t">${esc(x.title)}</div><div class="u">${esc(x.host)}</div></div><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Siteyi aç">↗</a><button class="btn btn-secondary btn-sm" onclick="event.preventDefault();event.stopPropagation();MY.siteScanMany(['${esc(x.url)}'])">Tara</button></label>`).join('')}</div>`;
+    <div class="my-sitelist">${l.map((x,i)=>`<label class="my-siterow ${sel.has(x.url)?'on':''}"><input type="checkbox" ${sel.has(x.url)?'checked':''} onchange="MY.siteSelTog(${i})"><div style="min-width:0"><div class="t">${esc(x.title)}</div><div class="u">${esc(x.host)}</div></div><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Siteyi aç">↗</a><button class="btn btn-secondary btn-sm" onclick="event.preventDefault();event.stopPropagation();MY.siteScanMany(['${esc(x.url)}'])">Tara</button></label>`).join('')}</div></div>`;
 }
-MY.siteSelTog=function(i){ const u=ST.siteList[i].url; if(ST.siteSelU.has(u)) ST.siteSelU.delete(u); else ST.siteSelU.add(u); drawSiteList(); };
-MY.siteSelAll=function(){ const l=ST.siteList||[]; if(ST.siteSelU.size===l.length) ST.siteSelU=new Set(); else l.forEach(x=>ST.siteSelU.add(x.url)); drawSiteList(); };
+function refreshSiteBox(){ const b=$('my-sitebox'); if(b) b.outerHTML=siteBoxHtml(); }
+function drawSiteList(){ $('my-res').innerHTML=siteBoxHtml()||''; }
+function loadSiteBox(q){
+  if(!q||ST.siteBoxKw===q) return; ST.siteBoxKw=q; ST.siteList=[]; ST.siteSelU=new Set(); refreshSiteBox();
+  findSites(q).then(l=>{ if(ST.siteBoxKw!==q) return; ST.siteList=l||[]; ST.siteKw=q; refreshSiteBox(); }).catch(()=>{});
+}
+MY.siteSelTog=function(i){ const u=ST.siteList[i].url; if(ST.siteSelU.has(u)) ST.siteSelU.delete(u); else ST.siteSelU.add(u); refreshSiteBox(); };
+MY.siteSelAll=function(){ const l=ST.siteList||[]; if(ST.siteSelU.size===l.length) ST.siteSelU=new Set(); else l.forEach(x=>ST.siteSelU.add(x.url)); refreshSiteBox(); };
 MY.siteScanSel=function(){ MY.siteScanMany([...ST.siteSelU]); };
 MY.siteScanMany=async function(urls){
   if(ST.busy||!urls.length) return;
@@ -1035,6 +1042,11 @@ async function searchSrc(src,q,page){
   if(src==='soz'||src==='emoji_ai') return aiCollect(src,q);
   return [];
 }
+function _h53(str){ let h1=0xdeadbeef,h2=0x41c6ce57; for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); } h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+const _sk=x=>_h53(String(x).replace(/^https?:\/\/(www\.)?/i,'').split('#')[0]);
+function _seenLoad(){ try{ return new Set(JSON.parse(localStorage.getItem('my_seen2')||'[]')); }catch(e){ return new Set(); } }
+function _seenAdd(urls){ try{ const a=JSON.parse(localStorage.getItem('my_seen2')||'[]'); const st=new Set(a); urls.forEach(u=>{ const k=_sk(u); if(!st.has(k)){ st.add(k); a.push(k); } }); localStorage.setItem('my_seen2',JSON.stringify(a.slice(-9000))); }catch(e){} }
+const _isMedia=x=>x&&x.tur!=='emoji'&&x.tur!=='soz'&&x.url;
 function loadingHtml(q){
   return `<div class="my-load"><span class="hg">⏳</span><div><b>Aranıyor…</b><div class="my-muted" style="font-size:.78rem">“${esc(q)}” için sonuçlar getiriliyor</div></div></div><div class="my-skel">${Array.from({length:10},(_,k)=>`<i style="flex:${150+(k*37)%110} 1 ${150+(k*37)%110}px"></i>`).join('')}</div>`;
 }
@@ -1044,8 +1056,8 @@ MY.collect=async function(reset){
   const q=($('my-tq')?.value||'').trim();
   const list=[...ST.srcs];
   if(!q){ toast(list[0]==='site'?'Site adresi yaz':'Anahtar kelime yaz','error'); return; }
-  if(reset){ ST.res=[]; ST.sel=new Set(); ST.pg={}; ST.pinTokMap={}; ST.notes=[]; ST.lastQuery=q; ST.doneSrc=new Set(); ST.sims={}; try{ MY.autoFolder(q); }catch(e){} }
-  ST.busy=true; if(reset||!ST.res.length) $('my-res').innerHTML=loadingHtml(q); else toast('⏳ Daha fazla getiriliyor…','info');
+  if(reset){ ST.res=[]; ST.sel=new Set(); ST.pg={}; ST.pinTokMap={}; ST.notes=[]; ST.lastQuery=q; ST.doneSrc=new Set(); ST.sims={}; ST.seenSnap=_seenLoad(); ST._auto=0; ST.autoFill=true; ST.siteBoxKw=null; ST.siteList=[]; try{ MY.autoFolder(q); }catch(e){} }
+  ST.busy=true; if(reset||!ST.res.length) $('my-res').innerHTML=loadingHtml(q); else if(!ST.autoFill) toast('⏳ Daha fazla getiriliyor…','info');
   _searchBtn(true);
   const _oldLen=ST.res.length;
   const todo=list.filter(k=>!(ST.doneSrc&&ST.doneSrc.has(k)));
@@ -1064,10 +1076,20 @@ MY.collect=async function(reset){
   // kaynakları dönüşümlü karıştır, aynı adresi tekrar ekleme
   const seen=new Set(ST.res.map(x=>x.url||x.metin)); const mixed=[]; const mx=Math.max(0,...lists.map(l=>l.length));
   for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(!seen.has(key)){ seen.add(key); mixed.push(x); } } });
-  ST.res=ST.res.concat(mixed); ST.more=more; if(!reset&&mixed.length) ST.focusIdx=_oldLen;
+  if(ST.seenSnap) mixed.forEach(x=>{ if(_isMedia(x)) x._seen=ST.seenSnap.has(_sk(x.url)); });
+  mixed.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+  ST.res=ST.res.concat(mixed); ST.more=more; if(ST.autoFill) ST.res.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+  if(!reset&&mixed.length&&!ST.autoFill) ST.focusIdx=_oldLen;
   const note=ST.notes.length?'<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+ST.notes.map(esc).join('<br>')+'</div>':'';
   if(!ST.res.length) $('my-res').innerHTML=note+'<div class="my-muted">Sonuç bulunamadı.</div>'; else drawRes(ST.more);
   ST.busy=false; _searchBtn(false);
+  if(ST.autoFill){
+    const nn=ST.res.filter(x=>_isMedia(x)&&!x._seen).length;
+    if(nn<24&&ST.more&&ST._auto<2&&ST.res.length){ ST._auto++; return MY.collect(false); }
+    ST.autoFill=false;
+  }
+  _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
+  if(ST.res.length) loadSiteBox(ST.lastQuery||q);
 };
 const _IC={zoom:'<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',save:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',open:'<path d="M14 3h7v7"/><path d="m21 3-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>'};
 function ic(n){ return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+_IC[n]+'</svg>'; }
@@ -1086,7 +1108,7 @@ function resCard(r,i){
   const _bO=`<a class="my-ob op" title="Videoyu kendi sitesinde aç" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ic('open')}<span>Aç</span></a>`;
   const ov=`<div class="my-ov" onclick="event.stopPropagation()">${r.link?_bO+_bS+_bZ:_bF+_bS+_bK+_bZ}</div>`;
   const ck=`<label class="my-ck" title="Seç (Shift ile aralık)" onclick="event.stopPropagation()"><input type="checkbox" ${ST.sel.has(i)?'checked':''} onclick="MY.tick(${i},event)"></label>`;
-  return `<div class="my-card ${ST.sel.has(i)?'sel':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
+  return `<div class="my-card ${ST.sel.has(i)?'sel':''}${r._seen?' seen':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r._seen?'👁 ':''}${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
 }
 function drawRes(more){
   const wrap=$('my-res'); const body=$('my-body'); const keep=body?body.scrollTop:0;
@@ -1101,7 +1123,7 @@ function drawRes(more){
     (after[i]||[]).forEach(k=>{ const ids=ST.sims[k]||[]; const t=ST.res[k];
       html+=`<div class="my-simblock"><div class="my-row" style="margin:0 0 .4rem"><b style="font-size:.82rem">✨ Benzerleri: ${esc((t&&t.ad||'').slice(0,50))}</b> <span class="my-muted">(${ids.length})</span><button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="MY.simClose(${k})">✕ Kapat</button></div><div class="my-grid">${ids.map(j=>resCard(ST.res[j],j)).join('')||'<div class="my-muted">Benzer sonuç bulunamadı</div>'}</div></div>`; });
   });
-  wrap.innerHTML=(ST.res.length?selBar():'')+(ST.res.some(r=>r.tur==='video')?vfBar():'')+'<div class="my-grid jf" id="my-maingrid">'+html+'</div>'+(more?'<div class="my-row" style="margin-top:.6rem"><button class="btn btn-secondary btn-sm" onclick="MY.collect(false)">Daha fazla yükle</button></div>':'');
+  wrap.innerHTML=(ST.res.length?selBar():'')+(ST.res.some(r=>r.tur==='video')?vfBar():'')+'<div class="my-grid jf" id="my-maingrid">'+html+'</div>'+(more?'<div class="my-row" style="margin-top:.6rem"><button class="btn btn-secondary btn-sm" onclick="MY.collect(false)">Daha fazla yükle</button></div>':'')+siteBoxHtml();
   if(ST.notes&&ST.notes.length) wrap.insertAdjacentHTML('afterbegin','<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+ST.notes.map(esc).join('<br>')+'</div>');
   hydrateThumbs(wrap); applyVF();
   const g=$('my-maingrid'); if(g){ const n=getComputedStyle(g).gridTemplateColumns.split(' ').length; if(n>0) ST.cols=n; }
