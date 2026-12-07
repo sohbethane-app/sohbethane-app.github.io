@@ -83,6 +83,7 @@ function css(){
 .my-grid.jf .my-card{container-type:inline-size}
 .my-ov{position:absolute;top:6px;right:6px;z-index:6;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 .my-ob{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;padding:5px 8px;font:600 .7rem/1 inherit;color:#fff;cursor:pointer;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.5);backdrop-filter:blur(4px)}
+.my-fo2{display:inline-flex;gap:2px}.my-ob.mini{padding:5px 7px}
 .my-ob.zm{background:rgba(13,17,23,.78)}.my-ob.sd{background:#e11d48}.my-ob.sv{background:#238636}.my-ob.fo{background:#1f6feb}.my-ob.op{background:#8957e5}
 .my-ob:hover{filter:brightness(1.15)}
 @container (max-width:165px){.my-ob span{display:none}.my-ob{padding:6px}}
@@ -1208,6 +1209,13 @@ MY.collect=async function(reset){
   _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
   if(ST.res.length) loadSiteBox(ST.lastQuery||q);
 };
+function _sugFolder(r){
+  if(!r) return null;
+  if(r._klasor) return ST.folders.find(f=>f.id===r._klasor)||null;
+  if(r._sugId===undefined){ const f=pinFolderFor(((r._pinText||r.ad||'')+' '+(ST.lastQuery||'')).trim())||ST.folders.find(x=>x.id===(ST.tf||ST.folderId))||null; r._sugId=f?f.id:null; }
+  return ST.folders.find(f=>f.id===r._sugId)||null;
+}
+MY.saveSug=function(i,btn){ const r=ST.res[i]; const f=_sugFolder(r); if(!f){ MY.pickFor([i],btn); return; } MY.saveSel(f.id,[i]); };
 const _IC={zoom:'<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',save:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',open:'<path d="M14 3h7v7"/><path d="m21 3-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>'};
 function ic(n){ return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+_IC[n]+'</svg>'; }
 function resCard(r,i){
@@ -1218,7 +1226,8 @@ function resCard(r,i){
   else if(r.tur==='video') prev=`<div class="my-prev"><video data-vurl="${esc(r.url)}" ${r.thumb?'poster="'+esc(r.thumb)+'"':''} controls muted playsinline preload="metadata" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000" onclick="event.stopPropagation()"></video></div>`;
   else prev=`<div class="my-prev" style="cursor:zoom-in;aspect-ratio:${_ar}" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb||r.url)}" data-tfb="${esc(r.thumbFb||'')}" alt=""></div>`;
   const _fn=(ST.folders.find(f=>f.id===(ST.tf||ST.folderId))||{}).ad||'';
-  const _bF=`<button type="button" class="my-ob fo" title="Klasöre kaydet / başka klasör seç…" onclick="MY.pickFor([${i}],this)">${ic('folder')}<span>Klasör${r._klasor?' ✓':''}</span></button>`;
+  const _sf=_sugFolder(r); const _sn=_sf?(_sf.ad.length>11?_sf.ad.slice(0,10)+'…':_sf.ad):'';
+  const _bF=`<span class="my-fo2"><button type="button" class="my-ob fo" title="${_sf?(r._klasor?'Kaydedildi: ':'Otomatik seçilen klasöre kaydet: ')+esc(_sf.ad):'Klasör seç…'}" onclick="MY.saveSug(${i},this)">${ic('folder')}<span>${r._klasor?'✓ ':''}${esc(_sn)||'Klasör'}</span></button><button type="button" class="my-ob fo mini" title="Başka klasör seç…" onclick="MY.pickFor([${i}],this)">▾</button></span>`;
   const _bS=`<button type="button" class="my-ob sd" title="Bu sohbete gönder" onclick="MY.sendRes([${i}])">${ic('send')}<span>Gönder</span></button>`;
   const _bK=`<button type="button" class="my-ob sv" title="Kütüphaneye kaydet${_fn?' → '+esc(_fn):''}" onclick="MY.saveOne(${i})">${ic('save')}<span>Kaydet</span></button>`;
   const _bZ=`<button type="button" class="my-ob zm" title="Büyük göster" onclick="MY.zoom(${i})">${ic('zoom')}<span>Büyüt</span></button>`;
@@ -1396,11 +1405,12 @@ MY.pickFor=function(idx,btn){
   MY.closePick();
   const q=TURKEY(ST.lastQuery||'');
   const last=(()=>{try{return JSON.parse(localStorage.getItem('my_lastf')||'[]');}catch(e){return [];}})();
-  const score=f=>{const n=TURKEY(f.ad); let sc=last.indexOf(f.id); sc=sc<0?99:sc; if(q&&(q.includes(n)||n.includes(q))) sc=-1; return sc;};
+  const sugF=idx.length===1?_sugFolder(ST.res[idx[0]]):pinFolderFor(ST.lastQuery||'');
+  const score=f=>{const n=TURKEY(f.ad); let sc=last.indexOf(f.id); sc=sc<0?99:sc; if(q&&(q.includes(n)||n.includes(q))) sc=-1; if(sugF&&f.id===sugF.id) sc=-2; return sc;};
   const fl=[...ST.folders].sort((a,b)=>score(a)-score(b));
   const box=document.createElement('div'); box.id='my-pick'; box.className='my-pick';
   box.innerHTML='<div class="my-pick-h">📁 '+idx.length+' öğeyi klasöre gönder <span onclick="MY.closePick()" style="cursor:pointer;float:right">✕</span></div>'+
-    '<div class="my-pick-l">'+fl.map(f=>'<button class="btn btn-secondary btn-sm" onclick="MY.pickDo(\''+f.id+'\',['+idx.join(',')+'])">'+esc(f.ad)+(score(f)<0?' ⭐':'')+'</button>').join('')+'</div>'+
+    (sugF?'<button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:.4rem" onclick="MY.pickDo(\''+sugF.id+'\',['+idx.join(',')+'])">⭐ Önerilen: '+esc(sugF.ad)+' — kaydet</button>':'')+'<div class="my-pick-l">'+fl.map(f=>'<button class="btn btn-secondary btn-sm" onclick="MY.pickDo(\''+f.id+'\',['+idx.join(',')+'])">'+esc(f.ad)+(score(f)<0?' ⭐':'')+'</button>').join('')+'</div>'+
     '<div class="my-pick-n"><input id="my-pick-new" class="input" placeholder="+ Yeni klasör adı" maxlength="60"><button class="btn btn-primary btn-sm" onclick="MY.pickNew(['+idx.join(',')+'])">Oluştur ve gönder</button></div>';
   document.body.appendChild(box);
   const r=btn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16);
