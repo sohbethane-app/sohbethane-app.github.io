@@ -810,6 +810,13 @@ async function findSites(kw){
 MY.siteScan=async function(){
   const a=($('my-site')?.value||'').trim(); ST.siteAddr=a;
   if(!a){ toast('Site adresi ya da anahtar kelime yaz','error'); return; }
+  // arama motoru bağlantısı (Yandex / Bing / Google) yapıştırıldıysa: kelimeyi çıkarıp o motorda ara
+  try{ const uu=new URL(a.startsWith('http')?a:'https://'+a); const h=uu.hostname.replace(/^www\./,'');
+    const isY=/(^|\.)yandex\.[a-z.]+$/i.test(h), isB=/(^|\.)bing\.com$/i.test(h), isG=/(^|\.)google\.[a-z.]+$/i.test(h);
+    if(isY||isB||isG){ const q=(uu.searchParams.get(isY?'text':'q')||'').trim();
+      if(q){ const p=uu.pathname.toLowerCase(); const vid=/video/.test(p)||uu.searchParams.get('tbm')==='vid'; const gif=uu.searchParams.get('itype')==='gifan'||/animatedgif/i.test(uu.search);
+        ST.modes=new Set([vid?'video':(gif?'gif':'resim')]); ST.eng=isY?'yandex':(isB?'bing':'google'); try{ applyMode(); }catch(e){}
+        const t=$('my-tq'); if(t) t.value=q; toast('Bağlantıdaki arama kelimesi kullanıldı: «'+q+'»','info'); return MY.collect(true); } } }catch(e){}
   if(!looksUrl(a)){ const t=$('my-tq'); if(t) t.value=a; return MY.collect(true); }
   return MY.siteScanMany([a.startsWith('http')?a:'https://'+a]);
 };
