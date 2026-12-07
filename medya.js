@@ -1876,11 +1876,23 @@ async function renderOto(){
       <select class="input" onchange="MY.otoSet('${f.id}',{turler:this.value})"><option value="resim,gif" ${f.turler==='resim,gif'?'selected':''}>Resim+GIF</option><option value="resim" ${f.turler==='resim'?'selected':''}>Yalnız resim</option><option value="gif" ${f.turler==='gif'?'selected':''}>Yalnız GIF</option></select>
     </div></div>`).join('');
   body.innerHTML=`<div class="my-muted" style="margin-bottom:.6rem">Açık olan klasörler için sistem her gün (≈03:00) günlük hedef kadar yeni <b>aday</b> bulur. Adaylar sen onaylayana kadar yayına girmez; onaylayınca klasöre kaydolur. "Kullanıcılara açık" işaretlenen klasörlerin içeriğini tüm üyeler görebilir, diğer her şey yalnızca sana özeldir.</div>
-    <button class="btn btn-secondary btn-sm" onclick="MY.otoNow()">⚡ Şimdi topla</button><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
+    <button class="btn btn-secondary btn-sm" onclick="MY.otoNow()">⚡ Şimdi topla</button>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem;align-items:center"><span class="my-muted">Tüm klasörler (${ST.folders.length}):</span>
+      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',true)">✓ Hepsinde otomatik topla</button>
+      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',false)">✕ Hepsinde kapat</button>
+      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',true)">👥 Hepsini kullanıcılara aç</button>
+      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kapat</button></div><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
 }
 MY.otoSet=async function(id,patch){
   const {error}=await sb.from('medya_klasorler').update(patch).eq('id',id);
   if(error) toast('Kaydedilemedi: '+error.message,'error'); else { toast('Kaydedildi ✓','success'); const f=ST.folders.find(x=>x.id===id); if(f) Object.assign(f,patch); }
+};
+MY.otoAll=async function(key,val){
+  const n=ST.folders.length; if(!n) return;
+  if(!confirm('Tüm klasörler ('+n+') için "'+(key==='otomatik'?'otomatik toplama':'kullanıcılara açık')+'" '+(val?'AÇILSIN':'KAPATILSIN')+' mı?')) return;
+  const {error}=await sb.from('medya_klasorler').update({[key]:val}).in('id',ST.folders.map(f=>f.id));
+  if(error){ toast('Kaydedilemedi: '+error.message,'error'); return; }
+  ST.folders.forEach(f=>f[key]=val); toast(n+' klasör güncellendi ✓','success'); renderOto();
 };
 MY.otoNow=async function(){
   const {error}=await sb.rpc('medya_topla_simdi'); if(error){ toast(error.message,'error'); return; }
