@@ -38,6 +38,8 @@ const AI_DEFS={
 
 const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'topla',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
   src:'yandex_free_img',srcs:new Set(['yandex_free_img']),pinT:new Set(['resim','gif','video']),mode:'resim',modes:new Set(['resim']),eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
+// 'meşgul' durumu 90 sn sonra kendiliğinden düşer (takılı kalan bir arama diğer düğmeleri kilitlemesin)
+{ let _b=0; Object.defineProperty(ST,'busy',{configurable:true,enumerable:true,get(){ return !!_b&&Date.now()-_b<90000; },set(v){ _b=v?Date.now():0; }}); }
 
 // ───────── arayüz ─────────
 function css(){
@@ -806,7 +808,6 @@ async function findSites(kw){
   return out.slice(0,30);
 }
 MY.siteScan=async function(){
-  if(ST.busy) return;
   const a=($('my-site')?.value||'').trim(); ST.siteAddr=a;
   if(!a){ toast('Site adresi ya da anahtar kelime yaz','error'); return; }
   if(!looksUrl(a)){ const t=$('my-tq'); if(t) t.value=a; return MY.collect(true); }
@@ -836,11 +837,15 @@ MY.siteSelTog=function(i){ const u=ST.siteList[i].url; if(ST.siteSelU.has(u)) ST
 MY.siteSelAll=function(){ const l=ST.siteList||[]; if(ST.siteSelU.size===l.length) ST.siteSelU=new Set(); else l.forEach(x=>ST.siteSelU.add(x.url)); refreshSiteBox(); };
 MY.siteScanSel=function(){ MY.siteScanMany([...ST.siteSelU]); };
 MY.siteScanMany=async function(urls){
-  if(ST.busy||!urls.length) return;
+  if(!urls.length) return;
+  try{ return await _siteScanMany(urls); }catch(e){ ST.busy=false; toast('Tarama hatası: '+(e.message||e),'error'); try{ $('my-res').innerHTML='<div style="color:#f85149">Tarama başarısız: '+esc(e.message||String(e))+'</div>'; }catch(_){} }
+};
+async function _siteScanMany(urls){
+  ST.busy=false;
   ST.res=[]; ST.sims={}; ST.sel=new Set(); ST.notes=[]; ST.more=false; ST.doneSrc=new Set(); ST.pg={};
   ST.lastQuery=(ST.siteKw&&urls.length>0&&!looksUrl(ST.siteAddr||'')?ST.siteKw:urls[0].replace(/^https?:\/\//i,'').split('/')[0]);
   ST.busy=true; let done=0; const total=urls.length;
-  const upd=()=>{ $('my-res').innerHTML='<div class="my-muted">Siteler taranıyor… '+done+'/'+total+' ('+ST.res.length+' sonuç)</div>'; }; upd();
+  const upd=()=>{ $('my-res').innerHTML='<div class="my-load"><span class="hg">⏳</span><div><b>Site taranıyor…</b><div class="my-muted" style="font-size:.78rem">'+done+'/'+total+' site · '+ST.res.length+' sonuç bulundu</div></div></div>'; }; upd(); _searchBtn(true);
   const all=[]; const seen=new Set(); const fails=[]; let idx=0;
   const c={gif:0,resim:0,video:0};
   async function worker(){ while(idx<urls.length){ const u=urls[idx++]; try{ const r=await siteSearch(u); const host=u.replace(/^https?:\/\//i,'').split('/')[0].replace(/^www\./,'');
@@ -849,10 +854,10 @@ MY.siteScanMany=async function(urls){
   await Promise.all([worker(),worker(),worker()]);
   ST.res=all;
   ST.notes=['Taranan: '+(total-fails.length)+'/'+total+' site — bulunan: '+c.gif+' GIF, '+c.resim+' resim, '+c.video+' video'+(fails.length?' · taranamayan: '+fails.slice(0,5).join(', '):'')];
-  ST.busy=false;
+  ST.busy=false; _searchBtn(false);
   if(!all.length) $('my-res').innerHTML='<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+esc(ST.notes[0])+'</div><div class="my-muted">Seçili türde sonuç yok; başka tür seç ya da başka site dene.</div>'+(ST.siteList&&ST.siteList.length?'<div class="my-row"><button class="btn btn-secondary btn-sm" onclick="drawSiteListBack()">← Site listesine dön</button></div>':'');
   else { drawRes(false); if(ST.siteList&&ST.siteList.length) $('my-res').insertAdjacentHTML('afterbegin','<div class="my-row"><button class="btn btn-secondary btn-sm" onclick="drawSiteListBack()">← Site listesine dön</button></div>'); }
-};
+}
 window.drawSiteListBack=function(){ drawSiteList(); };
 MY.srcToggle=function(k){
   if(ST.srcs.has(k)) { ST.srcs.delete(k); if(!ST.srcs.size) ST.srcs.add(k); }
