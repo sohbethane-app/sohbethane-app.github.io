@@ -74,6 +74,7 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .my-sub{margin-left:1.6rem;padding:.25rem .6rem;font-size:.8rem;border-radius:6px;cursor:pointer;border-left:2px solid rgba(255,255,255,.2)}
 .my-sub:hover{background:rgba(255,255,255,.08)}
 .my-sub.on{background:rgba(225,29,72,.3);font-weight:700;border-left-color:#e11d48}
+.my-fn::before{content:attr(data-n)}
 .my-fold.on{background:var(--acc,#e11d48);color:#fff;font-weight:700;border-color:rgba(255,255,255,.35);box-shadow:0 2px 10px rgba(225,29,72,.35)}
 .my-fold.on .my-grpb{opacity:1;filter:brightness(2)}
 .my-split{align-items:start}
@@ -390,7 +391,7 @@ function foldersHtml(){
     const fs=ST.folders.filter(f=>grupOf(f)===g).sort((x,y)=>x.ad.localeCompare(y.ad,'tr'));
     const open=ST.gopen.has(g); const hasAct=act&&actF&&grupOf(actF)===g;
     return `<div class="my-grp${hasAct?' hasact':''}" onclick="MY.grpTog(${gi})" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterGrp(${gi})" ondragleave="MY.dgLeaveGrp()" ondrop="MY.dropGrp(event,${gi})"><span>${open?'▾':'▸'} ${esc(g)} <span class="my-muted">(${fs.length})</span>${hasAct&&!open?' <span class="my-actn">· '+esc(actF.ad)+'</span>':''}</span><button class="my-grpb" title="Grup adını değiştir" onclick="event.stopPropagation();MY.grpRename(${gi})">✏️</button></div>`
-     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}${ST.fsel.has(f.id)?' fsel':''}" data-fid="${f.id}" draggable="true" ondragstart="MY.dragFolder(event,'${f.id}')" ondragend="MY.dragEnd()" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterFold(event,this)" ondragleave="MY.dgLeaveFold(this)" ondrop="MY.dropFold(event,'${f.id}')" style="margin-left:.6rem" onclick="MY.foldClick(event,'${f.id}')"><span translate="no" class="notranslate">📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`+(f.id===ST.folderId&&act?subTypes():'')).join(''):'');
+     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}${ST.fsel.has(f.id)?' fsel':''}" data-fid="${f.id}" draggable="true" ondragstart="MY.dragFolder(event,'${f.id}')" ondragend="MY.dragEnd()" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterFold(event,this)" ondragleave="MY.dgLeaveFold(this)" ondrop="MY.dropFold(event,'${f.id}')" style="margin-left:.6rem" onclick="MY.foldClick(event,'${f.id}')"><span class="my-fn" data-n="📁 ${esc(f.ad)}"></span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`+(f.id===ST.folderId&&act?subTypes():'')).join(''):'');
   }).join('');
 }
 function subTypes(){
@@ -401,7 +402,8 @@ function subTypes(){
   return row('','Tümü',its.length)+keys.map(k=>row(k,k==='_d'?'📎 Diğer':L[k],c[k])).join('');
 }
 MY.setType=function(k){ ST.ltype=k||''; redrawFolders(); drawGrid(); };
-function redrawFolders(){ const c=$('my-flist'); if(c) c.innerHTML=foldersHtml(); }
+function redrawFolders(){ const c=$('my-flist'); if(!c) return; const p=c.parentElement, b=$('my-body'); const ps=p?p.scrollTop:0, bs=b?b.scrollTop:0, ws=window.scrollY;
+  c.style.minHeight=c.offsetHeight+'px'; c.innerHTML=foldersHtml(); c.style.minHeight=''; if(p) p.scrollTop=ps; if(b) b.scrollTop=bs; if(window.scrollY!==ws) window.scrollTo(0,ws); }
 MY.grpTog=function(gi){ const g=(ST._grps||[])[gi]; if(g==null) return; ST.gopen=ST.gopen&&ST.gopen.has(g)?new Set():new Set([g]); redrawFolders(); };
 MY.foldClick=function(e,id){ if(e&&(e.ctrlKey||e.metaKey)){ if(!ST.fsel) ST.fsel=new Set(); if(ST.fsel.has(id)) ST.fsel.delete(id); else ST.fsel.add(id); redrawFolders(); return; } ST.fsel=new Set(); MY.pickFolder(id); };
 async function _setGrup(ids,g,manual){ if(!ids.length) return; const {error}=await sb.from('medya_klasorler').update({grup:g,grup_elle:!!manual}).in('id',ids); if(error){ toast('Grup değiştirilemedi: '+error.message,'error'); return false; } ST.folders.forEach(f=>{ if(ids.includes(f.id)){ f.grup=g; f.grup_elle=!!manual; } }); return true; }
@@ -610,8 +612,9 @@ function markFolder(){ document.querySelectorAll('#my-body .my-fold[data-fid]').
 MY.pickFolder=async function(id){
   if(!$('my-grid')||!document.querySelector('#my-body .my-fold[data-fid]')){ ST.lsel=new Set(); ST.folderId=id; ST.q=''; ST.ltype=''; await renderLib(); return; }
   ST.lsel=new Set(); ST.folderId=id; ST.q=''; { const f0=ST.folders.find(x=>x.id===id); if(f0) ST.gopen=new Set([grupOf(f0)]); } redrawFolders(); const sq=$('my-q'); if(sq) sq.value='';
-  $('my-grid').innerHTML='<div class="my-load"><span class="hg">⏳</span><b>Yükleniyor…</b></div>';
-  await Promise.all([loadSent(),loadItems()]); redrawFolders(); drawGrid();
+  const gr=$('my-grid'), bd=$('my-body'), bs=bd?bd.scrollTop:0; gr.style.minHeight=Math.max(gr.offsetHeight,300)+'px';
+  gr.innerHTML='<div class="my-load"><span class="hg">⏳</span><b>Yükleniyor…</b></div>'; if(bd) bd.scrollTop=bs;
+  await Promise.all([loadSent(),loadItems()]); redrawFolders(); await drawGrid(); gr.style.minHeight=''; if(bd) bd.scrollTop=bs;
 };
 MY.search=async function(){ ST.q=($('my-q').value||'').trim(); await renderLib(); };
 MY.toggleSent=function(v){ ST.showSent=!!v; drawGrid(); };
@@ -1905,7 +1908,7 @@ async function renderOto(){
   const {data:cnt}=await sb.from('medya_aday').select('klasor_id');
   const c={}; (cnt||[]).forEach(r=>c[r.klasor_id]=(c[r.klasor_id]||0)+1);
   const rows=ST.folders.map(f=>`<div class="my-fold" style="display:block;cursor:default;margin-bottom:.5rem;padding:.6rem">
-    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center"><b>📁 ${esc(f.ad)}</b>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center"><b class="my-fn" data-n="📁 ${esc(f.ad)}"></b>
       <label class="my-muted"><input type="checkbox" ${f.otomatik?'checked':''} onchange="MY.otoSet('${f.id}',{otomatik:this.checked})"> Her gün otomatik aday topla</label>
       <label class="my-muted"><input type="checkbox" ${f.kullanici_acik?'checked':''} onchange="MY.otoSet('${f.id}',{kullanici_acik:this.checked})"> 👥 Kullanıcılara açık</label>
       <span class="my-muted">${f.son_toplama?'son toplama: '+new Date(f.son_toplama).toLocaleString('tr-TR'):'henüz toplanmadı'}</span>
