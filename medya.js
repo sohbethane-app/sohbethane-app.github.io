@@ -37,7 +37,7 @@ const AI_DEFS={
 };
 
 const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'lib',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
-  src:'bing_img',srcs:new Set(['bing_img','bing_gif']),pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
+  src:'yandex_free_img',srcs:new Set(['yandex_free_img']),mode:'resim',eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
 
 // ───────── arayüz ─────────
 function css(){
@@ -73,6 +73,22 @@ function css(){
 .my-dur{position:absolute;top:.35rem;right:.35rem;z-index:3;background:rgba(0,0,0,.75);color:#fff;font-size:.7rem;padding:.1rem .4rem;border-radius:6px}
 .my-zoom{position:absolute;top:.35rem;right:.35rem;z-index:4;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:6px;width:28px;height:28px;font-size:1rem;cursor:zoom-in}
 .my-card[data-vid] .my-zoom{top:2rem}
+.my-grid.jf{display:flex;flex-wrap:wrap;gap:6px}
+.my-grid.jf::after{content:'';flex-grow:1000}
+.my-grid.jf .my-card{min-width:90px;background:#0d1117}
+.my-grid.jf .my-prev{height:auto;background:#0d1117}
+.my-grid.jf .my-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.my-grid.jf .my-simblock{flex:0 0 100%}
+.my-card.my-bad{display:none}
+.my-dim{position:absolute;left:6px;top:6px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:.66rem;padding:1px 6px;border-radius:6px;pointer-events:none}
+.my-yx{border:1px solid var(--brd,#30363d);border-radius:14px;padding:.7rem;margin-bottom:.7rem;background:var(--bg2,#161b22)}
+.my-yx .bar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.my-yx .bar input{flex:1;min-width:160px;font-size:1rem;padding:.55rem .8rem;border-radius:999px;background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d)}
+.my-yx .tabs{display:flex;gap:.3rem;margin:.55rem 0 .35rem;flex-wrap:wrap}
+.my-yx .tabs button{background:transparent;color:inherit;border:0;border-bottom:2px solid transparent;padding:.3rem .8rem;cursor:pointer;font:inherit;font-weight:600;opacity:.7}
+.my-yx .tabs button.on{opacity:1;border-color:#fc3f1d}
+.my-yx .flt{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;font-size:.78rem}
+.my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
 .my-lb{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:.6rem;padding:2.5rem .5rem .5rem}
 .my-lb-box{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
@@ -246,7 +262,12 @@ function hydrateVideos(root){ root.querySelectorAll('video[data-vurl]').forEach(
   // Doğrudan yüklenemediyse (hotlink engeli vb. hata vermeden takılırsa) 3 sn sonra sunucu üzerinden getir
   setTimeout(()=>{ if(!tried&&(v.readyState<2||!v.videoWidth)) viaProxy(); },3000);
 }); }
-function hydrateThumbs(root){ hydrateVideos(root); root.querySelectorAll('img[data-turl]').forEach(async im=>{ let u=await thumb(im.dataset.turl); if(!u&&im.dataset.tfb) u=await thumb(im.dataset.tfb); if(u) im.src=u; }); }
+let _thQ=[],_thRun=0,_thIO=null;
+function _thPump(){ while(_thRun<6&&_thQ.length){ const im=_thQ.shift(); if(!im.isConnected||im.src) continue; _thRun++;
+  (async()=>{ let u=await thumb(im.dataset.turl); if(!u&&im.dataset.tfb) u=await thumb(im.dataset.tfb); if(u) im.src=u; else im.closest('.my-card')&&im.closest('.my-card').classList.add('my-bad'); })().finally(()=>{ _thRun--; _thPump(); }); } }
+function hydrateThumbs(root){ hydrateVideos(root);
+  if(!_thIO&&'IntersectionObserver' in window){ _thIO=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ _thIO.unobserve(e.target); _thQ.push(e.target); } }); _thPump(); },{root:document.getElementById('my-body'),rootMargin:'700px'}); }
+  root.querySelectorAll('img[data-turl]').forEach(im=>{ if(im.src||im.dataset.q) return; im.dataset.q='1'; if(_thIO) _thIO.observe(im); else { _thQ.push(im); } }); _thPump(); }
 
 // ───────── veri ─────────
 async function loadFolders(){
@@ -612,11 +633,21 @@ function renderTopla(){
       ${[['gif','🎞 GIF'],['resim','🖼 Resim'],['video','🎬 Video']].map(([t,l])=>siteChip('s_'+t,l,ST.siteTypes.has(t),`MY.siteType('${t}')`)).join('')}
       <button class="btn btn-primary btn-sm" onclick="MY.siteScan()">🔎 Siteyi tara</button>
     </div>
-    <div class="my-row">
-      <div id="my-srcs" style="display:flex;flex-wrap:wrap;gap:.35rem;width:100%">${srcChips()}</div>
-      <input class="grow" id="my-tq" placeholder="Anahtar kelime (örn. beyaz çiçek)" onkeydown="if(event.key==='Enter')MY.collect(true)">
-      <button class="btn btn-primary btn-sm" onclick="MY.collect(true)">🔎 Ara</button>
+    <div class="my-yx">
+      <div class="bar"><input id="my-tq" placeholder="Ara: örn. beyaz çiçek" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
+        <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
+      <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.mode===k?'on':''}" onclick="MY.setMode('${k}')">${l}</button>`).join('')}</div>
+      <div class="flt">
+        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
+        ${ST.mode==='video'?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
+        <span class="my-muted" style="margin-left:auto">Filtreler Yandex içindir</span>
+      </div>
     </div>
+    <details class="my-adv" style="margin-bottom:.6rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">⚙ Gelişmiş kaynaklar (vektör, ikon, Pinterest, Pexels, API anahtarlı…)</summary>
+      <div id="my-srcs" style="display:flex;flex-wrap:wrap;gap:.35rem;width:100%;margin-top:.4rem">${srcChips()}</div></details>
     ${tarzRow()}
     <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf">${fopts}</select>
       <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
@@ -636,6 +667,14 @@ function renderTopla(){
     <div id="my-res"><div class="my-muted">Bir kaynak seç, anahtar kelime yaz ve ara. Sonuçlardan beğendiklerini işaretleyip klasöre kaydet.</div></div>`;
   if(ST.res.length) drawRes(ST.more);
 }
+const ENG={resim:{yandex:['yandex_free_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','bing_img','google_free_img']},
+  gif:{yandex:['yandex_free_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','bing_gif','google_free_gif']},
+  video:{yandex:['yandex_free_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
+function applyMode(){ ST.srcs=new Set((ENG[ST.mode]&&ENG[ST.mode][ST.eng])||['yandex_free_img']); srcRefresh(); }
+function _again(){ const q=($('my-tq')?.value||'').trim(); if(q) MY.collect(true); }
+MY.setMode=function(m){ ST.mode=m; ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
+MY.setEng=function(v){ ST.eng=v; applyMode(); _again(); };
+MY.setFlt=function(k,v){ ST.yf[k]=v; _again(); };
 MY.setSrc=function(v){ ST.srcs=new Set([v]); srcRefresh(); };
 async function jget(url,headers){
   const r=await NJ(url,{headers:headers||{}});
@@ -706,14 +745,41 @@ function mkItems(urls,pfx,page,q,gif,max){
   }
   return out;
 }
-async function yandexFree(q,page,gif){
-  const url='https://yandex.com.tr/gorsel/search?text='+encodeURIComponent(q)+(gif?'&itype=gifan':'')+'&p='+page;
-  const j=await PH(url); const html=j.text||'';
-  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)) throw new Error('Yandex doğrulama (captcha) istedi: sunucu adresi geçici engellenmiş olabilir. Biraz sonra dene ya da Bing kaynaklarını kullan.');
-  const urls=[...html.matchAll(/img_href(?:&quot;|"):(?:&quot;|")(https?:(?:(?!&quot;|")[^\s])+)/g)].map(m=>m[1]);
-  const out=mkItems(urls,'yf',page,q,gif,60);
-  if(!out.length) throw new Error('Yandex sonuç vermedi (sayfa yapısı değişmiş ya da erişim engellenmiş olabilir)');
+function _stripTags(t){ return decEnt(String(t||'').replace(/<[^>]+>/g,'')).replace(/\s+/g,' ').trim(); }
+function _yxRich(html,q,page,gif){
+  const out=[]; const seen=new Set(); let n=0;
+  const re=/data-bem=(?:'([^']*)'|"([^"]*)")/g; let m;
+  while((m=re.exec(html))){
+    const raw=m[1]||m[2]||''; if(raw.indexOf('serp-item')<0||raw.indexOf('preview')<0) continue;
+    let o; try{ o=JSON.parse(decEnt(raw)); }catch(e){ continue; }
+    const it=o['serp-item']||o; const pv=(it.preview&&it.preview[0])||{};
+    let url=pv.url||it.img_href; if(!url||!/^https?:/i.test(url)) continue; url=url.replace(/^http:/i,'https:');
+    if(seen.has(url)) continue; seen.add(url);
+    const og=pv.origin||{}; const w=+(pv.w||og.w||0), h=+(pv.h||og.h||0);
+    let th=(it.thumb&&it.thumb.url)||''; if(th.startsWith('//')) th='https:'+th;
+    const sn=it.snippet||{}; const dom=String(sn.domain||og.domain||'').replace(/^www\./,'');
+    const title=_stripTags(sn.title||og.title||q).slice(0,70);
+    const isGif=gif||/\.gif(\?|$)/i.test(url);
+    out.push({id:'yf'+page+'_'+(n++),tur:isGif?'gif':'resim',thumb:th||url,thumbFb:th?url:'',url,mime:isGif?'image/gif':'image/jpeg',ad:title||q,kaynak:'yandex',w,h,dom,bytes:+(pv.fileSizeInBytes||0),pageUrl:sn.url||''});
+  }
   return out;
+}
+async function yandexFree(q,page,gif){
+  const f=ST.yf||{}; let extra='';
+  if(f.size) extra+='&isize='+encodeURIComponent(f.size);
+  if(f.orient) extra+='&iorient='+encodeURIComponent(f.orient);
+  if(f.type) extra+='&type='+encodeURIComponent(f.type);
+  if(f.color) extra+='&icolor='+encodeURIComponent(f.color);
+  const url='https://yandex.com.tr/gorsel/search?text='+encodeURIComponent(q)+(gif?'&itype=gifan':'')+extra+'&p='+page;
+  const j=await PH(url); const html=j.text||'';
+  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)) throw new Error('Yandex doğrulama (captcha) istedi: sunucu adresi geçici engellenmiş olabilir. Biraz sonra dene ya da motoru Bing yap.');
+  let out=[]; try{ out=_yxRich(html,q,page,gif); }catch(e){ out=[]; }
+  if(!out.length){
+    const urls=[...html.matchAll(/img_href(?:&quot;|"):(?:&quot;|")(https?:(?:(?!&quot;|")[^\s])+)/g)].map(m=>m[1]);
+    out=mkItems(urls,'yf',page,q,false,60);
+  }
+  if(!out.length) throw new Error('Yandex sonuç vermedi (sayfa yapısı değişmiş ya da erişim engellenmiş olabilir)');
+  return out.slice(0,60);
 }
 
 function linkVideos(html,q,pfx,page,max){
@@ -880,13 +946,13 @@ MY.collect=async function(reset){
   ST.busy=false;
 };
 function resCard(r,i){
-  let prev;
+  let prev; const _ar=(r.w&&r.h)?Math.max(.55,Math.min(3,r.w/r.h)):((r.tur==='emoji'||r.tur==='soz')?1.2:1.4); const _fw=Math.round(_ar*170);
   if(r.tur==='emoji'||r.tur==='soz') prev=`<div class="my-prev txt" style="font-size:${r.tur==='emoji'?'1.8rem':'.82rem'}">${esc(r.metin)}</div>`;
   else if(r.link) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();window.open('${esc(r.url)}','_blank','noopener,noreferrer')">${r.thumb?`<img data-turl="${esc(r.thumb)}" data-tfb="" alt="">`:'<div class="txt" style="font-size:1.6rem">🎬</div>'}<span class="my-play">↗</span></div>`;
   else if(r.tur==='video'&&r.thumb) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb)}" data-tfb="" alt=""><span class="my-play">▶</span></div>`;
   else if(r.tur==='video') prev=`<div class="my-prev"><video data-vurl="${esc(r.url)}" ${r.thumb?'poster="'+esc(r.thumb)+'"':''} controls muted playsinline preload="metadata" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000" onclick="event.stopPropagation()"></video></div>`;
-  else prev=`<div class="my-prev" style="cursor:zoom-in" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb||r.url)}" data-tfb="${esc(r.thumbFb||'')}" alt=""></div>`;
-  return `<div class="my-card ${ST.sel.has(i)?'sel':''}" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})" style="cursor:pointer"><button type="button" class="my-zoom" title="Büyük göster" onclick="event.stopPropagation();MY.zoom(${i})">⤢</button>${prev}<div class="my-meta">${esc(r.tur)} · ${esc(r.ad||'')}</div><div class="my-act" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" onclick="MY.sendRes([${i}])">💬 Gönder</button>${r.link?`<a class="btn btn-secondary btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Videoyu kendi sitesinde aç">↗ Aç</a>`:`<button class="btn btn-secondary btn-sm" title="Yalnızca kütüphaneye kaydet" onclick="MY.saveOne(${i})">💾</button><button class="btn btn-secondary btn-sm" title="Klasöre gönder…" onclick="MY.pickFor([${i}],this)">📁${r._klasor?' ✓':''}</button>`}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
+  else prev=`<div class="my-prev" style="cursor:zoom-in;aspect-ratio:${_ar}" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb||r.url)}" data-tfb="${esc(r.thumbFb||'')}" alt=""></div>`;
+  return `<div class="my-card ${ST.sel.has(i)?'sel':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})"><button type="button" class="my-zoom" title="Büyük göster" onclick="event.stopPropagation();MY.zoom(${i})">⤢</button>${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div><div class="my-act" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" onclick="MY.sendRes([${i}])">💬 Gönder</button>${r.link?`<a class="btn btn-secondary btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Videoyu kendi sitesinde aç">↗ Aç</a>`:`<button class="btn btn-secondary btn-sm" title="Yalnızca kütüphaneye kaydet" onclick="MY.saveOne(${i})">💾</button><button class="btn btn-secondary btn-sm" title="Klasöre gönder…" onclick="MY.pickFor([${i}],this)">📁${r._klasor?' ✓':''}</button>`}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
 }
 function drawRes(more){
   const wrap=$('my-res'); const body=$('my-body'); const keep=body?body.scrollTop:0;
@@ -901,7 +967,7 @@ function drawRes(more){
     (after[i]||[]).forEach(k=>{ const ids=ST.sims[k]||[]; const t=ST.res[k];
       html+=`<div class="my-simblock"><div class="my-row" style="margin:0 0 .4rem"><b style="font-size:.82rem">✨ Benzerleri: ${esc((t&&t.ad||'').slice(0,50))}</b> <span class="my-muted">(${ids.length})</span><button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="MY.simClose(${k})">✕ Kapat</button></div><div class="my-grid">${ids.map(j=>resCard(ST.res[j],j)).join('')||'<div class="my-muted">Benzer sonuç bulunamadı</div>'}</div></div>`; });
   });
-  wrap.innerHTML=(ST.res.some(r=>r.tur==='video')?vfBar():'')+'<div class="my-grid" id="my-maingrid">'+html+'</div>'+(more?'<div class="my-row" style="margin-top:.6rem"><button class="btn btn-secondary btn-sm" onclick="MY.collect(false)">Daha fazla yükle</button></div>':'');
+  wrap.innerHTML=(ST.res.some(r=>r.tur==='video')?vfBar():'')+'<div class="my-grid jf" id="my-maingrid">'+html+'</div>'+(more?'<div class="my-row" style="margin-top:.6rem"><button class="btn btn-secondary btn-sm" onclick="MY.collect(false)">Daha fazla yükle</button></div>':'');
   if(ST.notes&&ST.notes.length) wrap.insertAdjacentHTML('afterbegin','<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+ST.notes.map(esc).join('<br>')+'</div>');
   hydrateThumbs(wrap); applyVF();
   const g=$('my-maingrid'); if(g){ const n=getComputedStyle(g).gridTemplateColumns.split(' ').length; if(n>0) ST.cols=n; }
