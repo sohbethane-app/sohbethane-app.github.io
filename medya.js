@@ -37,7 +37,7 @@ const AI_DEFS={
 };
 
 const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'topla',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
-  src:'yandex_free_img',srcs:new Set(['yandex_free_img']),mode:'resim',eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
+  src:'yandex_free_img',srcs:new Set(['yandex_free_img']),mode:'resim',modes:new Set(['resim']),eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
 
 // ───────── arayüz ─────────
 function css(){
@@ -110,6 +110,7 @@ function css(){
 .my-yx .tabs{display:flex;gap:.3rem;margin:.55rem 0 .35rem;flex-wrap:wrap}
 .my-yx .tabs button{background:transparent;color:inherit;border:0;border-bottom:2px solid transparent;padding:.3rem .8rem;cursor:pointer;font:inherit;font-weight:600;opacity:.7}
 .my-yx .tabs button.on{opacity:1;border-color:#fc3f1d}
+.my-yx .tabs button:not(.on){opacity:.55}
 .my-yx .flt{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;font-size:.78rem}
 .my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
@@ -755,10 +756,10 @@ function renderTopla(){
   body.innerHTML=`<div class="my-yx">
       <div class="bar"><input id="my-tq" placeholder="Ara: örn. beyaz çiçek" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
         <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
-      <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.mode===k?'on':''}" onclick="MY.setMode('${k}')">${l}</button>`).join('')}</div>
+      <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')">${ST.modes.has(k)?'☑':'☐'} ${l}</button>`).join('')}</div>
       <div class="flt">
         <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
-        ${ST.mode==='video'?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
+        ${(ST.modes.size===1&&ST.modes.has('video'))?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
@@ -873,9 +874,9 @@ MY.pinPlace=async function(){
 const ENG={resim:{yandex:['yandex_free_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','bing_img','google_free_img']},
   gif:{yandex:['yandex_free_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','bing_gif','google_free_gif']},
   video:{yandex:['yandex_free_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
-function applyMode(){ ST.srcs=new Set((ENG[ST.mode]&&ENG[ST.mode][ST.eng])||['yandex_free_img']); srcRefresh(); }
+function applyMode(){ const l=[]; ST.modes.forEach(m=>{ ((ENG[m]&&ENG[m][ST.eng])||[]).forEach(k=>{ if(l.indexOf(k)<0) l.push(k); }); }); ST.srcs=new Set(l.length?l:['yandex_free_img']); srcRefresh(); }
 function _again(){ const q=($('my-tq')?.value||'').trim(); if(q) MY.collect(true); }
-MY.setMode=function(m){ ST.mode=m; ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
+MY.setMode=function(m){ if(ST.modes.has(m)){ if(ST.modes.size>1) ST.modes.delete(m); else { toast('En az bir tür seçili olmalı','info'); return; } } else ST.modes.add(m); ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
 MY.setEng=function(v){ ST.eng=v; applyMode(); _again(); };
 MY.setFlt=function(k,v){ ST.yf[k]=v; _again(); };
 MY.setSrc=function(v){ ST.srcs=new Set([v]); srcRefresh(); };
