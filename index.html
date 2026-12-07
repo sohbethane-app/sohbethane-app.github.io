@@ -12,7 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261207b">
+<meta name="sh-build" content="20261207c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -9519,32 +9519,28 @@ function _konuOlaySeen(id){ try{ const k='konu_olay_seen_'+S.user.id; const a=JS
 function _konuOlayIsSeen(id){ try{ return JSON.parse(localStorage.getItem('konu_olay_seen_'+S.user.id)||'[]').indexOf(id)>=0; }catch(e){ return false; } }
 function _konuEndActive(rid){ try{ delete _activePokeTopics[rid]; _saveActivePokeTopics(); if(S.currentRoom&&S.currentRoom.id===rid){ _normalReset(); } }catch(e){} }
 let _konuPeerBusy={};
-async function _konuPeerExit(rid,label,islem,olayId){
+// Karşı taraf konuyu bitirdi (şifreledi / yok etti / normal sohbete döndü): bu taraftaki konu ve sohbet penceresi de hemen kapanır
+async function _konuPeerExit(rid,label,islem,olayId,olusturma){
   if(olayId){ if(_konuOlayIsSeen(olayId)) return; _konuOlaySeen(olayId); }
   if(_konuPeerBusy[rid+'|'+label]) return; _konuPeerBusy[rid+'|'+label]=1;
   try{
-    const a=_activePokeTopics[rid]; const emoji=a&&a.emoji;
-    if(islem==='destroy'){
-      _konuDestroyLocal(rid,label); _konuEndActive(rid);
-      toast('🔥 Karşı taraf '+label+' konusunu yok etti; içerik iki taraftan silindi','info');
-      try{ if(S.currentRoom&&S.currentRoom.id===rid) loadMessages(rid); }catch(e){}
-    } else if(islem==='lock'){
-      const r=S.currentRoom; const prevRoom=r;
-      // şifre/yok et seçimini bu tarafta da yaptır (konu bu oda için aktif sayılır)
-      const had=_activePokeTopics[rid]; if(!had) _activePokeTopics[rid]={label:label,emoji:''};
-      if(!S.currentRoom||S.currentRoom.id!==rid){ _konuPeerBusy[rid+'|'+label]=0; /* oda açılınca sor */ window._konuPeerPending=window._konuPeerPending||{}; window._konuPeerPending[rid]=label; return; }
-      const res=await _konuExitFlow(label,emoji,'peer');
-      if(res==='lock') await _konuOlayYaz(rid,label,'lock');
-      _konuEndActive(rid);
-    }
+    const a=_activePokeTopics[rid];
+    if(islem==='destroy'){ _konuDestroyLocal(rid,label); }
+    // yalnızca bu tarafta da aynı konu açıksa ve olay bu konudan SONRA olduysa kapat (eski olaylar yeni konuyu bozmasın)
+    if(!a||a.label!==label) return;
+    if(olusturma&&a.t&&new Date(olusturma).getTime()<a.t-5000) return;
+    const open=!!(S.currentRoom&&S.currentRoom.id===rid);
+    delete _tlOpen[rid+'|'+label]; delete _tlPassed[rid+'|'+label];
+    if(open){ _normalReset(); } else { delete _activePokeTopics[rid]; _saveActivePokeTopics(); }
+    if(open) _closeChatNow();
+    toast(islem==='destroy'?'🔥 Karşı taraf '+label+' konusunu yok etti; içerik iki taraftan silindi':'👋 Karşı taraf '+label+' konusundan çıktı; konu bitti','info');
   }finally{ _konuPeerBusy[rid+'|'+label]=0; }
 }
 async function _konuOlayKontrol(rid){
   try{
     const since=new Date(Date.now()-30*86400000).toISOString();
     const {data}=await sb.from('konu_olay').select('id,konu,islem,kimden,olusturma').eq('oda_id',rid).neq('kimden',S.user.id).gte('olusturma',since).order('olusturma',{ascending:true}).limit(20);
-    for(const o of (data||[])){ if(_konuOlayIsSeen(o.id)) continue; await _konuPeerExit(rid,o.konu,o.islem,o.id); }
-    const pend=window._konuPeerPending&&window._konuPeerPending[rid]; if(pend){ delete window._konuPeerPending[rid]; await _konuPeerExit(rid,pend,'lock'); }
+    for(const o of (data||[])){ if(_konuOlayIsSeen(o.id)) continue; await _konuPeerExit(rid,o.konu,o.islem,o.id,o.olusturma); }
   }catch(e){}
 }
 function _konuLockLocal(rid,label){ delete _tlOpen[rid+'|'+label]; delete _tlPassed[rid+'|'+label]; try{ loadMessages(rid); }catch(e){} }
@@ -9927,8 +9923,10 @@ function _psNormalBtn(){
 
 // "Normal sohbete dön": önce konudan çıkış seçeneği (yok et / şifrele)
 async function _normalBack(){
+  const _rid=S.currentRoom&&S.currentRoom.id; const _l=_rid&&_konuAktif(_rid);
   const r=await _konuExit('back');
   if(r==='cancel') return;
+  if(r==='none'&&_l) _konuOlayYaz(_rid,_l,'bitti');
   _normalReset(); toast('💬 '+_tUI('Normal sohbete dönüldü'),'success');
 }
 function _normalReset(){
