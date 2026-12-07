@@ -775,6 +775,12 @@ function renderTopla(){
       <button class="btn btn-primary btn-sm" onclick="MY.siteScan()">🔎 Siteyi tara</button>
     </div>
     ${tarzRow()}
+    <div class="my-row" style="border:1px solid #e60023;border-radius:10px;padding:.5rem;background:rgba(230,0,35,.07)">
+      <b style="width:100%;font-size:.85rem">📌 Pinterest'ten içe aktar <span class="my-muted" style="font-weight:400">(herkese açık pano veya profil bağlantısı)</span></b>
+      <input class="grow" id="my-pin" placeholder="pinterest.com/kullanici/pano-adi" value="${esc(ST.pinAddr||'')}" onkeydown="if(event.key==='Enter')MY.pinImport()">
+      <label class="my-muted" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Otomatik ilgili klasörlere yerleştir</label>
+      <button class="btn btn-primary btn-sm" style="background:#e60023;border-color:#e60023" onclick="MY.pinImport()">📌 Getir</button>
+    </div>
     <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
       <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
       <button class="btn btn-primary btn-sm" onclick="MY.sendRes()">💬 Seçilenleri sohbete gönder</button>
@@ -793,6 +799,77 @@ function renderTopla(){
     <div id="my-res"><div class="my-muted">Bir kaynak seç, anahtar kelime yaz ve ara. Sonuçlardan beğendiklerini işaretleyip klasöre kaydet.</div></div>`;
   if(ST.res.length) drawRes(ST.more);
 }
+// ───────── Pinterest içe aktarma (herkese açık pano/profil) ─────────
+const _pinUp=u=>u.replace(/\/(?:\d+x(?:\d+)?|originals)\//,'/736x/');
+const _pinTh=u=>u.replace(/\/(?:\d+x(?:\d+)?|originals)\//,'/236x/');
+const _PIN_RE=/https?:\/\/i\.pinimg\.com\/(?:\d+x(?:\d+)?|originals)\/[^\s"'<>\\)]+?\.(?:jpe?g|png|gif|webp)/gi;
+async function pinFetch(addr){
+  let u=addr.trim(); if(!/^https?:\/\//i.test(u)) u='https://'+u;
+  let url; try{ url=new URL(u); }catch(e){ throw new Error('Geçerli bir Pinterest bağlantısı yaz'); }
+  if(!/(^|\.)pinterest\.[a-z.]+$|^pin\.it$/i.test(url.hostname)) throw new Error('Bu bir Pinterest bağlantısı değil');
+  const segs=url.pathname.split('/').filter(Boolean); const items=[]; const seen=new Set(); let board='';
+  const add=(src,title,link,text)=>{ if(!src||!/i\.pinimg\.com/i.test(src)) return; const k=_pinUp(src); if(seen.has(k)) return; seen.add(k);
+    items.push({id:'pn'+items.length,tur:'resim',thumb:_pinTh(src),thumbFb:k,url:k,mime:'image/jpeg',ad:String(title||board||'pin').replace(/\s+/g,' ').trim().slice(0,80),kaynak:'pinterest',pageUrl:link||'',_pinText:((title||'')+' '+(text||'')).trim()}); };
+  if(segs[0]==='pin'||/^pin\.it$/i.test(url.hostname)){
+    const j=await PH(u); const doc=new DOMParser().parseFromString(j.text||'','text/html');
+    const og=doc.querySelector('meta[property="og:image"]'); const t=doc.querySelector('meta[property="og:title"]');
+    board=(t&&t.getAttribute('content'))||'pinterest'; if(og) add(og.getAttribute('content'),board,j.url||u,'');
+  } else {
+    if(!segs.length) throw new Error('Bağlantıda kullanıcı/pano adı yok (örn. pinterest.com/kullanici/pano-adi)');
+    const hasBoard=segs.length>=2&&!/^_/.test(segs[1])&&!['pins','boards','pins.rss'].includes(segs[1]);
+    board=decodeURIComponent(hasBoard?segs[1]:segs[0]).replace(/\.rss$/,'').replace(/-/g,' ');
+    const rss=hasBoard?('https://www.pinterest.com/'+segs[0]+'/'+segs[1].replace(/\.rss$/,'')+'.rss'):('https://www.pinterest.com/'+segs[0]+'/feed.rss');
+    try{ const j=await PH(rss); const x=new DOMParser().parseFromString(j.text||'','text/xml');
+      x.querySelectorAll('item').forEach(it=>{ const title=(it.querySelector('title')||{}).textContent||''; const link=(it.querySelector('link')||{}).textContent||''; const d=(it.querySelector('description')||{}).textContent||'';
+        const dd=new DOMParser().parseFromString(d,'text/html'); const im=dd.querySelector('img'); const txt=(dd.body&&dd.body.textContent||'').trim();
+        if(im) add(im.getAttribute('src'),title||txt,link,txt); else (d.match(_PIN_RE)||[]).slice(0,1).forEach(m=>add(m,title,link,txt)); }); }catch(e){}
+    if(!items.length){ try{ const j=await PH('https://www.pinterest.com/'+segs.slice(0,hasBoard?2:1).join('/')+'/'); const doc=new DOMParser().parseFromString(j.text||'','text/html');
+      doc.querySelectorAll('img[src*="pinimg.com"]').forEach(im=>add(im.getAttribute('src'),im.getAttribute('alt')||'','',''));
+      (j.text||'').match(_PIN_RE)?.forEach(m=>add(m,'','','')); }catch(e){} }
+  }
+  if(!items.length) throw new Error('Pinterest\'ten içerik alınamadı. Pano herkese açık olmalı (gizli panolar okunamaz). Bağlantıyı pano sayfasından kopyala.');
+  return {items,board};
+}
+function _bestFolder(q){
+  const toks=_qTokens(q); if(!toks.length) return null; const qm=_qmapGet(); let best=null,bs=0;
+  ST.folders.forEach(f=>{ const n=TURKEY(f.ad); const words=n.split(/[^a-z0-9]+/).filter(w=>w.length>=3); let sc=0;
+    toks.forEach(t=>{ if(qm[t]===f.id) sc+=2; words.forEach(w=>{ if(w===t) sc+=5; else if(w.length>=4&&t.length>=4&&w.slice(0,4)===t.slice(0,4)) sc+=3; else if((t.length>=4&&w.includes(t))||(w.length>=4&&t.includes(w))) sc+=2; }); });
+    if(sc>bs){ bs=sc; best=f; } });
+  return bs>=3?best:null;
+}
+function pinFolderFor(text){
+  const b=_bestFolder(text); if(b) return b;
+  const g=autoGrup(text); if(g!==GRUP_DIGER){ const fs=ST.folders.filter(f=>grupOf(f)===g); if(fs.length) return fs[0]; }
+  return null;
+}
+async function _boardFolder(name){
+  const n=TURKEY(name); let f=ST.folders.find(x=>TURKEY(x.ad)===n); if(f) return f;
+  const ad=name.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,60); const {data,error}=await sb.from('medya_klasorler').insert({ad,grup:autoGrup(ad)}).select().single();
+  if(error) throw error; ST.folders.push(data); return data;
+}
+MY.pinImport=async function(){
+  if(ST.busy) return; const a=($('my-pin')?.value||'').trim(); ST.pinAddr=a; ST.pinAuto=!!$('my-pin-auto')?.checked;
+  if(!a){ toast('Pinterest pano/profil bağlantısı yaz','error'); return; }
+  ST.busy=true; $('my-res').innerHTML=loadingHtml('Pinterest');
+  try{
+    const {items,board}=await pinFetch(a);
+    ST.res=items.map(x=>({...x,id:'pin:'+x.id})); ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.pg={}; ST.doneSrc=new Set(); ST.lastQuery=board; ST._pinBoard=board;
+    ST.res.forEach(r=>{ const f=pinFolderFor((r._pinText||'')+' '+board); r._plan=f?f.id:null; });
+    ST.busy=false; drawRes(false);
+    toast('📌 '+items.length+' pin getirildi'+(ST.pinAuto?'; klasörlere yerleştiriliyor…':''),'success');
+    if(ST.pinAuto) await MY.pinPlace(); else toast('Beğendiklerini seç ya da "📌 Klasörlere yerleştir" ile hepsini dağıt','info');
+  }catch(e){ ST.busy=false; $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
+};
+MY.pinPlace=async function(){
+  const idxs=ST.res.map((r,i)=>(r._plan!==undefined&&!r._dead&&!r._klasor)?i:-1).filter(i=>i>=0);
+  if(!idxs.length){ toast('Yerleştirilecek pin yok','info'); return; }
+  const groups={}; let bf=null;
+  try{ for(const i of idxs){ let fid=ST.res[i]._plan; if(!fid){ if(!bf) bf=await _boardFolder(ST._pinBoard||'Pinterest'); fid=bf.id; ST.res[i]._plan=fid; } (groups[fid]=groups[fid]||[]).push(i); } }catch(e){ toast('Klasör oluşturulamadı: '+(e.message||e),'error'); return; }
+  const lq=ST.lastQuery; ST.lastQuery=''; const summary=[];
+  for(const fid of Object.keys(groups)){ await MY.saveSel(fid,groups[fid]); summary.push((ST.folders.find(f=>f.id===fid)||{}).ad+' ('+groups[fid].length+')'); }
+  ST.lastQuery=lq; drawRes(false);
+  toast('📌 Yerleştirildi: '+summary.join(', '),'success');
+};
 const ENG={resim:{yandex:['yandex_free_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','bing_img','google_free_img']},
   gif:{yandex:['yandex_free_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','bing_gif','google_free_gif']},
   video:{yandex:['yandex_free_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
@@ -1108,7 +1185,7 @@ function resCard(r,i){
   const _bO=`<a class="my-ob op" title="Videoyu kendi sitesinde aç" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ic('open')}<span>Aç</span></a>`;
   const ov=`<div class="my-ov" onclick="event.stopPropagation()">${r.link?_bO+_bS+_bZ:_bF+_bS+_bK+_bZ}</div>`;
   const ck=`<label class="my-ck" title="Seç (Shift ile aralık)" onclick="event.stopPropagation()"><input type="checkbox" ${ST.sel.has(i)?'checked':''} onclick="MY.tick(${i},event)"></label>`;
-  return `<div class="my-card ${ST.sel.has(i)?'sel':''}${r._seen?' seen':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r._seen?'👁 ':''}${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
+  return `<div class="my-card ${ST.sel.has(i)?'sel':''}${r._seen?' seen':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r._plan?'📁 '+esc((ST.folders.find(f=>f.id===r._plan)||{}).ad||'')+' · ':''}${r._seen?'👁 ':''}${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
 }
 function drawRes(more){
   const wrap=$('my-res'); const body=$('my-body'); const keep=body?body.scrollTop:0;
@@ -1205,7 +1282,7 @@ function selBar(){
     <button class="btn btn-success btn-sm" ${n?'':'disabled'} onclick="MY.saveSel()">💾 Seçilenleri kaydet${n?' ('+n+')':''}</button>
     <button class="btn btn-primary btn-sm" ${n?'':'disabled'} onclick="MY.sendRes()">💬 Sohbete gönder</button>
     <button class="btn btn-secondary btn-sm" onclick="MY.selAll()">Tümünü seç</button>
-    <button class="btn btn-secondary btn-sm" ${n?'':'disabled'} onclick="MY.selClear()">Temizle</button></div>`;
+    <button class="btn btn-secondary btn-sm" ${n?'':'disabled'} onclick="MY.selClear()">Temizle</button>${ST.res.some(r=>r._plan!==undefined&&!r._klasor)?'<button class="btn btn-sm" style="background:#e60023;color:#fff" title="Her pini adına/içeriğine göre uygun klasöre kaydeder" onclick="MY.pinPlace()">📌 Klasörlere yerleştir</button>':''}</div>`;
 }
 function refreshSel(){
   document.querySelectorAll('#my-res .my-card[data-ri]').forEach(c=>{ const i=+c.dataset.ri; const on=ST.sel.has(i); c.classList.toggle('sel',on); const cb=c.querySelector('.my-ck input'); if(cb) cb.checked=on; });
