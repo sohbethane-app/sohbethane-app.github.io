@@ -62,7 +62,19 @@ function css(){
 .my-split{display:grid;grid-template-columns:190px 1fr;gap:.8rem}
 @media(max-width:700px){.my-split{grid-template-columns:1fr}}
 .my-fold{padding:.4rem .6rem;border-radius:8px;cursor:pointer;font-size:.85rem;display:flex;justify-content:space-between;gap:.4rem}
-.my-fold.on{background:var(--bg2,#161b22);border:1px solid var(--acc,#e11d48)}
+.my-fold{border:1px solid transparent;transition:background .12s}
+.my-fold:hover{background:rgba(255,255,255,.07)}
+.my-fold.on{background:var(--acc,#e11d48);color:#fff;font-weight:700;border-color:rgba(255,255,255,.35);box-shadow:0 2px 10px rgba(225,29,72,.35)}
+.my-fold.on .my-grpb{opacity:1;filter:brightness(2)}
+.my-split{align-items:start}
+.my-split>div:first-child{position:sticky;top:0;align-self:start;max-height:calc(100vh - 170px);overflow:auto;padding-right:.2rem}
+.my-split .my-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.my-split .my-prev{height:170px}
+.my-split .my-prev img{cursor:zoom-in}
+@media(max-width:700px){.my-split>div:first-child{position:static;max-height:none}}
+#my-box{position:relative}
+#my-top{position:absolute;right:14px;bottom:84px;z-index:30;display:none;align-items:center;gap:.3rem;border:0;border-radius:999px;padding:.5rem .8rem;background:var(--acc,#e11d48);color:#fff;font:700 .78rem/1 inherit;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#my-top.show{display:inline-flex}
 .my-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem}
 .my-card{background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;position:relative}
 .my-card.sel{outline:2px solid var(--acc,#e11d48)}
@@ -164,6 +176,7 @@ function ui(){
     <div class="my-tab" data-t="ai" onclick="MY.tab('ai')">⚙ Ayarlar</div>
   </div>
   <div id="my-body"></div>
+  <button id="my-top" type="button" onclick="MY.toTop()" title="Yukarı dön">⬆ Yukarı</button>
   <div id="my-foot">
     <textarea id="my-caption" placeholder="Açıklama metni (gönderirken medyanın altına eklenir, isteğe bağlı)"></textarea>
     <button class="btn btn-secondary btn-sm" title="Veciz Sözler klasöründen rastgele söz ekle" onclick="MY.randomQuote()">🎲 Söz</button>
@@ -171,7 +184,9 @@ function ui(){
 </div>`;
   d.addEventListener('mousedown',e=>{ if(e.target===d) MY.close(); });
   document.body.appendChild(d);
+  { const bd=$('my-body'); const tp=$('my-top'); if(bd&&tp) bd.addEventListener('scroll',()=>{ tp.classList.toggle('show',bd.scrollTop>260); },{passive:true}); }
 }
+MY.toTop=function(){ const b=$('my-body'); if(b) b.scrollTo({top:0,behavior:'smooth'}); };
 MY.open=async function(tab){
   if(!S||!S.profile||!S.profile.yonetici) return;
   ui(); $('my-modal').classList.add('open'); document.body.classList.add('my-dock');
@@ -180,7 +195,7 @@ MY.open=async function(tab){
 };
 MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); document.body.classList.remove('my-dock'); };
 MY.tab=function(t){
-  ST.tab=t;
+  ST.tab=t; try{ $('my-top').classList.remove('show'); }catch(e){}
   document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
   if(t==='lib'&&libLocked()){ renderLibLock(); return; }
   ({lib:renderLib,topla:renderTopla,sug:renderSug,ai:renderAi,oto:renderOto})[t]();
@@ -362,7 +377,7 @@ function foldersHtml(){
     const fs=ST.folders.filter(f=>grupOf(f)===g);
     const open=!col[g]||fs.some(f=>f.id===ST.folderId&&act);
     return `<div class="my-grp" onclick="MY.grpTog(${gi})"><span>${open?'▾':'▸'} ${esc(g)} <span class="my-muted">(${fs.length})</span></span><button class="my-grpb" title="Grup adını değiştir" onclick="event.stopPropagation();MY.grpRename(${gi})">✏️</button></div>`
-     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}" style="margin-left:.6rem" onclick="MY.pickFolder('${f.id}')"><span>📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`).join(''):'');
+     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}" data-fid="${f.id}" style="margin-left:.6rem" onclick="MY.pickFolder('${f.id}')"><span>📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`).join(''):'');
   }).join('');
 }
 MY.grpTog=function(gi){ const g=(ST._grps||[])[gi]; if(g==null) return; const c=_gcol(); c[g]=!c[g]; try{ localStorage.setItem('my_gcol',JSON.stringify(c)); }catch(e){} renderLib(); };
@@ -468,11 +483,12 @@ async function drawGrid(){
   const card=it=>{
     const u=ST.urls[it.dosya_yolu]||'';
     let prev;
+ const zb=`<button type="button" class="my-zoom" title="Büyüt" onclick="event.stopPropagation();MY.lzoom('${it.id}')">⤢</button>`;
     if(it.tur==='video') prev=`<div class="my-prev"><video data-lib="1" src="${esc(u)}" controls loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#000"></video></div>`;
-    else if(it.tur==='gif'||it.tur==='resim') prev=`<div class="my-prev"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
+    else if(it.tur==='gif'||it.tur==='resim') prev=`<div class="my-prev" onclick="MY.lzoom('${it.id}')"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
     else prev=`<div class="my-prev txt">${esc(it.metin||'')}</div>`;
     const sent=ST.sent.has(it.id)?'<span class="my-badge">✓ gönderildi</span>':'';
-    return `<div class="my-card ${ST.lsel.has(it.id)?'sel':''}"><label class="my-chk" onclick="event.stopPropagation()"><input type="checkbox" ${ST.lsel.has(it.id)?'checked':''} onchange="MY.lToggle('${it.id}')"></label>${sent}${prev}
+    return `<div class="my-card ${ST.lsel.has(it.id)?'sel':''}"><label class="my-chk" onclick="event.stopPropagation()"><input type="checkbox" ${ST.lsel.has(it.id)?'checked':''} onchange="MY.lToggle('${it.id}')"></label>${it.tur==='resim'||it.tur==='gif'||it.tur==='video'?zb:''}${sent}${prev}
       <div class="my-meta" title="${esc(it.etiket)}">${esc(it.tur)} · ${esc(it.etiket||'—')}</div>
       <div class="my-act">
         <button class="btn btn-primary btn-sm" onclick="MY.send('${it.id}')">💬 Gönder</button>
@@ -492,6 +508,23 @@ async function drawGrid(){
   g.innerHTML=bar+(items.some(i=>i.tur==='video')?vfBar():'')+secs;
   g.querySelectorAll('video[data-lib]').forEach(trackDur); applyVF();
 }
+MY.lzoom=function(id){
+  let items=ST.items||[]; if(S.currentRoom&&!ST.showSent) items=items.filter(i=>!ST.sent.has(i.id)); items=items.filter(i=>i.tur==='resim'||i.tur==='gif'||i.tur==='video');
+  const k=items.findIndex(x=>x.id===id); if(k<0) return; ST._lz=items; ST._lzi=k; lzRender();
+};
+function lzRender(){
+  const items=ST._lz||[]; const it=items[ST._lzi]; if(!it) return; const u=ST.urls[it.dosya_yolu]||'';
+  let lb=document.getElementById('my-lb'); if(!lb){ lb=document.createElement('div'); lb.id='my-lb'; lb.className='my-lb'; document.body.appendChild(lb);
+    lb.addEventListener('click',e=>{ if(e.target===lb) MY.zoomClose(); });
+    document.addEventListener('keydown',MY._lbKey=function(e){ if(!document.getElementById('my-lb')) return; if(e.key==='Escape') MY.zoomClose(); else if(e.key==='ArrowRight') MY.lzGo(1); else if(e.key==='ArrowLeft') MY.lzGo(-1); }); }
+  const media=it.tur==='video'?`<video src="${esc(u)}" controls autoplay loop playsinline style="max-width:96vw;max-height:78vh;background:#000;border-radius:8px"></video>`:`<img src="${esc(u)}" alt="" style="max-width:96vw;max-height:78vh;object-fit:contain;border-radius:8px;background:#000">`;
+  lb.innerHTML=`<button class="my-lb-x" onclick="MY.zoomClose()">✕</button><button class="my-lb-n l" onclick="MY.lzGo(-1)">‹</button><button class="my-lb-n r" onclick="MY.lzGo(1)">›</button>
+   <div class="my-lb-box">${media}</div>
+   <div class="my-lb-bar"><span class="my-muted" style="color:#ccc">${ST._lzi+1}/${items.length} · ${esc(it.tur)} · ${esc((it.etiket||'').slice(0,60))}</span>
+     <button class="btn btn-primary btn-sm" onclick="MY.send('${it.id}')">💬 Gönder</button></div>`;
+  lb.style.display='flex';
+}
+MY.lzGo=function(d){ const n=(ST._lz||[]).length; if(!n) return; ST._lzi=(ST._lzi+d+n)%n; lzRender(); };
 MY.tTog=function(t){ let c={}; try{ c=JSON.parse(localStorage.getItem('my_tcol')||'{}'); }catch(e){} c[t]=!c[t]; try{ localStorage.setItem('my_tcol',JSON.stringify(c)); }catch(e){} drawGrid(); };
 MY.lSelType=function(t){ if(!ST.lsel) ST.lsel=new Set(); let items=ST.items; if(S.currentRoom&&!ST.showSent) items=items.filter(i=>!ST.sent.has(i.id)); const known=['resim','gif','video','emoji','soz']; const its=items.filter(x=>t==='_diger'?known.indexOf(x.tur)<0:x.tur===t); const all=its.every(x=>ST.lsel.has(x.id)); its.forEach(x=>{ if(all) ST.lsel.delete(x.id); else ST.lsel.add(x.id); }); drawGrid(); };
 MY.lToggle=function(id){ if(!ST.lsel) ST.lsel=new Set(); if(ST.lsel.has(id)) ST.lsel.delete(id); else ST.lsel.add(id); drawGrid(); };
@@ -515,7 +548,13 @@ MY.lMoveSel=async function(fid){
     ST.lsel=new Set(); toast(ids.length+' öğe taşındı ✓','success'); renderLib();
   }catch(e){ toast('Taşınamadı: '+(e.message||e),'error'); }
 };
-MY.pickFolder=async function(id){ ST.lsel=new Set(); ST.folderId=id; ST.q=''; await renderLib(); };
+function markFolder(){ document.querySelectorAll('#my-body .my-fold[data-fid]').forEach(e=>e.classList.toggle('on',e.dataset.fid===ST.folderId&&!ST.q)); }
+MY.pickFolder=async function(id){
+  if(!$('my-grid')||!document.querySelector('#my-body .my-fold[data-fid]')){ ST.lsel=new Set(); ST.folderId=id; ST.q=''; await renderLib(); return; }
+  ST.lsel=new Set(); ST.folderId=id; ST.q=''; markFolder(); const sq=$('my-q'); if(sq) sq.value='';
+  $('my-grid').innerHTML='<div class="my-load"><span class="hg">⏳</span><b>Yükleniyor…</b></div>';
+  await Promise.all([loadSent(),loadItems()]); markFolder(); drawGrid();
+};
 MY.search=async function(){ ST.q=($('my-q').value||'').trim(); await renderLib(); };
 MY.toggleSent=function(v){ ST.showSent=!!v; drawGrid(); };
 MY.newFolder=async function(){
