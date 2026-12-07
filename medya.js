@@ -200,11 +200,23 @@ function ui(){
 MY.toTop=function(){ const b=$('my-body'); if(b) b.scrollTo({top:0,behavior:'smooth'}); };
 MY.open=async function(tab){
   if(!S||!S.profile||!S.profile.yonetici) return;
-  ui(); $('my-modal').classList.add('open'); document.body.classList.add('my-dock');
+  ui();
+  // kapatıp tekrar açınca kaldığı yerden devam et (sekme, klasör, arama sonuçları, kaydırma)
+  if(tab==='resume'||tab==='topla'||!tab){
+    const bd=$('my-body');
+    if(ST._opened&&bd&&bd.childElementCount&&!(ST.tab==='lib'&&libLocked())){
+      $('my-modal').classList.add('open'); document.body.classList.add('my-dock');
+      document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===ST.tab));
+      requestAnimationFrame(()=>{ bd.scrollTop=ST._scroll||0; });
+      return;
+    }
+    tab='topla';
+  }
+  $('my-modal').classList.add('open'); document.body.classList.add('my-dock'); ST._opened=true;
   await Promise.all([loadFolders(),loadKeys()]);
   MY.tab(tab||'topla');
 };
-MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); document.body.classList.remove('my-dock'); };
+MY.close=function(){ try{ ST._scroll=$('my-body').scrollTop; }catch(e){} const m=$('my-modal'); if(m) m.classList.remove('open'); document.body.classList.remove('my-dock'); };
 MY.tab=function(t){
   ST.tab=t; try{ $('my-top').classList.remove('show'); }catch(e){}
   document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
