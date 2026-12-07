@@ -37,7 +37,7 @@ const AI_DEFS={
 };
 
 const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'topla',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
-  src:'yandex_free_img',srcs:new Set(['yandex_free_img']),mode:'resim',modes:new Set(['resim']),eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
+  src:'yandex_free_img',srcs:new Set(['yandex_free_img']),pinT:new Set(['resim','gif','video']),mode:'resim',modes:new Set(['resim']),eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
 
 // ───────── arayüz ─────────
 function css(){
@@ -781,6 +781,9 @@ function renderTopla(){
       <input class="grow" id="my-pin" placeholder="pinterest.com/kullanici/pano-adi" value="${esc(ST.pinAddr||'')}" onkeydown="if(event.key==='Enter')MY.pinImport()">
       <label class="my-muted" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Otomatik ilgili klasörlere yerleştir</label>
       <button class="btn btn-primary btn-sm" style="background:#e60023;border-color:#e60023" onclick="MY.pinImport()">📌 Getir</button>
+      <input class="grow" id="my-pins" placeholder="Pinterest'te ara: örn. beyaz çiçek" value="${esc(ST.pinQ||'')}" onkeydown="if(event.key==='Enter')MY.pinSearch()">
+      <span class="my-muted">Tür:</span>${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>siteChip('pt_'+k,l,ST.pinT.has(k),`MY.pinType('${k}')`)).join('')}
+      <button class="btn btn-primary btn-sm" style="background:#e60023;border-color:#e60023" onclick="MY.pinSearch()">🔎 Pinterest'te ara</button>
     </div>
     <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
       <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
@@ -859,6 +862,42 @@ MY.pinImport=async function(){
     ST.busy=false; drawRes(false);
     toast('📌 '+items.length+' pin getirildi'+(ST.pinAuto?'; klasörlere yerleştiriliyor…':''),'success');
     if(ST.pinAuto) await MY.pinPlace(); else toast('Beğendiklerini seç ya da "📌 Klasörlere yerleştir" ile hepsini dağıt','info');
+  }catch(e){ ST.busy=false; $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
+};
+MY.pinType=function(t){ if(ST.pinT.has(t)){ if(ST.pinT.size>1) ST.pinT.delete(t); } else ST.pinT.add(t); ST.pinAddr=$('my-pin')?.value||ST.pinAddr; ST.pinQ=$('my-pins')?.value||ST.pinQ; renderTopla(); };
+async function pinSearchRun(q){
+  const out=[]; const seen=new Set(); let n=0;
+  const add=(url,thumb,title,link)=>{ if(!url||!/^https?:/i.test(url)) return; const k=url.replace(/^http:/i,'https:'); if(seen.has(k)) return; seen.add(k);
+    out.push({id:'ps'+(n++),tur:/\.gif(\?|$)/i.test(k)?'gif':'resim',thumb:thumb||_pinTh(k),thumbFb:k,url:k,mime:/\.gif(\?|$)/i.test(k)?'image/gif':(/\.png(\?|$)/i.test(k)?'image/png':'image/jpeg'),ad:String(title||q).replace(/\s+/g,' ').trim().slice(0,80),kaynak:'pinterest',pageUrl:link||'',_pinText:String(title||'')}); };
+  const T=ST.pinT; const vids=new Map();
+  const direct=(async()=>{
+    const j=await PH('https://www.pinterest.com/search/pins/?q='+encodeURIComponent(q)+'&rs=typed'); const html=(j.text||'').replace(/\\u002F/gi,'/').replace(/\\\//g,'/');
+    for(const m of html.matchAll(/"orig":\{[^}]*?"url":"(https:[^"]+)"/g)){ const u=m[1].replace(/\\/g,''); const g=/\.gif(\?|$)/i.test(u); if(g?T.has('gif'):T.has('resim')) add(u,'','',''); }
+    if(T.has('resim')){ const doc=new DOMParser().parseFromString(j.text||'','text/html');
+      doc.querySelectorAll('img[src*="pinimg.com"]').forEach(im=>add(_pinUp(im.getAttribute('src')),im.getAttribute('src'),im.getAttribute('alt')||'','')); }
+    if(T.has('video')) for(const m of html.matchAll(/https:\/\/v\d*\.pinimg\.com\/videos\/[^"'\\\s]+?\.mp4/g)){ const u=m[0]; const key=u.split('/').pop(); if(!vids.has(key)||/720p|1080p/i.test(u)) vids.set(key,u); }
+  })();
+  const bing=[];
+  if(T.has('resim')) [0,1].forEach(pg=>bing.push(bingSearch(q,pg,false,'site:pinterest.com').then(l=>l.forEach(x=>{ if(/pinimg\.com/i.test(x.url)&&!/\.gif(\?|$)/i.test(x.url)) add(x.url,x.thumb,x.ad,''); }))));
+  if(T.has('gif')) [0,1].forEach(pg=>bing.push(bingSearch(q,pg,true,'site:pinterest.com').then(l=>l.forEach(x=>{ if(/pinimg\.com/i.test(x.url)) add(x.url,x.url,x.ad,''); }))));
+  await Promise.allSettled([direct,...bing]);
+  vids.forEach(u=>{ if(seen.has(u)) return; seen.add(u); out.push({id:'ps'+(n++),tur:'video',thumb:'',url:u,mime:'video/mp4',ad:q+' · pinterest video',kaynak:'pinterest',_pinText:q}); });
+  { const by={resim:[],gif:[],video:[]}; out.forEach(x=>by[x.tur].push(x)); const mix=[]; const mx=Math.max(by.resim.length,by.gif.length,by.video.length); for(let i=0;i<mx;i++) ['resim','gif','video'].forEach(t=>{ if(by[t][i]) mix.push(by[t][i]); }); out.length=0; mix.forEach(x=>out.push(x)); }
+  if(!out.length) throw new Error('Pinterest araması sonuç vermedi. Biraz sonra dene ya da başka kelime yaz.');
+  return out;
+}
+MY.pinSearch=async function(){
+  if(ST.busy) return; const q=($('my-pins')?.value||'').trim(); ST.pinQ=q;
+  if(!q){ toast('Pinterest\'te aranacak kelimeyi yaz','error'); return; }
+  ST.busy=true; $('my-res').innerHTML=loadingHtml(q); ST.seenSnap=_seenLoad();
+  try{
+    const items=await pinSearchRun(q);
+    ST.res=items.map(x=>({...x,id:'pins:'+x.id,_seen:ST.seenSnap.has(_sk(x.url))})); ST.res.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+    ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.pg={}; ST.doneSrc=new Set(); ST.lastQuery=q; ST._pinBoard=q; ST.siteBoxKw=q; ST.siteList=[];
+    try{ MY.autoFolder(q); }catch(e){}
+    ST.res.forEach(r=>{ const f=pinFolderFor((r._pinText||'')+' '+q); r._plan=f?f.id:null; });
+    ST.busy=false; drawRes(false); _seenAdd(ST.res.map(x=>x.url));
+    toast('📌 Pinterest: '+items.length+' resim bulundu. Seçip kaydedebilir ya da "Klasörlere yerleştir"e basabilirsin','success');
   }catch(e){ ST.busy=false; $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
 };
 MY.pinPlace=async function(){
