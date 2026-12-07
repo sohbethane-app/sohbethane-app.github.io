@@ -1325,6 +1325,13 @@ async function searchSrc(src,q,page){
   return [];
 }
 function _h53(str){ let h1=0xdeadbeef,h2=0x41c6ce57; for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); } h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+function _ik(x){ // aynı resmin farklı adreslerini yakala
+  const k=[]; try{
+    if(x.url){ const u=new URL(x.url); const ext=/\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(u.pathname); k.push('u:'+u.hostname.replace(/^www\./,'')+u.pathname+(ext?'':u.search));
+      const fn=u.pathname.split('/').pop().replace(/\.[a-z0-9]+$/i,'').replace(/[-_]?\d{2,4}x\d{2,4}$/,''); if(ext&&fn.length>=10) k.push('f:'+fn.toLowerCase()); }
+    if(x.thumb){ const t=new URL(x.thumb,'https://x.invalid/'); const id=t.searchParams.get('id'); if(id) k.push('t:'+id); else if(x.thumb!==x.url) k.push('t:'+x.thumb.replace(/^https?:\/\//,'')); }
+    if(x.w&&x.h&&x.bytes) k.push('s:'+x.w+'x'+x.h+':'+x.bytes);
+  }catch(e){ if(x.url) k.push('u:'+x.url); } return k; }
 const _sk=x=>_h53(String(x).replace(/^https?:\/\/(www\.)?/i,'').split('#')[0]);
 function _seenLoad(){ try{ return new Set(JSON.parse(localStorage.getItem('my_seen2')||'[]')); }catch(e){ return new Set(); } }
 function _seenAdd(urls){ try{ const a=JSON.parse(localStorage.getItem('my_seen2')||'[]'); const st=new Set(a); urls.forEach(u=>{ const k=_sk(u); if(!st.has(k)){ st.add(k); a.push(k); } }); localStorage.setItem('my_seen2',JSON.stringify(a.slice(-9000))); }catch(e){} }
@@ -1360,8 +1367,8 @@ async function _collect(reset){
     } else { ST.doneSrc.add(k); ST.notes.push(SRC[k].ad+': '+(o.reason?.message||o.reason)); }
   });
   // kaynakları dönüşümlü karıştır, aynı adresi tekrar ekleme
-  const seen=new Set(ST.res.map(x=>x.url||x.metin)); const mixed=[]; const mx=Math.max(0,...lists.map(l=>l.length));
-  for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(!seen.has(key)){ seen.add(key); mixed.push(x); } } });
+  const seen=new Set(); ST.res.forEach(x=>{ seen.add(x.url||x.metin); if(_isMedia(x)) _ik(x).forEach(k=>seen.add(k)); }); const mixed=[]; const mx=Math.max(0,...lists.map(l=>l.length));
+  for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(seen.has(key)) return; const ks=_isMedia(x)?_ik(x):[]; if(ks.some(k=>seen.has(k))) return; seen.add(key); ks.forEach(k=>seen.add(k)); mixed.push(x); } });
   if(ST.seenSnap) mixed.forEach(x=>{ if(_isMedia(x)) x._seen=ST.seenSnap.has(_sk(x.url)); });
   mixed.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
   if(!reset&&!mixed.length&&more&&(ST._empty=(ST._empty||0)+1)<=4){ ST.busy=false; return _collect(false); }
@@ -1408,7 +1415,7 @@ function resCard(r,i){
   return `<div class="my-card ${ST.sel.has(i)?'sel':''}${r._seen?' seen':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r._plan?'📁 '+esc((ST.folders.find(f=>f.id===r._plan)||{}).ad||'')+' · ':''}${r._seen?'👁 ':''}${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
 }
 function drawRes(more){
-  const wrap=$('my-res'); const body=$('my-body'); const keep=body?body.scrollTop:0;
+  const wrap=$('my-res'); const body=$('my-body'); const keep=body?body.scrollTop:0; if(wrap) wrap.style.minHeight=wrap.offsetHeight+'px';
   ST.sims=ST.sims||{}; const cols=ST.cols||4;
   const flow=[]; ST.res.forEach((r,i)=>{ if(!r._sim) flow.push(i); });
   // benzer blokları: seçilen öğenin 2 satır aşağısında
@@ -1425,9 +1432,11 @@ function drawRes(more){
   hydrateThumbs(wrap); applyVF();
   const g=$('my-maingrid'); if(g){ const n=getComputedStyle(g).gridTemplateColumns.split(' ').length; if(n>0) ST.cols=n; }
   if(body){
+    const hadFocus=ST.focusIdx!=null;
     if(ST.focusIdx!=null){ const c=wrap.querySelector('[data-ri="'+ST.focusIdx+'"]'); ST.focusIdx=null; if(c){ body.scrollTop=Math.max(0,c.getBoundingClientRect().top-body.getBoundingClientRect().top+keep-8); } else body.scrollTop=keep; }
     else body.scrollTop=keep;
-  }
+    requestAnimationFrame(()=>{ if(!hadFocus) body.scrollTop=keep; requestAnimationFrame(()=>{ if(wrap) wrap.style.minHeight=''; if(!hadFocus) body.scrollTop=keep; }); });
+  } else if(wrap) wrap.style.minHeight='';
 }
 MY.playRes=function(i,el){ const r=ST.res[i]; if(!r) return; el.onclick=null; el.style.cursor='default'; el.innerHTML=`<video data-vurl="${esc(r.url)}" controls autoplay playsinline referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000"></video>`; hydrateVideos(el); };
 MY.simClose=function(k){ delete ST.sims[k]; ST.res.forEach(r=>{ if(r._simOf===k) r._dead=1; }); drawRes(ST.more); };
