@@ -867,24 +867,38 @@ MY.pinImport=async function(){
 };
 MY.pinType=function(t){ if(ST.pinT.has(t)){ if(ST.pinT.size>1) ST.pinT.delete(t); } else ST.pinT.add(t); ST.pinAddr=$('my-pin')?.value||ST.pinAddr; ST.pinQ=$('my-pins')?.value||ST.pinQ; renderTopla(); };
 async function pinSearchRun(q){
-  const out=[]; const seen=new Set(); let n=0;
-  const add=(url,thumb,title,link)=>{ if(!url||!/^https?:/i.test(url)) return; const k=url.replace(/^http:/i,'https:'); if(seen.has(k)) return; seen.add(k);
-    out.push({id:'ps'+(n++),tur:/\.gif(\?|$)/i.test(k)?'gif':'resim',thumb:thumb||_pinTh(k),thumbFb:k,url:k,mime:/\.gif(\?|$)/i.test(k)?'image/gif':(/\.png(\?|$)/i.test(k)?'image/png':'image/jpeg'),ad:String(title||q).replace(/\s+/g,' ').trim().slice(0,80),kaynak:'pinterest',pageUrl:link||'',_pinText:String(title||'')}); };
-  const T=ST.pinT; const vids=new Map();
+  const out=[]; const seen=new Set(); let n=0; const errs=[]; const T=ST.pinT; const vids=new Map();
+  const add=(url,thumb,title,link)=>{ if(!url||!/^https?:/i.test(url)) return; const k=url.replace(/^http:/i,'https:'); if(seen.has(k)) return; const g=/\.gif(\?|$)/i.test(k); if(g?!T.has('gif'):!T.has('resim')) return; seen.add(k);
+    out.push({id:'ps'+(n++),tur:g?'gif':'resim',thumb:thumb||_pinTh(k),thumbFb:k,url:k,mime:g?'image/gif':(/\.png(\?|$)/i.test(k)?'image/png':'image/jpeg'),ad:String(title||q).replace(/\s+/g,' ').trim().slice(0,80),kaynak:'pinterest',pageUrl:link||'',_pinText:String(title||'')}); };
+  const addVid=(u,t)=>{ const key=String(u).split('/').pop(); if(!vids.has(key)||/720p|1080p/i.test(u)) vids.set(key,{u,t:t||''}); };
+  const lab=(name,pr)=>pr.catch(e=>{ errs.push(name+': '+(e&&e.message||e)); });
+  // 1) Pinterest'in kendi arama servisi (JSON)
+  const api=(async()=>{
+    const sq='/search/pins/?q='+encodeURIComponent(q); const data=JSON.stringify({options:{query:q,scope:'pins',rs:'typed',source_url:sq},context:{}});
+    const r=await NJ('https://www.pinterest.com/resource/BaseSearchResource/get/?source_url='+encodeURIComponent(sq)+'&data='+encodeURIComponent(data),{headers:{Accept:'application/json'}});
+    const res=r&&r.data&&r.data.resource_response&&r.data.resource_response.data&&r.data.resource_response.data.results;
+    if(!res||!res.length) throw new Error('boş yanıt (HTTP '+(r&&r.status)+')');
+    res.forEach(p=>{ if(!p||typeof p!=='object') return; const title=p.grid_title||p.title||p.description||''; const link=p.id?'https://www.pinterest.com/pin/'+p.id+'/':'';
+      const vl=p.videos&&p.videos.video_list; if(vl&&T.has('video')){ const c=Object.values(vl).filter(v=>v&&/\.mp4(\?|$)/i.test(v.url||'')).sort((a,b)=>(b.width||0)-(a.width||0))[0]; if(c) addVid(c.url,title); }
+      const im=p.images&&(p.images.orig||p.images['736x']||p.images['474x']); if(im&&im.url) add(im.url,p.images['236x']&&p.images['236x'].url||'',title,link); });
+  })();
+  // 2) Pinterest arama sayfası (HTML)
   const direct=(async()=>{
     const j=await PH('https://www.pinterest.com/search/pins/?q='+encodeURIComponent(q)+'&rs=typed'); const html=(j.text||'').replace(/\\u002F/gi,'/').replace(/\\\//g,'/');
-    for(const m of html.matchAll(/"orig":\{[^}]*?"url":"(https:[^"]+)"/g)){ const u=m[1].replace(/\\/g,''); const g=/\.gif(\?|$)/i.test(u); if(g?T.has('gif'):T.has('resim')) add(u,'','',''); }
-    if(T.has('resim')){ const doc=new DOMParser().parseFromString(j.text||'','text/html');
-      doc.querySelectorAll('img[src*="pinimg.com"]').forEach(im=>add(_pinUp(im.getAttribute('src')),im.getAttribute('src'),im.getAttribute('alt')||'','')); }
-    if(T.has('video')) for(const m of html.matchAll(/https:\/\/v\d*\.pinimg\.com\/videos\/[^"'\\\s]+?\.mp4/g)){ const u=m[0]; const key=u.split('/').pop(); if(!vids.has(key)||/720p|1080p/i.test(u)) vids.set(key,u); }
+    for(const m of html.matchAll(/"orig":\{[^}]*?"url":"(https:[^"]+)"/g)) add(m[1].replace(/\\/g,''),'','','');
+    const doc=new DOMParser().parseFromString(j.text||'','text/html');
+    doc.querySelectorAll('img[src*="pinimg.com"]').forEach(im=>add(_pinUp(im.getAttribute('src')),im.getAttribute('src'),im.getAttribute('alt')||'',''));
+    if(T.has('video')) for(const m of html.matchAll(/https:\/\/v\d*\.pinimg\.com\/videos\/[^"'\\\s]+?\.mp4/g)) addVid(m[0],'');
   })();
-  const bing=[];
-  if(T.has('resim')) [0,1].forEach(pg=>bing.push(bingSearch(q,pg,false,'site:pinterest.com').then(l=>l.forEach(x=>{ if(/pinimg\.com/i.test(x.url)&&!/\.gif(\?|$)/i.test(x.url)) add(x.url,x.thumb,x.ad,''); }))));
-  if(T.has('gif')) [0,1].forEach(pg=>bing.push(bingSearch(q,pg,true,'site:pinterest.com').then(l=>l.forEach(x=>{ if(/pinimg\.com/i.test(x.url)) add(x.url,x.url,x.ad,''); }))));
-  await Promise.allSettled([direct,...bing]);
-  vids.forEach(u=>{ if(seen.has(u)) return; seen.add(u); out.push({id:'ps'+(n++),tur:'video',thumb:'',url:u,mime:'video/mp4',ad:q+' · pinterest video',kaynak:'pinterest',_pinText:q}); });
+  const jobs=[lab('Pinterest servisi',api),lab('Pinterest sayfası',direct)];
+  // 3) Bing ve Yandex üzerinden Pinterest sonuçları
+  const viaSearch=(name,fn)=>jobs.push(lab(name,fn().then(l=>{ const pin=l.filter(x=>/pinimg\.com/i.test(x.url)); (pin.length?pin:l).forEach(x=>add(x.url,x.thumb,x.ad,'')); })));
+  if(T.has('resim')){ viaSearch('Bing',()=>bingSearch(q,0,false,'site:pinterest.com')); viaSearch('Bing 2',()=>bingSearch(q,1,false,'site:pinterest.com')); viaSearch('Yandex',()=>yandexFree(q+' site:pinterest.com',0,false)); }
+  if(T.has('gif')){ viaSearch('Bing GIF',()=>bingSearch(q,0,true,'site:pinterest.com')); viaSearch('Yandex GIF',()=>yandexFree(q+' site:pinterest.com',0,true)); }
+  await Promise.all(jobs);
+  vids.forEach(v=>{ if(seen.has(v.u)) return; seen.add(v.u); out.push({id:'ps'+(n++),tur:'video',thumb:'',url:v.u,mime:'video/mp4',ad:(v.t||q)+' · video',kaynak:'pinterest',_pinText:v.t||q}); });
   { const by={resim:[],gif:[],video:[]}; out.forEach(x=>by[x.tur].push(x)); const mix=[]; const mx=Math.max(by.resim.length,by.gif.length,by.video.length); for(let i=0;i<mx;i++) ['resim','gif','video'].forEach(t=>{ if(by[t][i]) mix.push(by[t][i]); }); out.length=0; mix.forEach(x=>out.push(x)); }
-  if(!out.length) throw new Error('Pinterest araması sonuç vermedi. Biraz sonra dene ya da başka kelime yaz.');
+  if(!out.length) throw new Error('Pinterest araması sonuç vermedi.\n'+(errs.length?'Ayrıntı → '+errs.join(' | '):'Başka bir kelime dene.'));
   return out;
 }
 MY.pinSearch=async function(){
@@ -899,7 +913,7 @@ MY.pinSearch=async function(){
     ST.res.forEach(r=>{ const f=pinFolderFor((r._pinText||'')+' '+q); r._plan=f?f.id:null; });
     ST.busy=false; drawRes(false); _seenAdd(ST.res.map(x=>x.url));
     toast('📌 Pinterest: '+items.length+' resim bulundu. Seçip kaydedebilir ya da "Klasörlere yerleştir"e basabilirsin','success');
-  }catch(e){ ST.busy=false; $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
+  }catch(e){ ST.busy=false; $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem;white-space:pre-wrap">'+esc(e.message||e)+'</div>'; }
 };
 MY.pinPlace=async function(){
   const idxs=ST.res.map((r,i)=>(r._plan!==undefined&&!r._dead&&!r._klasor)?i:-1).filter(i=>i>=0);
