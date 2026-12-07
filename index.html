@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261207zd">
+<meta name="sh-build" content="20261207ze">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3269,7 +3269,11 @@ function _closeChatNow(){
 document.addEventListener('click',e=>{
   const sb=document.getElementById('sidebar'); if(!sb||!S.currentRoom) return;
   const t=e.target; if(!sb.contains(t)) return;
-  if(t===sb||t.id==='room-list'||t.id==='room-section-info'||t.id==='user-search-results') closeChat();
+  if(t===sb||t.id==='room-list'||t.id==='room-section-info'||t.id==='user-search-results'){ closeChat(); return; }
+  // liste/çubuğun altındaki herhangi bir boş alan (etkileşimli öğe değilse)
+  if(t.closest('.room-item,button,a,input,select,textarea,label,[onclick],.app-install,#user-search-wrap,.modal,.modal-overlay')) return;
+  const items=sb.querySelectorAll('.room-item'); const last=items.length?items[items.length-1].getBoundingClientRect().bottom:0;
+  if(e.clientY>last+4) closeChat();
 });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!S.currentRoom) return;
