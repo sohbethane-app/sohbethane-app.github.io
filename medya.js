@@ -1219,7 +1219,11 @@ async function yandexByUrl(urlStr,page){
   return out.map(x=>({...x,id:'yl'+page+'_'+x.id}));
 }
 MY.linkRun=async function(url,q){
-  ST.busy=true; ST._link={url,page:0}; ST.lastQuery=q||''; ST.res=[]; ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.autoFill=false; ST.siteList=[];
+  // oturuma/ajax'a özel parametreleri at (ajaxKey, serpid, tmpl_version, utm_referrer…); aramayı belirleyenleri koru
+  let p0=0; try{ const u0=new URL(url); const keep=['text','itype','isize','iorient','type','icolor','lr','family','cbir_id','url','rpt','img_url','site'];
+    const u1=new URL(u0.origin+u0.pathname.replace(/\/fetch.*$/,'')); keep.forEach(k=>{ const v=u0.searchParams.get(k); if(v!=null&&v!=='') u1.searchParams.set(k,v); });
+    p0=Math.max(0,parseInt(u0.searchParams.get('p')||'0',10)||0); url=u1.toString(); }catch(e){}
+  ST.busy=true; ST._link={url,page:p0}; ST.lastQuery=q||''; ST.res=[]; ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.autoFill=false; ST.siteList=[];
   $('my-res').innerHTML=loadingHtml(q||'bağlantı'); _searchBtn(true); ST.seenSnap=_seenLoad();
   try{ await linkMore(true); }catch(e){ ST.busy=false; _searchBtn(false); $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
 };
