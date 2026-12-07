@@ -1935,14 +1935,15 @@ async function renderOto(){
 }
 MY.autoKwG=autoKw;
 function autoKwG(id){ const f=ST.folders.find(x=>x.id===id); return f?autoKw(f.ad):''; }
+async function _retry(fn){ try{ return await fn(); }catch(e){ await new Promise(r=>setTimeout(r,900)); return await fn(); } }
 MY.otoSet=async function(id,patch){
-  const {error}=await sb.from('medya_klasorler').update(patch).eq('id',id);
+  let error; try{ ({error}=await _retry(()=>sb.from('medya_klasorler').update(patch).eq('id',id))); }catch(e){ error={message:'Bağlantı kurulamadı — internet/VPN bağlantını kontrol edip tekrar dene'}; }
   if(error) toast('Kaydedilemedi: '+error.message,'error'); else { toast('Kaydedildi ✓','success'); const f=ST.folders.find(x=>x.id===id); if(f) Object.assign(f,patch); }
 };
 MY.otoAll=async function(key,val){
   const n=ST.folders.length; if(!n) return;
   if(!confirm('Tüm klasörler ('+n+') için "'+(key==='otomatik'?'otomatik toplama':'kullanıcılara açık')+'" '+(val?'AÇILSIN':'KAPATILSIN')+' mı?')) return;
-  const {error}=await sb.from('medya_klasorler').update({[key]:val}).in('id',ST.folders.map(f=>f.id));
+  let error; try{ ({error}=await _retry(()=>sb.from('medya_klasorler').update({[key]:val}).in('id',ST.folders.map(f=>f.id)))); }catch(e){ error={message:'Bağlantı kurulamadı — internet/VPN bağlantını kontrol edip tekrar dene'}; }
   if(error){ toast('Kaydedilemedi: '+error.message,'error'); return; }
   ST.folders.forEach(f=>f[key]=val); toast(n+' klasör güncellendi ✓','success'); renderOto();
 };
