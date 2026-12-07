@@ -617,7 +617,7 @@ MY.search=async function(){ ST.q=($('my-q').value||'').trim(); await renderLib()
 MY.toggleSent=function(v){ ST.showSent=!!v; drawGrid(); };
 MY.newFolder=async function(){
   const ad=(prompt('Yeni klasör adı:')||'').trim(); if(!ad) return;
-  const {data,error}=await sb.from('medya_klasorler').insert({ad}).select().single();
+  const {data,error}=await sb.from('medya_klasorler').insert({ad,anahtar:autoKw(ad)}).select().single();
   if(error){ toast('Klasör açılamadı: '+error.message,'error'); return; }
   await loadFolders(); ST.folderId=data.id; ST.q=''; MY.tab(ST.tab);
 };
@@ -984,7 +984,7 @@ function pinFolderFor(text){
 }
 async function _boardFolder(name){
   const n=TURKEY(name); let f=ST.folders.find(x=>TURKEY(x.ad)===n); if(f) return f;
-  const ad=name.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,60); const {data,error}=await sb.from('medya_klasorler').insert({ad,grup:autoGrup(ad)}).select().single();
+  const ad=name.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,60); const {data,error}=await sb.from('medya_klasorler').insert({ad,grup:autoGrup(ad),anahtar:autoKw(ad)}).select().single();
   if(error) throw error; ST.folders.push(data); return data;
 }
 MY.pinImport=async function(){
@@ -1575,7 +1575,7 @@ MY.pickDo=async function(fid,idx){
 };
 MY.pickNew=async function(idx){
   const ad=($('my-pick-new')?.value||'').trim(); if(!ad) return;
-  const {data,error}=await sb.from('medya_klasorler').insert({ad}).select().single();
+  const {data,error}=await sb.from('medya_klasorler').insert({ad,anahtar:autoKw(ad)}).select().single();
   if(error){ toast('Klasör oluşturulamadı: '+error.message,'error'); return; }
   ST.folders.push(data); await MY.pickDo(data.id,idx);
 };
@@ -1897,9 +1897,11 @@ MY.useSug=function(i){
 // ───────── ayarlar ─────────
 
 // ───────── otomatik toplama + kullanıcıya açma ─────────
+function autoKw(ad){ const a=String(ad||'').trim().toLowerCase(); return a?[a,a+' resimleri',a+' fotoğraf'].join(', '):''; }
 async function renderOto(){
   const body=$('my-body'); body.innerHTML='<div class="my-muted">Yükleniyor…</div>';
   await loadFolders();
+  { const need=ST.folders.filter(f=>!(f.anahtar||'').trim()); need.forEach(f=>{ f.anahtar=autoKw(f.ad); sb.from('medya_klasorler').update({anahtar:f.anahtar}).eq('id',f.id).then(()=>{},()=>{}); }); }
   const {data:cnt}=await sb.from('medya_aday').select('klasor_id');
   const c={}; (cnt||[]).forEach(r=>c[r.klasor_id]=(c[r.klasor_id]||0)+1);
   const rows=ST.folders.map(f=>`<div class="my-fold" style="display:block;cursor:default;margin-bottom:.5rem;padding:.6rem">
@@ -1909,7 +1911,7 @@ async function renderOto(){
       <span class="my-muted">${f.son_toplama?'son toplama: '+new Date(f.son_toplama).toLocaleString('tr-TR'):'henüz toplanmadı'}</span>
       ${c[f.id]?`<button class="btn btn-primary btn-sm" onclick="MY.otoAday('${f.id}')">📥 ${c[f.id]} aday — incele</button>`:''}</div>
     <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
-      <input class="input" style="flex:1;min-width:200px" placeholder="Anahtar kelimeler (virgülle; boşsa klasör adı)" value="${esc(f.anahtar||'')}" onchange="MY.otoSet('${f.id}',{anahtar:this.value.trim()})">
+      <input class="input" style="flex:1;min-width:200px" placeholder="Anahtar kelimeler (klasör adından otomatik üretilir)" title="Klasör adından otomatik üretildi; istersen değiştirebilirsin" value="${esc(f.anahtar||'')}" onchange="MY.otoSet('${f.id}',{anahtar:this.value.trim()||autoKwG('${f.id}')})">
       <input class="input" type="number" min="1" max="200" style="width:80px" title="Günlük aday sayısı" value="${f.gunluk_hedef||50}" onchange="MY.otoSet('${f.id}',{gunluk_hedef:Math.max(1,Math.min(200,+this.value||50))})">
       <select class="input" onchange="MY.otoSet('${f.id}',{turler:this.value})"><option value="resim,gif" ${f.turler==='resim,gif'?'selected':''}>Resim+GIF</option><option value="resim" ${f.turler==='resim'?'selected':''}>Yalnız resim</option><option value="gif" ${f.turler==='gif'?'selected':''}>Yalnız GIF</option></select>
     </div></div>`).join('');
@@ -1921,6 +1923,8 @@ async function renderOto(){
       <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',true)">👥 Hepsini kullanıcılara aç</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kapat</button></div><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
 }
+MY.autoKwG=autoKw;
+function autoKwG(id){ const f=ST.folders.find(x=>x.id===id); return f?autoKw(f.ad):''; }
 MY.otoSet=async function(id,patch){
   const {error}=await sb.from('medya_klasorler').update(patch).eq('id',id);
   if(error) toast('Kaydedilemedi: '+error.message,'error'); else { toast('Kaydedildi ✓','success'); const f=ST.folders.find(x=>x.id===id); if(f) Object.assign(f,patch); }
@@ -1939,13 +1943,13 @@ MY.otoNow=async function(){
 MY.otoAday=async function(fid){
   const body=$('my-body'); body.innerHTML='<div class="my-muted">Yükleniyor…</div>';
   const {data}=await sb.from('medya_aday').select('*').eq('klasor_id',fid).order('olusturma',{ascending:false}).limit(120);
-  ST.ad=data||[]; ST.adF=fid; ST.adSel=new Set();
+  ST.ad=(data||[]).sort((x,y)=>({resim:0,gif:1,video:2}[x.tur]??3)-({resim:0,gif:1,video:2}[y.tur]??3)); ST.adF=fid; ST.adSel=new Set();
   const f=ST.folders.find(x=>x.id===fid);
   body.innerHTML=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.tab('oto')">← Geri</button><b>📁 ${esc(f?f.ad:'')}</b> <span class="my-muted">${ST.ad.length} aday (en yeni 120)</span>
     <button class="btn btn-secondary btn-sm" onclick="MY.adAll()">Tümünü seç</button>
     <button class="btn btn-primary btn-sm" onclick="MY.adOk()">✓ Seçilenleri kaydet</button>
     <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button></div>
-    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img src="${esc(a.thumb||a.url)}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.style.opacity=.2"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
+    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img src="${esc(a.thumb||a.url)}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.style.opacity=.2"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
 };
 MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
 MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
