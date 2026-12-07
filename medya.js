@@ -1931,7 +1931,8 @@ async function renderOto(){
       <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',true)">✓ Hepsinde otomatik topla</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',false)">✕ Hepsinde kapat</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',true)">👥 Hepsini kullanıcılara aç</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kapat</button></div><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
+      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kapat</button>
+      <button class="btn btn-danger btn-sm" onclick="MY.adDelEvery()">🗑 Tüm adayları sil</button></div><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
 }
 MY.autoKwG=autoKw;
 function autoKwG(id){ const f=ST.folders.find(x=>x.id===id); return f?autoKw(f.ad):''; }
@@ -1959,12 +1960,24 @@ MY.otoAday=async function(fid){
   body.innerHTML=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.tab('oto')">← Geri</button><b>📁 ${esc(f?f.ad:'')}</b> <span class="my-muted">${ST.ad.length} aday (en yeni 120)</span>
     <button class="btn btn-secondary btn-sm" onclick="MY.adAll()">Tümünü seç</button>
     <button class="btn btn-primary btn-sm" onclick="MY.adOk()">✓ Seçilenleri kaydet</button>
-    <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button></div>
+    <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button>
+    <button class="btn btn-danger btn-sm" onclick="MY.adDelAll('${fid}')">🗑 Bu klasörün tüm adaylarını sil</button></div>
     <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img data-turl="${esc(a.thumb||a.url)}" data-tfb="${esc(a.url||'')}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
   { const g=$('ad-grid'); if(g) g.querySelectorAll('img[data-turl]').forEach(im=>{ im.dataset.q='1'; _thQ.push(im); }); _thPump(); }
 };
 MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
 MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
+MY.adDelAll=async function(fid){
+  const f=ST.folders.find(x=>x.id===fid);
+  if(!confirm('«'+(f?f.ad:'klasör')+'» klasörünün TÜM adayları silinsin mi? (Klasöre kaydedilmiş öğelere dokunulmaz; geri alınamaz.)')) return;
+  const {error}=await sb.from('medya_aday').delete().eq('klasor_id',fid); if(error){ toast('Silinemedi: '+error.message,'error'); return; }
+  toast('Tüm adaylar silindi ✓','success'); renderOto();
+};
+MY.adDelEvery=async function(){
+  if(!confirm('TÜM klasörlerdeki bütün adaylar silinsin mi? (Kaydedilmiş öğelere dokunulmaz; geri alınamaz.)')) return;
+  const {error}=await sb.from('medya_aday').delete().in('klasor_id',ST.folders.map(f=>f.id)); if(error){ toast('Silinemedi: '+error.message,'error'); return; }
+  toast('Tüm adaylar silindi ✓','success'); renderOto();
+};
 MY.adNo=async function(){
   const ids=[...ST.adSel].map(i=>ST.ad[i].id); if(!ids.length){ toast('Önce seç','error'); return; }
   await sb.from('medya_aday').delete().in('id',ids); toast(ids.length+' aday reddedildi','success'); MY.otoAday(ST.adF);
