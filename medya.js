@@ -36,7 +36,7 @@ const AI_DEFS={
   grok:{ad:'Grok (xAI)',model:'grok-3',base:'https://api.x.ai/v1'}
 };
 
-const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'lib',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
+const ST={siteTypes:new Set(['gif','resim','video']),siteAddr:'',tab:'topla',folders:[],folderId:null,items:[],urls:{},sent:new Set(),q:'',showSent:false,
   src:'yandex_free_img',srcs:new Set(['yandex_free_img']),mode:'resim',eng:'yandex',yf:{size:'',orient:'',type:'',color:''},pg:{},pinTokMap:{},notes:[],res:[],sel:new Set(),page:0,busy:false,lastQuery:''};
 
 // ───────── arayüz ─────────
@@ -143,8 +143,8 @@ function ui(){
   d.innerHTML=`<div id="my-box">
   <div id="my-head"><b>🗂 Multimedya <span class="my-muted">(yalnızca yönetici)</span></b> <span title="Tüm aramalar ve indirmeler sunucu üzerinden yapılır; erişim engellerini aşar. Her zaman açık." style="font-size:.75rem;background:rgba(63,185,80,.18);color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.1rem .5rem;margin-left:.4rem">🛡 VPN aktif</span><button class="btn btn-secondary btn-sm" onclick="MY.close()">✕ Kapat</button></div>
   <div class="my-tabs">
-    <div class="my-tab" data-t="lib" onclick="MY.tab('lib')">📚 Kütüphane</div>
     <div class="my-tab" data-t="topla" onclick="MY.tab('topla')">🔎 Topla</div>
+    <div class="my-tab" data-t="lib" onclick="MY.tab('lib')">📚 Kütüphane (klasörler)</div>
     <div class="my-tab" data-t="sug" onclick="MY.tab('sug')">🤖 Öneri</div>
     <div class="my-tab" data-t="oto" onclick="MY.tab('oto')">🔄 Otomatik</div>
     <div class="my-tab" data-t="ai" onclick="MY.tab('ai')">⚙ Ayarlar</div>
@@ -162,13 +162,64 @@ MY.open=async function(tab){
   if(!S||!S.profile||!S.profile.yonetici) return;
   ui(); $('my-modal').classList.add('open'); document.body.classList.add('my-dock');
   await Promise.all([loadFolders(),loadKeys()]);
-  MY.tab(tab||ST.tab||'lib');
+  MY.tab(tab||'topla');
 };
 MY.close=function(){ const m=$('my-modal'); if(m) m.classList.remove('open'); document.body.classList.remove('my-dock'); };
 MY.tab=function(t){
   ST.tab=t;
   document.querySelectorAll('#my-modal .my-tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  if(t==='lib'&&libLocked()){ renderLibLock(); return; }
   ({lib:renderLib,topla:renderTopla,sug:renderSug,ai:renderAi,oto:renderOto})[t]();
+};
+// ───────── Klasörler (Kütüphane) şifresi: oturum açık kaldığı sürece bir kez girilir ─────────
+const _lpK=()=>'my_libpw3_'+((S&&S.user&&S.user.id)||'x');
+async function _pwHash(pw,salt){ const b=new TextEncoder().encode(salt+':'+pw); const h=await crypto.subtle.digest('SHA-256',b); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function libPw(){ try{ return JSON.parse(localStorage.getItem(_lpK())||'null'); }catch(e){ return null; } }
+function libLocked(){ if(!libPw()) return false; try{ return sessionStorage.getItem('my_lib_ok_'+S.user.id)!=='1'; }catch(e){ return !ST._libOk; } }
+function _libOk(v){ ST._libOk=!!v; try{ if(v) sessionStorage.setItem('my_lib_ok_'+S.user.id,'1'); else sessionStorage.removeItem('my_lib_ok_'+S.user.id); }catch(e){} }
+try{ sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_OUT'){ try{ Object.keys(sessionStorage).filter(k=>k.indexOf('my_lib_ok_')===0).forEach(k=>sessionStorage.removeItem(k)); }catch(e){} ST._libOk=false; } }); }catch(e){}
+function renderLibLock(){
+  $('my-body').innerHTML=`<div style="max-width:340px;margin:2.5rem auto;text-align:center;border:1px solid var(--brd,#30363d);border-radius:14px;padding:1.4rem;background:var(--bg2,#161b22)">
+    <div style="font-size:2rem">🔒</div><b>Klasörler şifreli</b>
+    <div class="my-muted" style="margin:.4rem 0 .8rem;font-size:.8rem">Şifreyi bir kez gir; oturum kapanana kadar tekrar sorulmaz.</div>
+    <input id="my-lp" type="password" placeholder="Şifre" style="width:100%;background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.55rem .7rem;font:inherit" onkeydown="if(event.key==='Enter')MY.libUnlock()">
+    <div id="my-lp-err" style="color:#f85149;font-size:.78rem;min-height:1.1rem;margin:.3rem 0"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="MY.libUnlock()">🔓 Aç</button>
+    <button class="btn btn-secondary btn-sm" style="margin-top:.6rem" onclick="MY.libForgot()">Şifremi unuttum</button></div>`;
+  setTimeout(()=>{ const i=$('my-lp'); if(i) i.focus(); },60);
+}
+MY.libUnlock=async function(){
+  const v=$('my-lp')?.value||''; const c=libPw(); if(!c) return renderLib();
+  if(v&&(await _pwHash(v,c.salt))===c.hash){ _libOk(true); renderLib(); }
+  else { const e=$('my-lp-err'); if(e) e.textContent='Şifre yanlış'; const i=$('my-lp'); if(i){ i.value=''; i.focus(); } }
+};
+MY.libForgot=async function(){
+  const pw=prompt('Şifreyi sıfırlamak için SohbetHane HESAP şifreni gir:'); if(!pw) return;
+  try{ const em=S.user&&S.user.email; const {error}=await sb.auth.signInWithPassword({email:em,password:pw}); if(error) throw error;
+    localStorage.removeItem(_lpK()); _libOk(false); toast('Klasör şifresi kaldırıldı; istersen yenisini koy','success'); renderLib();
+  }catch(e){ toast('Hesap şifresi doğrulanamadı','error'); }
+};
+MY.libLockNow=function(){ _libOk(false); if(libPw()){ toast('🔒 Klasörler kilitlendi','success'); renderLibLock(); } else MY.libPwPanel(); };
+MY.libPwPanel=function(){
+  MY.closePick&&MY.closePick(); const old=$('my-pwbox'); if(old) old.remove();
+  const has=!!libPw(); const b=document.createElement('div'); b.id='my-pwbox'; b.className='my-pick';
+  b.style.cssText='left:50%;top:20%;transform:translateX(-50%);width:min(320px,92vw)';
+  const inp='style="width:100%;margin:.2rem 0 .5rem;background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.45rem .6rem;font:inherit"';
+  b.innerHTML=`<div class="my-pick-h">🔐 Klasör şifresi <span onclick="this.closest('#my-pwbox').remove()" style="cursor:pointer;float:right">✕</span></div>
+   ${has?`<label class="my-muted">Mevcut şifre</label><input id="my-pw0" type="password" ${inp}>`:''}
+   <label class="my-muted">${has?'Yeni şifre (boş bırakırsan şifre kalkar)':'Yeni şifre'}</label><input id="my-pw1" type="password" ${inp}>
+   <label class="my-muted">Tekrar</label><input id="my-pw2" type="password" ${inp}>
+   <button class="btn btn-primary btn-sm" style="width:100%" onclick="MY.libPwSave()">Kaydet</button>
+   <div class="my-muted" style="font-size:.72rem;margin-top:.4rem">Şifre yalnızca bu cihazda saklanır (hash olarak). Açınca oturum bitene kadar tekrar sorulmaz.</div>`;
+  document.body.appendChild(b);
+};
+MY.libPwSave=async function(){
+  const c=libPw(); const p0=$('my-pw0')?.value||'', p1=$('my-pw1')?.value||'', p2=$('my-pw2')?.value||'';
+  if(c&&(await _pwHash(p0,c.salt))!==c.hash){ toast('Mevcut şifre yanlış','error'); return; }
+  if(p1!==p2){ toast('Şifreler eşleşmiyor','error'); return; }
+  if(!p1){ if(c){ localStorage.removeItem(_lpK()); toast('Klasör şifresi kaldırıldı','success'); } }
+  else { const salt=(crypto.randomUUID?crypto.randomUUID():String(Math.random())).slice(0,16); localStorage.setItem(_lpK(),JSON.stringify({salt,hash:await _pwHash(p1,salt)})); _libOk(true); toast('🔐 Klasör şifresi kaydedildi (bu oturumda açık)','success'); }
+  const bx=$('my-pwbox'); if(bx) bx.remove(); if(ST.tab==='lib') renderLib();
 };
 const toast=(m,t)=>{ try{ window.toast(m,t||'info'); }catch(e){ console.log(m); } };
 
@@ -329,6 +380,7 @@ async function renderLib(){
   body.innerHTML=`<div class="my-row">
       <input class="grow" id="my-q" placeholder="Ara: örn. beyaz çiçek (tüm klasörlerde)" value="${esc(ST.q)}" onkeydown="if(event.key==='Enter')MY.search()">
       <button class="btn btn-primary btn-sm" onclick="MY.search()">🔍 Ara</button>
+      <button class="btn btn-secondary btn-sm" title="${libPw()?'Klasörleri şimdi kilitle':'Klasörlere şifre koy'}" onclick="MY.libLockNow()">${libPw()?'🔒 Kilitle':'🔐 Şifre koy'}</button>${libPw()?'<button class="btn btn-secondary btn-sm" title="Şifreyi değiştir ya da kaldır" onclick="MY.libPwPanel()">⚙ Şifre</button>':''}
       <label class="my-muted"><input type="checkbox" ${ST.showSent?'checked':''} onchange="MY.toggleSent(this.checked)"> bu sohbete gönderilenleri de göster</label>
     </div>
     <div class="my-muted" style="margin-bottom:.5rem">${roomLbl} · bu sohbette zaten gönderdiklerin varsayılan olarak gizlenir.</div>
@@ -1412,6 +1464,7 @@ async function sugCompute(ton,conv){
     }
     items=items.slice(0,8);
   }
+  if(libLocked()) items=[];
   ST.sugItems=items; await signUrls(items);
   return {res,items};
 }
