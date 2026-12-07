@@ -331,7 +331,7 @@ async function NB(url,opts){
   return PB(url);
 }
 const _thumbs={};
-async function thumb(url){ if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await NB(url); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ ST._thErr=String(e&&e.message||e); return ''; } }
+async function thumb(url){ if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await Promise.race([NB(url),new Promise((_,rj)=>setTimeout(()=>rj(new Error('zaman aşımı (15 sn)')),15000))]); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ ST._thErr=String(e&&e.message||e); return ''; } }
 
 // ───────── video süre grupları ─────────
 const VF=[['all','Tüm videolar'],['short','⚡ Kısa (<30 sn)'],['mid','🎬 Orta (30 sn–2 dk)'],['long','🎞 Uzun (>2 dk)']];
@@ -1960,8 +1960,8 @@ MY.otoAday=async function(fid){
     <button class="btn btn-secondary btn-sm" onclick="MY.adAll()">Tümünü seç</button>
     <button class="btn btn-primary btn-sm" onclick="MY.adOk()">✓ Seçilenleri kaydet</button>
     <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button></div>
-    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img data-turl="${esc(a.thumb||a.url)}" data-tfb="${esc(a.url||'')}" alt="" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
-  hydrateThumbs($('ad-grid')||body);
+    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img data-turl="${esc(a.thumb||a.url)}" data-tfb="${esc(a.url||'')}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
+  { const g=$('ad-grid'); if(g) g.querySelectorAll('img[data-turl]').forEach(im=>{ im.dataset.q='1'; _thQ.push(im); }); _thPump(); }
 };
 MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
 MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
