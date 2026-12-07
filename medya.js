@@ -175,7 +175,7 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 function ui(){
   css();
   if($('my-modal')) return;
-  const d=document.createElement('div'); d.id='my-modal'; d.setAttribute('translate','no'); d.className='notranslate';
+  const d=document.createElement('div'); d.id='my-modal'; d.setAttribute('translate','no'); d.setAttribute('lang','tr'); d.setAttribute('data-no-translate','1'); d.className='notranslate';
   d.innerHTML=`<div id="my-box">
   <div id="my-head"><b>🗂 Multimedya <span class="my-muted">(yalnızca yönetici)</span></b> <span title="Tüm aramalar ve indirmeler sunucu üzerinden yapılır; erişim engellerini aşar. Her zaman açık." style="font-size:.75rem;background:rgba(63,185,80,.18);color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.1rem .5rem;margin-left:.4rem">🛡 VPN aktif</span><button class="btn btn-secondary btn-sm" onclick="MY.close()">✕ Kapat</button></div>
   <div class="my-tabs">
@@ -185,7 +185,7 @@ function ui(){
     <div class="my-tab" data-t="oto" onclick="MY.tab('oto')">🔄 Otomatik</div>
     <div class="my-tab" data-t="ai" onclick="MY.tab('ai')">⚙ Ayarlar</div>
   </div>
-  <div id="my-body"></div>
+  <div id="my-body" translate="no" class="notranslate" lang="tr"></div>
   <button id="my-top" type="button" onclick="MY.toTop()" title="Yukarı dön">⬆ Yukarı</button>
   <div id="my-foot">
     <textarea id="my-caption" placeholder="Açıklama metni (gönderirken medyanın altına eklenir, isteğe bağlı)"></textarea>
@@ -242,7 +242,7 @@ MY.libForgot=async function(){
 MY.libLockNow=function(){ _libOk(false); if(libPw()){ toast('🔒 Klasörler kilitlendi','success'); renderLibLock(); } else MY.libPwPanel(); };
 MY.libPwPanel=function(){
   MY.closePick&&MY.closePick(); const old=$('my-pwbox'); if(old) old.remove();
-  const has=!!libPw(); const b=document.createElement('div'); b.id='my-pwbox'; b.className='my-pick';
+  const has=!!libPw(); const b=document.createElement('div'); b.id='my-pwbox'; b.setAttribute('translate','no'); b.className='my-pick';
   b.style.cssText='left:50%;top:20%;transform:translateX(-50%);width:min(320px,92vw)';
   const inp='style="width:100%;margin:.2rem 0 .5rem;background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.45rem .6rem;font:inherit"';
   b.innerHTML=`<div class="my-pick-h">🔐 Klasör şifresi <span onclick="this.closest('#my-pwbox').remove()" style="cursor:pointer;float:right">✕</span></div>
@@ -390,7 +390,7 @@ function foldersHtml(){
     const fs=ST.folders.filter(f=>grupOf(f)===g).sort((x,y)=>x.ad.localeCompare(y.ad,'tr'));
     const open=ST.gopen.has(g); const hasAct=act&&actF&&grupOf(actF)===g;
     return `<div class="my-grp${hasAct?' hasact':''}" onclick="MY.grpTog(${gi})" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterGrp(${gi})" ondragleave="MY.dgLeaveGrp()" ondrop="MY.dropGrp(event,${gi})"><span>${open?'▾':'▸'} ${esc(g)} <span class="my-muted">(${fs.length})</span>${hasAct&&!open?' <span class="my-actn">· '+esc(actF.ad)+'</span>':''}</span><button class="my-grpb" title="Grup adını değiştir" onclick="event.stopPropagation();MY.grpRename(${gi})">✏️</button></div>`
-     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}${ST.fsel.has(f.id)?' fsel':''}" data-fid="${f.id}" draggable="true" ondragstart="MY.dragFolder(event,'${f.id}')" ondragend="MY.dragEnd()" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterFold(event,this)" ondragleave="MY.dgLeaveFold(this)" ondrop="MY.dropFold(event,'${f.id}')" style="margin-left:.6rem" onclick="MY.foldClick(event,'${f.id}')"><span>📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`+(f.id===ST.folderId&&act?subTypes():'')).join(''):'');
+     +(open?fs.map(f=>`<div class="my-fold ${f.id===ST.folderId&&act?'on':''}${ST.fsel.has(f.id)?' fsel':''}" data-fid="${f.id}" draggable="true" ondragstart="MY.dragFolder(event,'${f.id}')" ondragend="MY.dragEnd()" ondragover="MY.dgOver(event)" ondragenter="MY.dgEnterFold(event,this)" ondragleave="MY.dgLeaveFold(this)" ondrop="MY.dropFold(event,'${f.id}')" style="margin-left:.6rem" onclick="MY.foldClick(event,'${f.id}')"><span translate="no" class="notranslate">📁 ${esc(f.ad)}</span><button class="my-grpb" title="Bu klasörü başka gruba taşı" onclick="event.stopPropagation();MY.grpMove('${f.id}',this)">🗂</button></div>`+(f.id===ST.folderId&&act?subTypes():'')).join(''):'');
   }).join('');
 }
 function subTypes(){
@@ -421,7 +421,7 @@ MY.grpRename=async function(gi){
   if(await _setGrup(ST.folders.filter(f=>grupOf(f)===g).map(f=>f.id),n,true)){ ST.gopen=new Set([n]); redrawFolders(); }
 };
 MY.grpMove=function(fid,btn){
-  MY.closePick&&MY.closePick(); const gl=_gSorted(); const box=document.createElement('div'); box.id='my-pick'; box.className='my-pick';
+  MY.closePick&&MY.closePick(); const gl=_gSorted(); const box=document.createElement('div'); box.id='my-pick'; box.setAttribute('translate','no'); box.className='my-pick';
   box.innerHTML='<div class="my-pick-h">🗂 Hangi gruba taşınsın? <span onclick="MY.closePick()" style="cursor:pointer;float:right">✕</span></div><div class="my-pick-l">'+gl.map((g,i)=>'<button class="btn btn-secondary btn-sm" onclick="MY.grpDo(\''+fid+'\','+i+')">'+esc(g)+'</button>').join('')+'</div><div class="my-pick-n"><input id="my-grp-new" class="input" placeholder="+ Yeni grup adı" maxlength="40"><button class="btn btn-primary btn-sm" onclick="MY.grpDo(\''+fid+'\',-1)">Oluştur</button></div>';
   document.body.appendChild(box); ST._grpPick=gl;
   const r=btn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); box.style.width=w+'px'; box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
@@ -516,7 +516,7 @@ async function renderLib(){
     </div>
     <div class="my-muted" style="margin-bottom:.5rem">${roomLbl} · bu sohbette zaten gönderdiklerin varsayılan olarak gizlenir.</div>
     <div class="my-split"><div>
-      <div id="my-flist">${folders}</div>
+      <div id="my-flist" translate="no" class="notranslate" lang="tr">${folders}</div>
       <div class="my-row" style="margin-top:.5rem"><button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button><button class="btn btn-secondary btn-sm" title="Klasörleri adlarına göre otomatik grupla" onclick="MY.grpAuto()">⚡ Otomatik grupla</button><button class="btn btn-secondary btn-sm" title="Alakasız klasördeki resim/GIF/videoları etiketine göre ilgili klasöre taşı" onclick="MY.fixScan()">🧭 Yanlış yerdekileri düzelt</button></div>
       ${ST.folderId&&!ST.q?`<div class="my-row"><button class="btn btn-secondary btn-sm" onclick="MY.renameFolder()">✏️</button><button class="btn btn-danger btn-sm" onclick="MY.delFolder()">🗑 Klasörü sil</button></div>`:''}
     </div><div id="my-grid"></div></div>`;
@@ -954,7 +954,7 @@ function _bestFolder(q){
 function _scoreF(f,toks,qm){ const n=TURKEY(f.ad); const words=n.split(/[^a-z0-9]+/).filter(w=>w.length>=3); let sc=0;
   toks.forEach(t=>{ if(qm[t]===f.id) sc+=2; words.forEach(w=>{ if(w===t) sc+=5; else if(w.length>=4&&t.length>=4&&w.slice(0,4)===t.slice(0,4)) sc+=3; else if((t.length>=4&&w.includes(t))||(w.length>=4&&t.includes(w))) sc+=2; }); }); return sc; }
 MY.fixScan=async function(){
-  const body=document.createElement('div'); body.id='my-fix'; body.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:1rem';
+  const body=document.createElement('div'); body.id='my-fix'; body.setAttribute('translate','no'); body.classList.add('notranslate'); body.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:1rem';
   body.innerHTML='<div style="background:var(--bg2,#0d1117);border:1px solid #30363d;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem"><div class="my-muted">⏳ Öğeler taranıyor…</div></div>'; document.body.appendChild(body);
   const box=body.firstChild; body.onclick=e=>{ if(e.target===body) body.remove(); };
   try{
