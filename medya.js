@@ -92,6 +92,13 @@ function css(){
 .my-grp{display:flex;justify-content:space-between;align-items:center;gap:.3rem;padding:.35rem .5rem;margin-top:.45rem;border-radius:8px;cursor:pointer;font-size:.78rem;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.05)}
 .my-grp:hover{background:rgba(255,255,255,.09)}
 .my-grpb{background:transparent;border:0;cursor:pointer;opacity:.55;font-size:.8rem;padding:0 .2rem;color:inherit}.my-grpb:hover{opacity:1}
+.my-load{display:flex;align-items:center;gap:.7rem;padding:.8rem .2rem}
+.hg{display:inline-block;font-size:1.5rem;animation:myhg 1.4s ease-in-out infinite}
+.my-yx .bar .hg{font-size:1rem}
+@keyframes myhg{0%{transform:rotate(0)}45%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
+.my-skel{display:flex;flex-wrap:wrap;gap:6px}
+.my-skel i{display:block;height:150px;border-radius:10px;background:linear-gradient(90deg,#161b22 25%,#222b36 50%,#161b22 75%);background-size:200% 100%;animation:mysk 1.2s linear infinite}
+@keyframes mysk{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .my-selbar{position:sticky;top:0;z-index:20;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.5rem .65rem;margin-bottom:.6rem;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .my-selbar select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:8px;padding:.3rem .5rem;font:inherit;max-width:180px}
 .my-auto{font-size:.7rem;color:#3fb950;border:1px solid #3fb950;border-radius:999px;padding:.05rem .45rem}
@@ -644,7 +651,7 @@ MY.typeToggle=function(t){
   if(!usableOf(t).length){ toast(t==='video'?'Video için anahtarsız kaynak yok: Pexels/Pixabay anahtarı ekle ya da "Site adresinden topla"yı kullan':(t==='soz'?'Veciz söz için bir yapay zekâ anahtarı gerekir (Ayarlar)':'Bu tür için kullanılabilir kaynak yok'),'error'); return; }
   ST.srcs=new Set(list.length?list:['bing_img']); srcRefresh();
 };
-function siteChip(t,l,on,fn){ return `<label style="cursor:pointer;border:1px solid ${on?'#58a6ff':'#30363d'};background:${on?'rgba(88,166,255,.15)':'transparent'};border-radius:999px;padding:.2rem .6rem;font-size:.78rem;white-space:nowrap"><input type="checkbox" style="display:none" ${on?'checked':''} onchange="${fn}">${l}</label>`; }
+function siteChip(t,l,on,fn){ return `<button type="button" onclick="${fn}" style="cursor:pointer;color:inherit;font:inherit;border:1px solid ${on?'#58a6ff':'#30363d'};background:${on?'rgba(88,166,255,.15)':'transparent'};border-radius:999px;padding:.2rem .6rem;font-size:.78rem;white-space:nowrap;display:inline-flex;align-items:center;gap:.25rem">${on?'✓ ':''}${l}</button>`; }
 function srcChips(){
   const media=Object.keys(SRC).filter(k=>!SRC[k].ai&&k!=='emoji'&&k!=='site');
   const _c=cfg(); const usable0=media.filter(k=>!SRC[k].key||_c[SRC[k].key]); const all=usable0.length>0&&usable0.every(k=>ST.srcs.has(k));
@@ -738,14 +745,7 @@ function tarzRow(){ return '<div class="my-row" style="gap:.35rem"><span class="
 function renderTopla(){
   const body=$('my-body');
   const fopts=ST.folders.map(f=>`<option value="${f.id}" ${f.id===(ST.tf||ST.folderId)?'selected':''}>${esc(f.ad)}</option>`).join('');
-  body.innerHTML=`<div class="my-row" style="border:1px solid #1f6feb;border-radius:10px;padding:.5rem;background:rgba(31,111,235,.08)">
-      <b style="width:100%;font-size:.85rem">🌐 Site adresinden topla <span class="my-muted" style="font-weight:400">(anahtar gerekmez)</span></b>
-      <input class="grow" id="my-site" placeholder="Site adresi VEYA anahtar kelime (örn. ornek.com ya da kedi gif)" value="${esc(ST.siteAddr||'')}" onkeydown="if(event.key==='Enter')MY.siteScan()">
-      <span class="my-muted">Ne taransın:</span>
-      ${[['gif','🎞 GIF'],['resim','🖼 Resim'],['video','🎬 Video']].map(([t,l])=>siteChip('s_'+t,l,ST.siteTypes.has(t),`MY.siteType('${t}')`)).join('')}
-      <button class="btn btn-primary btn-sm" onclick="MY.siteScan()">🔎 Siteyi tara</button>
-    </div>
-    <div class="my-yx">
+  body.innerHTML=`<div class="my-yx">
       <div class="bar"><input id="my-tq" placeholder="Ara: örn. beyaz çiçek" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
         <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
       <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.mode===k?'on':''}" onclick="MY.setMode('${k}')">${l}</button>`).join('')}</div>
@@ -760,6 +760,13 @@ function renderTopla(){
     </div>
     <details class="my-adv" style="margin-bottom:.6rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">⚙ Gelişmiş kaynaklar (vektör, ikon, Pinterest, Pexels, API anahtarlı…)</summary>
       <div id="my-srcs" style="display:flex;flex-wrap:wrap;gap:.35rem;width:100%;margin-top:.4rem">${srcChips()}</div></details>
+    <div class="my-row" style="border:1px solid #1f6feb;border-radius:10px;padding:.5rem;background:rgba(31,111,235,.08)">
+      <b style="width:100%;font-size:.85rem">🌐 Site adresinden topla <span class="my-muted" style="font-weight:400">(anahtar gerekmez)</span></b>
+      <input class="grow" id="my-site" placeholder="Site adresi VEYA anahtar kelime (örn. ornek.com ya da kedi gif)" value="${esc(ST.siteAddr||'')}" onkeydown="if(event.key==='Enter')MY.siteScan()">
+      <span class="my-muted">Ne taransın:</span>
+      ${[['gif','🎞 GIF'],['resim','🖼 Resim'],['video','🎬 Video']].map(([t,l])=>siteChip('s_'+t,l,ST.siteTypes.has(t),`MY.siteType('${t}')`)).join('')}
+      <button class="btn btn-primary btn-sm" onclick="MY.siteScan()">🔎 Siteyi tara</button>
+    </div>
     ${tarzRow()}
     <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
       <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
@@ -1028,13 +1035,18 @@ async function searchSrc(src,q,page){
   if(src==='soz'||src==='emoji_ai') return aiCollect(src,q);
   return [];
 }
+function loadingHtml(q){
+  return `<div class="my-load"><span class="hg">⏳</span><div><b>Aranıyor…</b><div class="my-muted" style="font-size:.78rem">“${esc(q)}” için sonuçlar getiriliyor</div></div></div><div class="my-skel">${Array.from({length:10},(_,k)=>`<i style="flex:${150+(k*37)%110} 1 ${150+(k*37)%110}px"></i>`).join('')}</div>`;
+}
+function _searchBtn(b){ document.querySelectorAll('.my-yx .bar .btn-primary').forEach(x=>{ x.disabled=b; x.innerHTML=b?'<span class="hg">⏳</span> Aranıyor…':'🔎 Ara'; }); }
 MY.collect=async function(reset){
   if(ST.busy) return;
   const q=($('my-tq')?.value||'').trim();
   const list=[...ST.srcs];
   if(!q){ toast(list[0]==='site'?'Site adresi yaz':'Anahtar kelime yaz','error'); return; }
   if(reset){ ST.res=[]; ST.sel=new Set(); ST.pg={}; ST.pinTokMap={}; ST.notes=[]; ST.lastQuery=q; ST.doneSrc=new Set(); ST.sims={}; try{ MY.autoFolder(q); }catch(e){} }
-  ST.busy=true; if(reset||!ST.res.length) $('my-res').innerHTML='<div class="my-muted">Aranıyor…</div>'; else toast('Daha fazla getiriliyor…','info');
+  ST.busy=true; if(reset||!ST.res.length) $('my-res').innerHTML=loadingHtml(q); else toast('⏳ Daha fazla getiriliyor…','info');
+  _searchBtn(true);
   const _oldLen=ST.res.length;
   const todo=list.filter(k=>!(ST.doneSrc&&ST.doneSrc.has(k)));
   const out=await Promise.allSettled(todo.map(k=>searchSrc(k,ST.lastQuery||q,ST.pg[k]||0)));
@@ -1055,7 +1067,7 @@ MY.collect=async function(reset){
   ST.res=ST.res.concat(mixed); ST.more=more; if(!reset&&mixed.length) ST.focusIdx=_oldLen;
   const note=ST.notes.length?'<div style="color:#f0883e;font-size:.78rem;margin-bottom:.4rem">'+ST.notes.map(esc).join('<br>')+'</div>':'';
   if(!ST.res.length) $('my-res').innerHTML=note+'<div class="my-muted">Sonuç bulunamadı.</div>'; else drawRes(ST.more);
-  ST.busy=false;
+  ST.busy=false; _searchBtn(false);
 };
 const _IC={zoom:'<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',save:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',open:'<path d="M14 3h7v7"/><path d="m21 3-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>'};
 function ic(n){ return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+_IC[n]+'</svg>'; }
@@ -1067,7 +1079,12 @@ function resCard(r,i){
   else if(r.tur==='video') prev=`<div class="my-prev"><video data-vurl="${esc(r.url)}" ${r.thumb?'poster="'+esc(r.thumb)+'"':''} controls muted playsinline preload="metadata" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000" onclick="event.stopPropagation()"></video></div>`;
   else prev=`<div class="my-prev" style="cursor:zoom-in;aspect-ratio:${_ar}" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb||r.url)}" data-tfb="${esc(r.thumbFb||'')}" alt=""></div>`;
   const _fn=(ST.folders.find(f=>f.id===(ST.tf||ST.folderId))||{}).ad||'';
-  const ov=`<div class="my-ov" onclick="event.stopPropagation()"><button type="button" class="my-ob zm" title="Büyük göster" onclick="MY.zoom(${i})">${ic('zoom')}<span>Büyüt</span></button><button type="button" class="my-ob sd" title="Bu sohbete gönder" onclick="MY.sendRes([${i}])">${ic('send')}<span>Gönder</span></button>${r.link?`<a class="my-ob op" title="Videoyu kendi sitesinde aç" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ic('open')}<span>Aç</span></a>`:`<button type="button" class="my-ob sv" title="Kütüphaneye kaydet${_fn?' → '+esc(_fn):''}" onclick="MY.saveOne(${i})">${ic('save')}<span>Kaydet</span></button><button type="button" class="my-ob fo" title="Başka bir klasöre kaydet…" onclick="MY.pickFor([${i}],this)">${ic('folder')}<span>Klasöre${r._klasor?' ✓':''}</span></button>`}</div>`;
+  const _bF=`<button type="button" class="my-ob fo" title="Klasöre kaydet / başka klasör seç…" onclick="MY.pickFor([${i}],this)">${ic('folder')}<span>Klasör${r._klasor?' ✓':''}</span></button>`;
+  const _bS=`<button type="button" class="my-ob sd" title="Bu sohbete gönder" onclick="MY.sendRes([${i}])">${ic('send')}<span>Gönder</span></button>`;
+  const _bK=`<button type="button" class="my-ob sv" title="Kütüphaneye kaydet${_fn?' → '+esc(_fn):''}" onclick="MY.saveOne(${i})">${ic('save')}<span>Kaydet</span></button>`;
+  const _bZ=`<button type="button" class="my-ob zm" title="Büyük göster" onclick="MY.zoom(${i})">${ic('zoom')}<span>Büyüt</span></button>`;
+  const _bO=`<a class="my-ob op" title="Videoyu kendi sitesinde aç" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ic('open')}<span>Aç</span></a>`;
+  const ov=`<div class="my-ov" onclick="event.stopPropagation()">${r.link?_bO+_bS+_bZ:_bF+_bS+_bK+_bZ}</div>`;
   const ck=`<label class="my-ck" title="Seç (Shift ile aralık)" onclick="event.stopPropagation()"><input type="checkbox" ${ST.sel.has(i)?'checked':''} onclick="MY.tick(${i},event)"></label>`;
   return `<div class="my-card ${ST.sel.has(i)?'sel':''}" style="cursor:pointer;flex:${_fw} 1 ${_fw}px" data-ri="${i}"${r.tur==='video'&&r.sure?' data-vid="1" data-dur="'+r.sure+'"':''} onclick="MY.toggleSel(${i})">${ck}${ov}${prev}${r.w&&r.h?`<span class="my-dim">${r.w}×${r.h}${r.bytes?' · '+(r.bytes>1048576?(r.bytes/1048576).toFixed(1)+' MB':Math.round(r.bytes/1024)+' KB'):''}</span>`:''}<div class="my-meta" title="${esc(r.ad||'')}">${r.dom?esc(r.dom)+' · ':''}${esc(r.ad||r.tur)}</div>${r._klasor?'<div class="my-badge">✓ '+esc((ST.folders.find(f=>f.id===r._klasor)||{}).ad||'')+'</div>':''}</div>`;
 }
