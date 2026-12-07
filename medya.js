@@ -1212,8 +1212,12 @@ async function yandexFree(q,page,gif){
 async function yandexByUrl(urlStr,page){
   const u=new URL(urlStr); u.searchParams.set('p',String(page)); const gif=u.searchParams.get('itype')==='gifan';
   const j=await PH(u.toString()); const html=j.text||'';
-  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)) throw new Error('Yandex doğrulama (captcha) istedi; biraz sonra tekrar dene');
   const q=u.searchParams.get('text')||'';
+  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)){
+    // bağlantı doğrulamaya takıldı: aynı kelimeyi normal arama yoluyla getir (bu yol captcha'sız çalışıyor)
+    if(!q) throw new Error('Yandex doğrulama (captcha) istedi; biraz sonra tekrar dene');
+    ST._linkFb=true; const r=await yandexFree(q,page,gif); return r.map(x=>({...x,id:'yl'+page+'_'+x.id}));
+  }
   let out=[]; try{ out=_yxRich(html,q,page,gif); }catch(e){ out=[]; }
   if(!out.length){ const urls=[...html.matchAll(/img_href(?:&quot;|"):(?:&quot;|")(https?:(?:(?!&quot;|")[^\s])+)/g)].map(m=>m[1]); out=mkItems(urls,'yf',page,q,false,60); }
   return out.map(x=>({...x,id:'yl'+page+'_'+x.id}));
@@ -1230,13 +1234,13 @@ MY.linkRun=async function(url,q){
 async function linkMore(first){
   const L=ST._link; if(!L) return; ST.busy=true; _searchBtn(true);
   const pages=[L.page,L.page+1];
-  const rs=await Promise.allSettled(pages.map(p=>yandexByUrl(L.url,p)));
+  const rs=[]; for(const p of pages){ try{ rs.push({status:'fulfilled',value:await yandexByUrl(L.url,p)}); }catch(e){ rs.push({status:'rejected',reason:e}); } }
   L.page+=2; let more=false; const seen=new Set(); ST.res.forEach(x=>{ seen.add(x.url); _ik(x).forEach(k=>seen.add(k)); }); const add=[]; const errs=[];
   rs.forEach(r=>{ if(r.status==='fulfilled'){ if(r.value.length>=8) more=true; r.value.forEach(x=>{ if(seen.has(x.url)) return; const ks=_ik(x); if(ks.some(k=>seen.has(k))) return; seen.add(x.url); ks.forEach(k=>seen.add(k)); x._seen=ST.seenSnap?ST.seenSnap.has(_sk(x.url)):false; add.push(x); }); } else errs.push(r.reason&&r.reason.message||String(r.reason)); });
   const _old=ST.res.length; ST.res=ST.res.concat(add); ST.more=more; ST.busy=false; _searchBtn(false);
   if(!ST.res.length){ $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(errs[0]||'Bu bağlantıda resim bulunamadı')+'</div>'; return; }
   if(!first&&add.length) ST.focusIdx=_old;
-  ST.notes=errs.length?[errs[0]]:[]; try{ const uu=new URL(L.url); ST.notes.unshift('Taranan bağlantı: '+uu.hostname+uu.pathname+' · parametreler: '+[...uu.searchParams.keys()].filter(k=>k!=='p').join(', ')+' · '+ST.res.length+' sonuç'); }catch(e){}
+  ST.notes=errs.length?[errs[0]]:[]; if(ST._linkFb){ ST.notes.push('Yandex bağlantıyı doğrulamaya aldı; aynı arama kelimesiyle normal arama yapıldı (bağlantıdaki diğer filtreler uygulanmadı).'); ST._linkFb=false; } try{ const uu=new URL(L.url); ST.notes.unshift('Taranan bağlantı: '+uu.hostname+uu.pathname+' · parametreler: '+[...uu.searchParams.keys()].filter(k=>k!=='p').join(', ')+' · '+ST.res.length+' sonuç'); }catch(e){}
   drawRes(ST.more); _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
   if(!first&&!add.length) toast(more?'Yeni sonuç gelmedi, tekrar dene':'Bağlantıda başka sonuç kalmadı','info');
 }
