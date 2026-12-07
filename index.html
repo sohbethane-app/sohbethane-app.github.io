@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261207zh">
+<meta name="sh-build" content="20261207zi">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1093,7 +1093,7 @@ body:not(.media-small) .msg-video-preview{width:min(82vw,880px);max-width:100%;m
   #chat-input-wrap{padding:.3rem .45rem!important;gap:.15rem!important;border-radius:18px!important}
   #chat-input{order:0;flex:1 1 100%!important;min-height:38px;border-bottom:0!important;padding:.35rem .3rem}
   #chat-input-wrap>*:not(#chat-input){order:1}
-  #chat-input-wrap .input-btn,#translate-input-btn,#poke-quick-btn{padding:.25rem .35rem!important;font-size:1.15rem}
+  #chat-input-wrap .input-btn,.input-tools .input-btn,#translate-input-btn,#poke-quick-btn{padding:.25rem .35rem!important;font-size:1.15rem}
   #poke-btn{font-size:0!important;padding:.25rem .45rem!important}
   #poke-btn::before{content:'👉';font-size:1.1rem}
   #send-btn{order:2!important;margin-left:auto;padding:.4rem 1rem!important}
@@ -1110,6 +1110,10 @@ html[data-own] #chat-area .msg-wrap.own .msg-bubble{background:linear-gradient(1
 html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!important}
 .msg-text{font-size:calc(.9rem*var(--tz,1))!important}
 #chat-input{font-size:calc(.9rem*var(--tz,1))!important}
+
+.input-extras{flex-wrap:wrap;align-items:center}
+.input-tools{margin-left:auto;display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#chat-input-wrap #chat-input{min-width:0}
 </style>
 </head>
 <body>
@@ -1309,6 +1313,18 @@ html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!i
         <button class="quick-act-btn" id="qa-ikili-btn" style="display:none" onclick="qaOpenIkiliTunel()" title="İkili Tünel">🔗 <span>İkili</span></button>
         <button class="quick-act-btn qa-lock" id="qa-lock-btn" style="display:none" onclick="qaLockConv()" title="Bu sohbeti şifrele">🔓 Şifrele</button>
         <span id="timer-label" style="font-size:.72rem;color:var(--warn)"></span>
+        <div class="input-tools">
+        <button id="translate-input-btn" onclick="toggleTranslatePanel()" title="Çeviri Ayarları">🌐<span class="tib-badge">OTO</span></button>
+        <button class="input-btn" onclick="toggleEmoji()">😊</button>
+        <button id="poke-quick-btn" onclick="togglePokeQuickPanel()" title="Konu ikonları">🎯</button>
+        <button id="aemo-btn" class="input-btn" onclick="aemoToggle()" title="Hareketli emojiler şeridini aç/kapat">✨</button>
+        <button id="medya-gal-btn" class="input-btn" style="display:none" onclick="galOpen()" title="Açık medya klasörleri">🖼</button>
+        <button id="medya-btn" class="input-btn" style="display:none" onclick="_medyaLoad('topla')" title="Multimedya (yalnızca yönetici)">🗂</button>
+        <button class="input-btn" id="voice-record-btn" onclick="toggleVoice()" title="Ses kaydı (tıkla başlat, tekrar tıkla gönder)">🎤</button>
+        <button id="poke-btn" onclick="togglePokePanel()" title="Özel konu için dürt">👉 Dürt</button>
+        <button id="kalip-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="kalipOpen()" title="Karşı tarafın yazdığına göre 3 cümle önerisi (yalnızca yönetici)">💡 Cümle</button>
+        <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
+        </div>
       </div>
       <div id="timer-panel" style="display:none;padding:.4rem 0 .6rem">
         <div class="timer-opts">
@@ -1333,16 +1349,6 @@ html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!i
         <button class="input-btn" onclick="document.getElementById('file-input').click()">📎</button>
         <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
         <textarea id="chat-input" placeholder="Mesaj yaz..." rows="1" onkeydown="inputKeyDown(event)" oninput="autoResize(this);sendTyping()" onpaste="handleChatPaste(event)"></textarea>
-        <button id="translate-input-btn" onclick="toggleTranslatePanel()" title="Çeviri Ayarları">🌐<span class="tib-badge">OTO</span></button>
-        <button class="input-btn" onclick="toggleEmoji()">😊</button>
-        <button id="poke-quick-btn" onclick="togglePokeQuickPanel()" title="Konu ikonları">🎯</button>
-        <button id="aemo-btn" class="input-btn" onclick="aemoToggle()" title="Hareketli emojiler şeridini aç/kapat">✨</button>
-        <button id="medya-gal-btn" class="input-btn" style="display:none" onclick="galOpen()" title="Açık medya klasörleri">🖼</button>
-        <button id="medya-btn" class="input-btn" style="display:none" onclick="_medyaLoad('topla')" title="Multimedya (yalnızca yönetici)">🗂</button>
-        <button class="input-btn" id="voice-record-btn" onclick="toggleVoice()" title="Ses kaydı (tıkla başlat, tekrar tıkla gönder)">🎤</button>
-        <button id="poke-btn" onclick="togglePokePanel()" title="Özel konu için dürt">👉 Dürt</button>
-        <button id="kalip-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="kalipOpen()" title="Karşı tarafın yazdığına göre 3 cümle önerisi (yalnızca yönetici)">💡 Cümle</button>
-        <button id="medya-ai-btn" class="input-btn" style="display:none;font-weight:700;white-space:nowrap" onclick="_medyaLoad('inline')" title="Yapay zekâ cevap önerisi (yalnızca yönetici)">🤖 Öneri</button>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
       </div>
       <div id="emoji-quick"></div>
