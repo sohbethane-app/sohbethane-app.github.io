@@ -807,6 +807,26 @@ async function findSites(kw){
     doc.querySelectorAll('li.b_algo h2 a').forEach(an=>add(_decBing(an.getAttribute('href')||''),an.textContent)); }catch(e){} }
   return out.slice(0,30);
 }
+MY.smart=async function(v){
+  v=String(v||'').trim(); if(!v) return;
+  ST.res=[]; ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.siteList=[]; ST.focusIdx=null;
+  let u=null; try{ u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v); }catch(e){}
+  if(!u) return MY.collect(true);
+  const h=u.hostname.replace(/^www\./,''); const P=u.pathname.toLowerCase();
+  const typeOf=()=>{ const vid=/video/.test(P)||u.searchParams.get('tbm')==='vid'; const gif=u.searchParams.get('itype')==='gifan'||/animatedgif/i.test(u.search); return vid?'video':(gif?'gif':'resim'); };
+  if(/(^|\.)pinterest\.[a-z.]+$|^pin\.it$/i.test(h)){
+    const q=(u.searchParams.get('q')||'').trim();
+    if(/\/search\//.test(P)&&q){ ST.eng='pinterest'; ST.pinT=new Set([typeOf()==='resim'?'resim':typeOf()]); $('my-tq').value=q; return MY.pinSearch(q); }
+    return MY.pinImport(u.toString());
+  }
+  const isY=/(^|\.)yandex\.[a-z.]+$/i.test(h), isB=/(^|\.)bing\.com$/i.test(h), isG=/(^|\.)google\.[a-z.]+$/i.test(h);
+  if(isY||isB||isG){
+    const q=(u.searchParams.get(isY?'text':'q')||'').trim();
+    if(q){ const t=typeOf(); ST.modes=new Set([t]); ST.eng=isY?'yandex':(isB?'bing':'google'); try{ applyMode(); }catch(e){} $('my-tq').value=q; toast('Bağlantıdaki arama kelimesi kullanıldı: «'+q+'»','info'); return MY.collect(true); }
+  }
+  ST.siteTypes=new Set(ST.modes); ST.siteAddr=v;
+  return MY.siteScanMany([u.toString()]);
+};
 MY.siteScan=async function(){
   const a=($('my-site')?.value||'').trim(); ST.siteAddr=a;
   if(!a){ toast('Site adresi ya da anahtar kelime yaz','error'); return; }
@@ -891,43 +911,28 @@ function renderTopla(){
   const body=$('my-body');
   const fopts=ST.folders.map(f=>`<option value="${f.id}" ${f.id===(ST.tf||ST.folderId)?'selected':''}>${esc(f.ad)}</option>`).join('');
   body.innerHTML=`<div class="my-yx">
-      <div class="bar"><input id="my-tq" placeholder="Ara: örn. beyaz çiçek" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
+      <div class="bar"><input id="my-tq" placeholder="Anahtar kelime ya da bağlantı yaz/yapıştır (Yandex, Pinterest, site adresi…)" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
         <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
       <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')">${ST.modes.has(k)?'☑':'☐'} ${l}</button>`).join('')}</div>
       <div class="flt">
-        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
+        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['pinterest','Pinterest'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
         ${(ST.modes.size===1&&ST.modes.has('video'))?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
-        <span class="my-muted" style="margin-left:auto">Filtreler Yandex içindir</span>
+        <span class="my-muted" style="margin-left:auto">Kutuya kelime, Yandex/Pinterest bağlantısı ya da site adresi yazabilirsin</span>
       </div>
     </div>
     <details class="my-adv" style="margin-bottom:.6rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">⚙ Gelişmiş kaynaklar (vektör, ikon, Pinterest, Pexels, API anahtarlı…)</summary>
       <div id="my-srcs" style="display:flex;flex-wrap:wrap;gap:.35rem;width:100%;margin-top:.4rem">${srcChips()}</div></details>
-    <div class="my-row" style="border:1px solid #1f6feb;border-radius:10px;padding:.5rem;background:rgba(31,111,235,.08)">
-      <b style="width:100%;font-size:.85rem">🌐 Site adresinden topla <span class="my-muted" style="font-weight:400">(anahtar gerekmez)</span></b>
-      <input class="grow" id="my-site" placeholder="Site adresi VEYA anahtar kelime (örn. ornek.com ya da kedi gif)" value="${esc(ST.siteAddr||'')}" onkeydown="if(event.key==='Enter')MY.siteScan()">
-      <span class="my-muted">Ne taransın:</span>
-      ${[['gif','🎞 GIF'],['resim','🖼 Resim'],['video','🎬 Video']].map(([t,l])=>siteChip('s_'+t,l,ST.siteTypes.has(t),`MY.siteType('${t}')`)).join('')}
-      <button class="btn btn-primary btn-sm" onclick="MY.siteScan()">🔎 Siteyi tara</button>
-    </div>
     ${tarzRow()}
-    <div class="my-row" style="border:1px solid #e60023;border-radius:10px;padding:.5rem;background:rgba(230,0,35,.07)">
-      <b style="width:100%;font-size:.85rem">📌 Pinterest'ten içe aktar <span class="my-muted" style="font-weight:400">(herkese açık pano veya profil bağlantısı)</span></b>
-      <input class="grow" id="my-pin" placeholder="pinterest.com/kullanici/pano-adi" value="${esc(ST.pinAddr||'')}" onkeydown="if(event.key==='Enter')MY.pinImport()">
-      <label class="my-muted" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Otomatik ilgili klasörlere yerleştir</label>
-      <button class="btn btn-primary btn-sm" style="background:#e60023;border-color:#e60023" onclick="MY.pinImport()">📌 Getir</button>
-      <input class="grow" id="my-pins" placeholder="Pinterest'te ara: örn. beyaz çiçek" value="${esc(ST.pinQ||'')}" onkeydown="if(event.key==='Enter')MY.pinSearch()">
-      <span class="my-muted">Tür:</span>${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>siteChip('pt_'+k,l,ST.pinT.has(k),`MY.pinType('${k}')`)).join('')}
-      <button class="btn btn-primary btn-sm" style="background:#e60023;border-color:#e60023" onclick="MY.pinSearch()">🔎 Pinterest'te ara</button>
-    </div>
     <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
       <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
       <button class="btn btn-primary btn-sm" onclick="MY.sendRes()">💬 Seçilenleri sohbete gönder</button>
       <button class="btn btn-success btn-sm" onclick="MY.saveSel()">💾 Yalnızca kaydet</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.pickSel(this)" title="Seçilenleri istediğin klasöre gönder">📁 Seçilenleri klasöre…</button>
       <label class="my-muted" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="my-alsosave" checked> Gönderirken kütüphaneye de kaydet</label>
+      <label class="my-muted" style="display:flex;gap:.3rem;align-items:center" title="Pinterest pano/profil bağlantısı yapıştırınca pinleri ilgili klasörlere dağıtır"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Pinterest pinlerini otomatik klasörlere yerleştir</label>
       <button class="btn btn-secondary btn-sm" onclick="MY.selAll()">Tümünü seç / bırak</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.selType('gif')">Yalnız GIF'leri seç</button>
       <button class="btn btn-secondary btn-sm" onclick="MY.selType('resim')">Yalnız resimleri seç</button>
@@ -1014,8 +1019,8 @@ async function _boardFolder(name){
   const ad=name.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,60); const {data,error}=await sb.from('medya_klasorler').insert({ad,grup:autoGrup(ad),anahtar:autoKw(ad)}).select().single();
   if(error) throw error; ST.folders.push(data); return data;
 }
-MY.pinImport=async function(){
-  if(ST.busy) return; const a=($('my-pin')?.value||'').trim(); ST.pinAddr=a; ST.pinAuto=!!$('my-pin-auto')?.checked;
+MY.pinImport=async function(addrArg){
+  ST.busy=false; const a=String(typeof addrArg==='string'?addrArg:($('my-pin')?.value||'')).trim(); ST.pinAddr=a; ST.pinAuto=$('my-pin-auto')?!!$('my-pin-auto').checked:(ST.pinAuto!==false);
   if(!a){ toast('Pinterest pano/profil bağlantısı yaz','error'); return; }
   ST.busy=true; $('my-res').innerHTML=loadingHtml('Pinterest');
   try{
@@ -1063,8 +1068,8 @@ async function pinSearchRun(q){
   if(!out.length) throw new Error('Pinterest araması sonuç vermedi.\n'+(errs.length?'Ayrıntı → '+errs.join(' | '):'Başka bir kelime dene.'));
   return out;
 }
-MY.pinSearch=async function(){
-  if(ST.busy) return; const q=($('my-pins')?.value||'').trim(); ST.pinQ=q;
+MY.pinSearch=async function(qArg){
+  ST.busy=false; const q=String(typeof qArg==='string'?qArg:($('my-pins')?.value||'')).trim(); ST.pinQ=q;
   if(!q){ toast('Pinterest\'te aranacak kelimeyi yaz','error'); return; }
   ST.busy=true; $('my-res').innerHTML=loadingHtml(q); ST.seenSnap=_seenLoad();
   try{
@@ -1353,6 +1358,9 @@ function loadingHtml(q){
 }
 function _searchBtn(b){ document.querySelectorAll('.my-yx .bar .btn-primary').forEach(x=>{ x.disabled=b; x.innerHTML=b?'<span class="hg">⏳</span> Aranıyor…':'🔎 Ara'; }); }
 MY.collect=async function(reset){
+  if(reset){ const v=($('my-tq')?.value||'').trim();
+    if(v&&(/^https?:\/\//i.test(v)||looksUrl(v))&&!/\s/.test(v)&&!ST._inSmart){ ST._inSmart=true; try{ return await MY.smart(v); } finally{ ST._inSmart=false; } }
+    if(v&&ST.eng==='pinterest'){ ST.pinT=new Set(ST.modes); ST.lastQuery=v; return MY.pinSearch(v); } }
   if(ST.busy) return;
   try{ return await _collect(reset); }catch(e){ ST.busy=false; try{ _searchBtn(false); }catch(_){} toast('Arama hatası: '+(e.message||e),'error'); }
 };
