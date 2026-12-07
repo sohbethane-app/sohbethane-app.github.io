@@ -331,7 +331,7 @@ async function NB(url,opts){
   return PB(url);
 }
 const _thumbs={};
-async function thumb(url){ if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await NB(url); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ return ''; } }
+async function thumb(url){ if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await NB(url); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ ST._thErr=String(e&&e.message||e); return ''; } }
 
 // ───────── video süre grupları ─────────
 const VF=[['all','Tüm videolar'],['short','⚡ Kısa (<30 sn)'],['mid','🎬 Orta (30 sn–2 dk)'],['long','🎞 Uzun (>2 dk)']];
@@ -368,7 +368,7 @@ function hydrateVideos(root){ root.querySelectorAll('video[data-vurl]').forEach(
 }); }
 let _thQ=[],_thRun=0,_thIO=null;
 function _thPump(){ while(_thRun<6&&_thQ.length){ const im=_thQ.shift(); if(!im.isConnected||im.src) continue; _thRun++;
-  (async()=>{ let u=await thumb(im.dataset.turl); if(!u&&im.dataset.tfb) u=await thumb(im.dataset.tfb); if(u) im.src=u; else im.closest('.my-card')&&im.closest('.my-card').classList.add('my-bad'); })().finally(()=>{ _thRun--; _thPump(); }); } }
+  (async()=>{ let u=await thumb(im.dataset.turl); if(!u&&im.dataset.tfb) u=await thumb(im.dataset.tfb); if(u) im.src=u; else { im.closest('.my-card')&&im.closest('.my-card').classList.add('my-bad'); const p=im.parentElement; if(p&&p.id&&/^ad\d+$/.test(p.id)&&!p.querySelector('.my-err')) p.insertAdjacentHTML('beforeend','<span class="my-err" style="position:absolute;inset:auto 2px 2px 2px;font-size:9px;color:#f88;background:#000a;word-break:break-all">⚠ '+esc((ST._thErr||'yüklenemedi').slice(0,70))+'</span>'); } })().finally(()=>{ _thRun--; _thPump(); }); } }
 function hydrateThumbs(root){ hydrateVideos(root);
   if(!_thIO&&'IntersectionObserver' in window){ _thIO=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ _thIO.unobserve(e.target); _thQ.push(e.target); } }); _thPump(); },{root:document.getElementById('my-body'),rootMargin:'700px'}); }
   root.querySelectorAll('img[data-turl]').forEach(im=>{ if(im.src||im.dataset.q) return; im.dataset.q='1'; if(_thIO) _thIO.observe(im); else { _thQ.push(im); } }); _thPump(); }
