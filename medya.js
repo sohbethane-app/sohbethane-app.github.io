@@ -822,6 +822,7 @@ MY.smart=async function(v){
   const isY=/(^|\.)yandex\.[a-z.]+$/i.test(h), isB=/(^|\.)bing\.com$/i.test(h), isG=/(^|\.)google\.[a-z.]+$/i.test(h);
   if(isY||isB||isG){
     const q=(u.searchParams.get(isY?'text':'q')||'').trim();
+    if(isY&&/\/(gorsel|images)\//.test(P)){ const t=typeOf(); ST.modes=new Set([t]); ST.eng='yandex'; try{ applyMode(); }catch(e){} if(q&&$('my-tq')) $('my-tq').value=q; toast('Bağlantı olduğu gibi taranıyor…','info'); return MY.linkRun(u.toString(),q); }
     if(q){ const t=typeOf(); ST.modes=new Set([t]); ST.eng=isY?'yandex':(isB?'bing':'google'); try{ applyMode(); }catch(e){} $('my-tq').value=q; toast('Bağlantıdaki arama kelimesi kullanıldı: «'+q+'»','info'); return MY.collect(true); }
   }
   ST.siteTypes=new Set(ST.modes); ST.siteAddr=v;
@@ -1207,6 +1208,34 @@ async function yandexFree(q,page,gif){
   return out.slice(0,60);
 }
 
+// Yapıştırılan Yandex görsel bağlantısını AYNEN tara (kendi filtreleri/parametreleriyle), sayfa sayfa
+async function yandexByUrl(urlStr,page){
+  const u=new URL(urlStr); u.searchParams.set('p',String(page)); const gif=u.searchParams.get('itype')==='gifan';
+  const j=await PH(u.toString()); const html=j.text||'';
+  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)) throw new Error('Yandex doğrulama (captcha) istedi; biraz sonra tekrar dene');
+  const q=u.searchParams.get('text')||'';
+  let out=[]; try{ out=_yxRich(html,q,page,gif); }catch(e){ out=[]; }
+  if(!out.length){ const urls=[...html.matchAll(/img_href(?:&quot;|"):(?:&quot;|")(https?:(?:(?!&quot;|")[^\s])+)/g)].map(m=>m[1]); out=mkItems(urls,'yf',page,q,false,60); }
+  return out.map(x=>({...x,id:'yl'+page+'_'+x.id}));
+}
+MY.linkRun=async function(url,q){
+  ST.busy=true; ST._link={url,page:0}; ST.lastQuery=q||''; ST.res=[]; ST.sel=new Set(); ST.sims={}; ST.notes=[]; ST.more=false; ST.autoFill=false; ST.siteList=[];
+  $('my-res').innerHTML=loadingHtml(q||'bağlantı'); _searchBtn(true); ST.seenSnap=_seenLoad();
+  try{ await linkMore(true); }catch(e){ ST.busy=false; _searchBtn(false); $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(e.message||e)+'</div>'; }
+};
+async function linkMore(first){
+  const L=ST._link; if(!L) return; ST.busy=true; _searchBtn(true);
+  const pages=[L.page,L.page+1];
+  const rs=await Promise.allSettled(pages.map(p=>yandexByUrl(L.url,p)));
+  L.page+=2; let more=false; const seen=new Set(); ST.res.forEach(x=>{ seen.add(x.url); _ik(x).forEach(k=>seen.add(k)); }); const add=[]; const errs=[];
+  rs.forEach(r=>{ if(r.status==='fulfilled'){ if(r.value.length>=8) more=true; r.value.forEach(x=>{ if(seen.has(x.url)) return; const ks=_ik(x); if(ks.some(k=>seen.has(k))) return; seen.add(x.url); ks.forEach(k=>seen.add(k)); x._seen=ST.seenSnap?ST.seenSnap.has(_sk(x.url)):false; add.push(x); }); } else errs.push(r.reason&&r.reason.message||String(r.reason)); });
+  const _old=ST.res.length; ST.res=ST.res.concat(add); ST.more=more; ST.busy=false; _searchBtn(false);
+  if(!ST.res.length){ $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem">'+esc(errs[0]||'Bu bağlantıda resim bulunamadı')+'</div>'; return; }
+  if(!first&&add.length) ST.focusIdx=_old;
+  if(errs.length) ST.notes=[errs[0]];
+  drawRes(ST.more); _seenAdd(ST.res.filter(_isMedia).map(x=>x.url));
+  if(!first&&!add.length) toast(more?'Yeni sonuç gelmedi, tekrar dene':'Bağlantıda başka sonuç kalmadı','info');
+}
 function linkVideos(html,q,pfx,page,max){
   html=String(html||'').replace(/\\u002F/gi,'/').replace(/\\\//g,'/').replace(/&amp;/g,'&').replace(/&quot;/g,'"');
   const re=/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?v=([\w-]{11})|youtu\.be\/([\w-]{11})|rutube\.ru\/video\/([a-f0-9]{20,40})|dailymotion\.com\/video\/([a-z0-9]+)|vimeo\.com\/(\d{5,}))/gi;
@@ -1365,7 +1394,8 @@ MY.collect=async function(reset){
   try{ return await _collect(reset); }catch(e){ ST.busy=false; try{ _searchBtn(false); }catch(_){} toast('Arama hatası: '+(e.message||e),'error'); }
 };
 async function _collect(reset){
-  if(reset) ST._empty=0;
+  if(!reset&&ST._link) return linkMore(false);
+  if(reset){ ST._empty=0; ST._link=null; }
   const q=($('my-tq')?.value||'').trim();
   const list=[...ST.srcs];
   if(!q){ toast(list[0]==='site'?'Site adresi yaz':'Anahtar kelime yaz','error'); return; }
