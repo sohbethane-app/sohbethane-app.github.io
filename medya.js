@@ -382,7 +382,7 @@ function autoGrup(ad){ const n=TURKEY(ad); for(const [g,re] of GRUP_DEF){ if(re.
 function grupOf(f){ return f.grup||autoGrup(f.ad); }
 function grupList(){ const set=new Set(ST.folders.map(grupOf)); const order=GRUP_DEF.map(x=>x[0]).concat([GRUP_DIGER]); return [...set].sort((a,b)=>{ const ia=order.indexOf(a),ib=order.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b,'tr'); }); }
 function _gKey(g){ return TURKEY(g).replace(/[^a-z0-9 ]/g,'').trim(); }
-function _gSorted(){ const set=[...new Set(ST.folders.map(grupOf))]; return set.sort((a,b)=>{ if(a===GRUP_DIGER) return 1; if(b===GRUP_DIGER) return -1; return _gKey(a).localeCompare(_gKey(b),'tr'); }); }
+function _gSorted(){ const set=[...new Set(ST.folders.map(grupOf))]; return set.sort((a,b)=>{ return _gKey(a).localeCompare(_gKey(b),'tr'); }); }
 function foldersHtml(){
   const gl=_gSorted(); ST._grps=gl; if(!ST.gopen) ST.gopen=new Set(); if(!ST.fsel) ST.fsel=new Set(); const act=ST.folderId&&!ST.q;
   const actF=ST.folders.find(f=>f.id===ST.folderId);
