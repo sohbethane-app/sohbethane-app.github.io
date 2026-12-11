@@ -1594,6 +1594,20 @@ function selBar(){
     <button class="btn btn-secondary btn-sm" onclick="MY.selAll()">Tümünü seç</button>
     <button class="btn btn-secondary btn-sm" ${n?'':'disabled'} onclick="MY.selClear()">Temizle</button>${ST.res.some(r=>r._plan!==undefined&&!r._klasor)?'<button class="btn btn-sm" style="background:#e60023;color:#fff" title="Her pini adına/içeriğine göre uygun klasöre kaydeder" onclick="MY.pinPlace()">📌 Klasörlere yerleştir</button>':''}</div>`;
 }
+// Kartları yeniden çizmeden (kaydırma ve görseller yerinde kalsın) yalnızca durumlarını günceller
+function patchCards(idxs){
+  const body=$('my-body'), keep=body?body.scrollTop:0, wrap=$('my-res'); if(!wrap) return;
+  (idxs||[]).forEach(i=>{
+    if(i<0||!ST.res[i]) return; const card=wrap.querySelector('.my-card[data-ri="'+i+'"]'); if(!card) return;
+    const t=document.createElement('div'); t.innerHTML=resCard(ST.res[i],i); const n=t.firstElementChild; if(!n) return;
+    card.className=n.className;
+    const ov=card.querySelector('.my-ov'), nov=n.querySelector('.my-ov'); if(ov&&nov) ov.innerHTML=nov.innerHTML;
+    const mt=card.querySelector('.my-meta'), nmt=n.querySelector('.my-meta'); if(mt&&nmt) mt.innerHTML=nmt.innerHTML;
+    const bd=card.querySelector('.my-badge'), nbd=n.querySelector('.my-badge'); if(bd&&!nbd) bd.remove(); else if(bd&&nbd) bd.innerHTML=nbd.innerHTML; else if(!bd&&nbd) card.appendChild(nbd);
+    const cb=card.querySelector('.my-ck input'); if(cb) cb.checked=ST.sel.has(i);
+  });
+  refreshSel(); if(body){ body.scrollTop=keep; requestAnimationFrame(()=>{ body.scrollTop=keep; }); }
+}
 function refreshSel(){
   document.querySelectorAll('#my-res .my-card[data-ri]').forEach(c=>{ const i=+c.dataset.ri; const on=ST.sel.has(i); c.classList.toggle('sel',on); const cb=c.querySelector('.my-ck input'); if(cb) cb.checked=on; });
   const b=$('my-selbar'); if(b) b.outerHTML=selBar();
@@ -1606,9 +1620,9 @@ MY.tick=function(i,e){
   else { if(on) ST.sel.add(i); else ST.sel.delete(i); }
   ST.lastTick=i; refreshSel();
 };
-MY.toggleSel=function(i){ const on=!ST.sel.has(i); if(on) ST.sel.add(i); else ST.sel.delete(i); drawRes(ST.more); if(on&&!(ST.res[i]&&ST.res[i]._sim)) MY.similar(i,true); };
-MY.selAll=function(){ if(ST.res.length&&ST.sel.size===ST.res.length) ST.sel=new Set(); else ST.res.forEach((_,i)=>ST.sel.add(i)); drawRes(ST.more); };
-MY.selType=function(t){ ST.sel=new Set(); ST.res.forEach((r,i)=>{ if(r.tur===t) ST.sel.add(i); }); if(!ST.sel.size) toast('Bu türden sonuç yok','error'); drawRes(ST.more); };
+MY.toggleSel=function(i){ const on=!ST.sel.has(i); if(on) ST.sel.add(i); else ST.sel.delete(i); refreshSel(); if(on&&!(ST.res[i]&&ST.res[i]._sim)) MY.similar(i,true); };
+MY.selAll=function(){ if(ST.res.length&&ST.sel.size===ST.res.length) ST.sel=new Set(); else ST.res.forEach((_,i)=>ST.sel.add(i)); refreshSel(); };
+MY.selType=function(t){ ST.sel=new Set(); ST.res.forEach((r,i)=>{ if(r.tur===t) ST.sel.add(i); }); if(!ST.sel.size) toast('Bu türden sonuç yok','error'); refreshSel(); };
 MY.loadAll=async function(){
   let n=0; while(ST.more&&!ST.busy&&n<8){ n++; toast('Sayfa '+(n+1)+' getiriliyor… ('+ST.res.length+' sonuç)','info'); await MY.collect(false); }
   toast(ST.res.length+' sonuç getirildi'+(ST.more?' (daha fazlası var, tekrar bas)':''),'success');
@@ -1661,7 +1675,7 @@ MY.sendRes=async function(list){
       ok++; first=false;
     }catch(e){ fail++; console.warn('medya gönder',e); if(fail===1) toast('Gönderilemedi: '+(e.message||e),'error'); }
   }
-  if(ok){ toast(ok+' öğe gönderildi ✓'+(save?' (kütüphaneye de kaydedildi)':''),'success'); if($('my-caption')&&cap) $('my-caption').value=''; ST.sel=new Set(); drawRes(ST.more); }
+  if(ok){ toast(ok+' öğe gönderildi ✓'+(save?' (kütüphaneye de kaydedildi)':''),'success'); if($('my-caption')&&cap) $('my-caption').value=''; ST.sel=new Set(); patchCards(picks.map(x=>ST.res.indexOf(x))); }
 };
 MY.pickFor=function(idx,btn){
   MY.closePick();
@@ -1723,7 +1737,7 @@ MY.saveSel=async function(fidArg,idxArg){
   await Promise.all([worker(),worker(),worker()]);
   if(ok&&!_auto) _learn(q,fid);
   toast(ok+' öğe «'+(_auto?([..._used].map(i=>(ST.folders.find(f=>f.id===i)||{}).ad).filter(Boolean).slice(0,4).join(', ')+(_used.size>4?'…':'')):((ST.folders.find(f=>f.id===fid)||{}).ad||'klasör'))+'» klasörüne kaydedildi'+(fail?', '+fail+' başarısız (tarayıcı bazı sitelerden indirmeye izin vermeyebilir)':''),fail&&!ok?'error':'success');
-  if(!idxArg) ST.sel=new Set(); drawRes(ST.more);
+  if(!idxArg) ST.sel=new Set(); patchCards(picks.map(x=>ST.res.indexOf(x)));
 };
 MY.upload=async function(inp){
   let fid=$('my-tf')?.value; const files=[...(inp.files||[])]; inp.value='';
