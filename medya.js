@@ -745,6 +745,8 @@ const SRC={
   bing_ikon:{ad:'İkon — Bing (anahtarsız)',tur:'ikon',free:true},
   bing_cizim:{ad:'Çizim/illüstrasyon — Bing (anahtarsız)',tur:'cizim',free:true},
   bing_sticker:{ad:'Sticker (şeffaf) — Bing (anahtarsız)',tur:'sticker',free:true},
+  ddg_img:{ad:'Resim — DuckDuckGo (anahtarsız, sunucu/VPN üzerinden)',tur:'resim',free:true},
+  ddg_gif:{ad:'GIF — DuckDuckGo (anahtarsız, sunucu/VPN üzerinden)',tur:'gif',free:true},
   yandex_free_img:{ad:'Resim — Yandex (anahtarsız, deneysel)',tur:'resim',free:true},
   yandex_free_gif:{ad:'GIF — Yandex (anahtarsız, deneysel)',tur:'gif',free:true},
   google_free_img:{ad:'Resim — Google (anahtarsız, deneysel)',tur:'resim',free:true},
@@ -931,7 +933,7 @@ function renderTopla(){
         3) Buradaki arama kutusuna <b>yapıştır</b> (Ctrl+V) ve Enter: resimler listelenir, klasöre kaydedebilirsin.</div></details>
       <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')">${ST.modes.has(k)?'☑':'☐'} ${l}</button>`).join('')}</div>
       <div class="flt">
-        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['bing','Bing'],['google','Google'],['pinterest','Pinterest'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
+        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['ddg','🦆 DuckDuckGo (Yandex benzeri)'],['bing','Bing'],['google','Google'],['pinterest','Pinterest'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
         ${(ST.modes.size===1&&ST.modes.has('video'))?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -1118,9 +1120,9 @@ MY.pinPlace=async function(){
   ST.lastQuery=lq; drawRes(false);
   toast('📌 Yerleştirildi: '+summary.join(', '),'success');
 };
-const ENG={resim:{yandex:['yandex_free_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','bing_img','google_free_img']},
-  gif:{yandex:['yandex_free_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','bing_gif','google_free_gif']},
-  video:{yandex:['yandex_free_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
+const ENG={resim:{yandex:['yandex_free_img'],ddg:['ddg_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','ddg_img','bing_img','google_free_img']},
+  gif:{yandex:['yandex_free_gif'],ddg:['ddg_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','ddg_gif','bing_gif','google_free_gif']},
+  video:{yandex:['yandex_free_vid'],ddg:['bing_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
 function applyMode(){ const l=[]; ST.modes.forEach(m=>{ ((ENG[m]&&ENG[m][ST.eng])||[]).forEach(k=>{ if(l.indexOf(k)<0) l.push(k); }); }); ST.srcs=new Set(l.length?l:['yandex_free_img']); srcRefresh(); }
 function _again(){ const q=($('my-tq')?.value||'').trim(); if(q) MY.collect(true); }
 MY.setMode=function(m){ if(ST.modes.has(m)){ if(ST.modes.size>1) ST.modes.delete(m); else { toast('En az bir tür seçili olmalı','info'); return; } } else ST.modes.add(m); ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
@@ -1167,6 +1169,30 @@ async function siteSearch(addr){
   return out;
 }
 function decEnt(t){ return String(t).replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>'); }
+// DuckDuckGo görsel arama: Yandex gibi tarayıcı kullanmadan, sunucu üzerinden (güvenli arama kapalı). Önce sayfadan vqd anahtarı, sonra i.js sonuçları.
+const _ddgVqd={};
+async function ddgSearch(q,page,gif){
+  const qq=gif&&!/\bgif\b/i.test(q)?q+' gif':q;
+  let vqd=_ddgVqd[qq];
+  if(!vqd){
+    const j=await PH('https://duckduckgo.com/?q='+encodeURIComponent(qq)+'&iax=images&ia=images');
+    const m=String(j.text||'').match(/vqd=["']?([\d]-[\d-]+)/)||String(j.text||'').match(/vqd["']?\s*[:=]\s*["']?([\d]-[\d-]+)/);
+    if(!m) throw new Error('DuckDuckGo anahtar vermedi (sunucu adresi geçici engellenmiş olabilir)');
+    vqd=_ddgVqd[qq]=m[1];
+  }
+  const u='https://duckduckgo.com/i.js?l=tr-tr&o=json&q='+encodeURIComponent(qq)+'&vqd='+vqd+'&f='+(gif?',type:gif,,,,':',,,,,')+'&p=-1'+(page?'&s='+(page*100):'');
+  const r=await PX({mode:'json',url:u,referer:'https://duckduckgo.com/'}); const jj=await r.json().catch(()=>null);
+  const res=(jj&&jj.data&&jj.data.results)||[];
+  if(!res.length) throw new Error('DuckDuckGo sonuç vermedi');
+  const out=[]; const seen=new Set(); let n=0;
+  for(const o of res){
+    const url=o.image; if(!url||!/^https?:/i.test(url)||seen.has(url)) continue; seen.add(url);
+    const isGif=/\.gif(\?|$)/i.test(url); if(gif&&!isGif) continue;
+    out.push({id:'dd'+page+'_'+(n++),tur:isGif?'gif':'resim',thumb:o.thumbnail||url,thumbFb:o.thumbnail?url:'',url:url.replace(/^http:/i,'https:'),mime:isGif?'image/gif':'image/jpeg',ad:String(o.title||q).replace(/<[^>]+>/g,'').slice(0,70),kaynak:'duckduckgo',w:+o.width||0,h:+o.height||0,dom:String(o.source||'').replace(/^www\./,''),pageUrl:o.url||''});
+  }
+  if(!out.length) throw new Error('DuckDuckGo uygun sonuç vermedi');
+  return out;
+}
 async function bingSearch(q,page,gif,site,extra){
   extra=extra||{};
   const qq=(site?q+' '+site:q)+(extra.suffix?' '+extra.suffix:'');
@@ -1221,13 +1247,13 @@ async function yandexFree(q,page,gif){
   if(f.orient) extra+='&iorient='+encodeURIComponent(f.orient);
   if(f.type) extra+='&type='+encodeURIComponent(f.type);
   if(f.color) extra+='&icolor='+encodeURIComponent(f.color);
-  if(ST._yxBlockUntil&&Date.now()<ST._yxBlockUntil){ return bingSearch(q,page,gif); }
+  if(ST._yxBlockUntil&&Date.now()<ST._yxBlockUntil){ try{ return await ddgSearch(q,page,gif); }catch(e){ return bingSearch(q,page,gif); } }
   const url='https://yandex.com.tr/gorsel/search?text='+encodeURIComponent(q)+(gif?'&itype=gifan':'')+extra+'&p='+page;
   const j=await PH(url); const html=j.text||'';
   if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)){
     // Yandex bu sunucu adresinden robot doğrulaması istiyor: doğrulama aşılmaz; 15 dk Yandex'i dinlendirip Bing ile devam et
-    ST._yxBlockUntil=Date.now()+15*60*1000; ST.notes=(ST.notes||[]).filter(n=>!/Yandex robot/.test(n)); ST.notes.push('⚠ Yandex robot doğrulaması istedi; bu aramada Bing sonuçları gösterildi. Yandex 15 dakika dinlendirilecek. İstersen Yandex sonuçlarını kendi tarayıcında açıp yer imiyle (📥) topla.');
-    return bingSearch(q,page,gif);
+    ST._yxBlockUntil=Date.now()+15*60*1000; ST.notes=(ST.notes||[]).filter(n=>!/Yandex robot/.test(n)); ST.notes.push('⚠ Yandex robot doğrulaması istedi; bu aramada DuckDuckGo/Bing sonuçları gösterildi. Yandex 15 dakika dinlendirilecek. İstersen Yandex sonuçlarını kendi tarayıcında açıp yer imiyle (📥) topla.');
+    try{ return await ddgSearch(q,page,gif); }catch(e){ return bingSearch(q,page,gif); }
   }
   let out=[]; try{ out=_yxRich(html,q,page,gif); }catch(e){ out=[]; }
   if(!out.length){
@@ -1382,6 +1408,8 @@ async function searchSrc(src,q,page){
   if(src==='bing_cizim') return bingSearch(q,page,false,'',{suffix:'illüstrasyon çizim',qft:'filterui:photo-linedrawing'});
   if(src==='bing_sticker') return bingSearch(q,page,false,'',{suffix:'sticker png',qft:'filterui:photo-transparent'});
   if(src==='bing_img') return bingSearch(q,page,false);
+  if(src==='ddg_img') return ddgSearch(q,page,false);
+  if(src==='ddg_gif') return ddgSearch(q,page,true);
   if(src==='bing_gif') return bingSearch(q,page,true);
   if(src==='bing_pin') return bingSearch(q,page,false,'site:pinterest.com');
   if(src==='bing_pin_gif') return bingSearch(q,page,true,'site:pinterest.com');
