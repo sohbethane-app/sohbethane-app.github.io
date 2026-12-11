@@ -935,6 +935,7 @@ function renderTopla(){
         <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
+        <label class="my-muted" style="display:flex;gap:.25rem;align-items:center;cursor:pointer" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <span class="my-muted" style="margin-left:auto">Kutuya kelime, Yandex/Pinterest bağlantısı ya da site adresi yazabilirsin</span>
       </div>
     </div>
@@ -1424,6 +1425,20 @@ MY.collect=async function(reset){
   if(ST.busy) return;
   try{ return await _collect(reset); }catch(e){ ST.busy=false; try{ _searchBtn(false); }catch(_){} toast('Arama hatası: '+(e.message||e),'error'); }
 };
+const _RSTOP=new Set(['resim','resimleri','foto','fotograf','gif','gifler','video','videolar','image','images','photo','photos','pictures','hd','full','yeni','guzel','en']);
+function _relOK(x,q){
+  if(ST.relOn===false) return true;
+  if(!x||x.tur==='emoji'||x.tur==='soz'||x.src==='site'||x.src==='emoji'||x.src==='soz'||x.src==='emoji_ai') return true;
+  const toks=_qTokens(q).filter(t=>!_RSTOP.has(t)); if(!toks.length) return true;
+  const ad=TURKEY(x.ad||''); const nq=TURKEY(q).trim();
+  if(!ad||ad===nq||ad===nq+' · video') return true;   // açıklaması yoksa yargılanamaz: kalsın
+  const text=ad+' '+TURKEY((x.dom||'')+' '+(x.pageUrl||'')).replace(/[^a-z0-9]+/g,' ');
+  const stem=t=>t.length>=7?t.slice(0,t.length-3):(t.length>=5?t.slice(0,t.length-1):t);
+  const hits=toks.filter(t=>text.includes(stem(t))).length;
+  return hits>=(toks.length<=2?1:Math.ceil(toks.length/2));
+}
+MY.setRel=function(on){ ST.relOn=!!on; try{ localStorage.setItem('my_rel',on?'1':'0'); }catch(e){} toast(on?'Alakasız sonuçlar elenecek (sonraki aramalarda)':'Süzme kapalı: tüm sonuçlar gösterilecek','info'); };
+try{ ST.relOn=localStorage.getItem('my_rel')!=='0'; }catch(e){ ST.relOn=true; }
 async function _collect(reset){
   if(!reset&&ST._link) return linkMore(false);
   if(reset){ ST._empty=0; ST._link=null; }
@@ -1452,6 +1467,7 @@ async function _collect(reset){
   for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(seen.has(key)) return; const ks=_isMedia(x)?_ik(x):[]; if(ks.some(k=>seen.has(k))) return; seen.add(key); ks.forEach(k=>seen.add(k)); mixed.push(x); } });
   if(ST.seenSnap) mixed.forEach(x=>{ if(_isMedia(x)) x._seen=ST.seenSnap.has(_sk(x.url)); });
   mixed.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+  { const q0=ST.lastQuery||q; const keep=mixed.filter(x=>_relOK(x,q0)); const drop=mixed.length-keep.length; if(drop>0){ ST._relDrop=(reset?0:(ST._relDrop||0))+drop; ST.notes=(ST.notes||[]).filter(n=>!/alakasız/.test(n)); ST.notes.push('🎯 '+ST._relDrop+' alakasız sonuç elendi (adı/kaynağı aramana uymuyor). Süzmeyi kapatmak için arama çubuğundaki "🎯 Alakasızları ele" kutusunu kaldır.'); mixed.length=0; keep.forEach(x=>mixed.push(x)); } else if(reset) ST._relDrop=0; }
   if(!reset&&!mixed.length&&more&&(ST._empty=(ST._empty||0)+1)<=4){ ST.busy=false; return _collect(false); }
   if(!reset&&!mixed.length&&!ST.autoFill){ toast(more?'Yeni sonuç gelmedi, biraz sonra tekrar dene':'Bu aramada başka sonuç kalmadı','info'); }
   if(mixed.length) ST._empty=0;
