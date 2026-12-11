@@ -339,7 +339,7 @@ async function NJ(url,opts){
   return PJ(url,opts);
 }
 async function NB(url,opts){
-  if(/^(blob|data):/i.test(url)){ const r=await fetch(url); const b=await r.blob(); return {blob:b,type:b.type||''}; }
+  if(/^(blob|data):/i.test(url)){ const f=(ST.res||[]).find(x=>x&&x._file&&x.url===url); if(f) return {blob:f._file,type:f._file.type||''}; const r=await fetch(url); const b=await r.blob(); return {blob:b,type:b.type||''}; }
   if(!VPN_ON&&DIRECT_OK.test(hostOf(url))){
     try{ const w=await netWin(); const r=await w.netFetch(url,opts,'buf'); if(!r.error&&r.ok) return {blob:new Blob([r.buf],{type:(r.type||'').split(';')[0]}),type:(r.type||'').split(';')[0]}; }catch(e){}
   }
@@ -1481,7 +1481,7 @@ async function pasteImages(files){
   for(const f of files){
     const url=URL.createObjectURL(f); const gif=f.type==='image/gif';
     let w=0,h=0; try{ const bm=await createImageBitmap(f); w=bm.width; h=bm.height; bm.close&&bm.close(); }catch(e){}
-    ST.res.push({id:'paste:'+Date.now()+'_'+(n++),tur:gif?'gif':'resim',thumb:url,url,mime:f.type||'image/png',ad:'Yapıştırılan '+(f.name&&f.name!=='image.png'?f.name.replace(/\.[^.]+$/,''):'resim'),kaynak:'yapıştırıldı',src:'paste',w,h,bytes:f.size});
+    ST.res.push({_file:f,id:'paste:'+Date.now()+'_'+(n++),tur:gif?'gif':'resim',thumb:url,url,mime:f.type||'image/png',ad:'Yapıştırılan '+(f.name&&f.name!=='image.png'?f.name.replace(/\.[^.]+$/,''):'resim'),kaynak:'yapıştırıldı',src:'paste',w,h,bytes:f.size});
   }
   ST.focusIdx=old; ST.more=ST.more||false; drawRes(ST.more);
   toast('📋 '+files.length+' resim eklendi. Üstüne tıklayıp seç, sonra klasöre kaydet','success');
@@ -1737,7 +1737,7 @@ MY.sendRes=async function(list){
         await sendTextMessage((capNow?capNow+'\n\n':'')+(r.metin||''),S.currentRoom);
         if(row) await markSent(S.currentRoom.id,row.id);
       } else {
-        const {blob:b,type:bt}=await NB(r.url);
+        const {blob:b,type:bt}=r._file?{blob:r._file,type:r._file.type||r.mime}:await NB(r.url);
         const m=(bt&&bt!=='application/octet-stream')?bt:r.mime;
         let row=null;
         if(save) row=await putFile(fid,b,m,{tur:m.startsWith('video/')?'video':(m==='image/gif'?'gif':'resim'),etiket:(q+' '+(r.ad||'')).trim().slice(0,200),kaynak:r.kaynak});
@@ -1801,7 +1801,7 @@ MY.saveSel=async function(fidArg,idxArg){
           const {error}=await sb.from('medya_ogeler').insert({klasor_id:fid,tur:r.tur,metin:r.metin,etiket:(q+' '+(r.ad||'')).trim(),kaynak:r.kaynak||'yerel'});
           if(error) throw error;
         } else {
-          const {blob:b,type:bt}=await NB(r.url);
+          const {blob:b,type:bt}=r._file?{blob:r._file,type:r._file.type||r.mime}:await NB(r.url);
           const _m=(bt&&bt!=='application/octet-stream')?bt:r.mime; await putFile(fid,b,_m,{tur:_m.startsWith('video/')?'video':(_m==='image/gif'?'gif':'resim'),etiket:(q+' '+(r.ad||'')).trim().slice(0,200),kaynak:r.kaynak});
         }
         ok++; r._klasor=fid; _used.add(fid);
