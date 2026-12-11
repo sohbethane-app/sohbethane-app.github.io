@@ -339,13 +339,14 @@ async function NJ(url,opts){
   return PJ(url,opts);
 }
 async function NB(url,opts){
+  if(/^(blob|data):/i.test(url)){ const r=await fetch(url); const b=await r.blob(); return {blob:b,type:b.type||''}; }
   if(!VPN_ON&&DIRECT_OK.test(hostOf(url))){
     try{ const w=await netWin(); const r=await w.netFetch(url,opts,'buf'); if(!r.error&&r.ok) return {blob:new Blob([r.buf],{type:(r.type||'').split(';')[0]}),type:(r.type||'').split(';')[0]}; }catch(e){}
   }
   return PB(url);
 }
 const _thumbs={};
-async function thumb(url){ if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await Promise.race([NB(url),new Promise((_,rj)=>setTimeout(()=>rj(new Error('zaman aşımı (15 sn)')),15000))]); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ ST._thErr=String(e&&e.message||e); return ''; } }
+async function thumb(url){ if(/^(blob|data):/i.test(url)) return url; if(_thumbs[url]) return _thumbs[url]; try{ const {blob}=await Promise.race([NB(url),new Promise((_,rj)=>setTimeout(()=>rj(new Error('zaman aşımı (15 sn)')),15000))]); return _thumbs[url]=URL.createObjectURL(blob); }catch(e){ ST._thErr=String(e&&e.message||e); return ''; } }
 
 // ───────── video süre grupları ─────────
 const VF=[['all','Tüm videolar'],['short','⚡ Kısa (<30 sn)'],['mid','🎬 Orta (30 sn–2 dk)'],['long','🎞 Uzun (>2 dk)']];
@@ -936,7 +937,7 @@ function renderTopla(){
         <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
         <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
         <label class="my-muted" style="display:flex;gap:.25rem;align-items:center;cursor:pointer" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
-        <span class="my-muted" style="margin-left:auto">Kutuya kelime, Yandex/Pinterest bağlantısı ya da site adresi yazabilirsin</span>
+        <span class="my-muted" style="margin-left:auto">Kutuya kelime, Yandex/Pinterest bağlantısı ya da site adresi yazabilir; kopyaladığın resmi Ctrl+V ile yapıştırabilirsin</span>
       </div>
     </div>
     <details class="my-adv" style="margin-bottom:.6rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">⚙ Gelişmiş kaynaklar (vektör, ikon, Pinterest, Pexels, API anahtarlı…)</summary>
@@ -1220,9 +1221,14 @@ async function yandexFree(q,page,gif){
   if(f.orient) extra+='&iorient='+encodeURIComponent(f.orient);
   if(f.type) extra+='&type='+encodeURIComponent(f.type);
   if(f.color) extra+='&icolor='+encodeURIComponent(f.color);
+  if(ST._yxBlockUntil&&Date.now()<ST._yxBlockUntil){ return bingSearch(q,page,gif); }
   const url='https://yandex.com.tr/gorsel/search?text='+encodeURIComponent(q)+(gif?'&itype=gifan':'')+extra+'&p='+page;
   const j=await PH(url); const html=j.text||'';
-  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)) throw new Error('Yandex doğrulama (captcha) istedi: sunucu adresi geçici engellenmiş olabilir. Biraz sonra dene ya da motoru Bing yap.');
+  if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))&&!/img_href/.test(html)){
+    // Yandex bu sunucu adresinden robot doğrulaması istiyor: doğrulama aşılmaz; 15 dk Yandex'i dinlendirip Bing ile devam et
+    ST._yxBlockUntil=Date.now()+15*60*1000; ST.notes=(ST.notes||[]).filter(n=>!/Yandex robot/.test(n)); ST.notes.push('⚠ Yandex robot doğrulaması istedi; bu aramada Bing sonuçları gösterildi. Yandex 15 dakika dinlendirilecek. İstersen Yandex sonuçlarını kendi tarayıcında açıp yer imiyle (📥) topla.');
+    return bingSearch(q,page,gif);
+  }
   let out=[]; try{ out=_yxRich(html,q,page,gif); }catch(e){ out=[]; }
   if(!out.length){
     const urls=[...html.matchAll(/img_href(?:&quot;|"):(?:&quot;|")(https?:(?:(?!&quot;|")[^\s])+)/g)].map(m=>m[1]);
@@ -1428,7 +1434,7 @@ MY.collect=async function(reset){
 const _RSTOP=new Set(['resim','resimleri','foto','fotograf','gif','gifler','video','videolar','image','images','photo','photos','pictures','hd','full','yeni','guzel','en']);
 function _relOK(x,q){
   if(ST.relOn===false) return true;
-  if(!x||x.tur==='emoji'||x.tur==='soz'||x.src==='site'||x.src==='emoji'||x.src==='soz'||x.src==='emoji_ai') return true;
+  if(!x||x.tur==='emoji'||x.tur==='soz'||x.src==='site'||x.src==='paste'||x.src==='emoji'||x.src==='soz'||x.src==='emoji_ai') return true;
   const toks=_qTokens(q).filter(t=>!_RSTOP.has(t)); if(!toks.length) return true;
   const ad=TURKEY(x.ad||''); const nq=TURKEY(q).trim();
   if(!ad||ad===nq||ad===nq+' · video') return true;   // açıklaması yoksa yargılanamaz: kalsın
@@ -1439,6 +1445,30 @@ function _relOK(x,q){
 }
 MY.setRel=function(on){ ST.relOn=!!on; try{ localStorage.setItem('my_rel',on?'1':'0'); }catch(e){} toast(on?'Alakasız sonuçlar elenecek (sonraki aramalarda)':'Süzme kapalı: tüm sonuçlar gösterilecek','info'); };
 try{ ST.relOn=localStorage.getItem('my_rel')!=='0'; }catch(e){ ST.relOn=true; }
+// ── panodan resim yapıştır (Ctrl+V): arama sonuçlarına eklenir, seçip klasöre kaydedilir ──
+async function pasteImages(files){
+  if(!files.length) return;
+  if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+  const old=ST.res.length; let n=0;
+  for(const f of files){
+    const url=URL.createObjectURL(f); const gif=f.type==='image/gif';
+    let w=0,h=0; try{ const bm=await createImageBitmap(f); w=bm.width; h=bm.height; bm.close&&bm.close(); }catch(e){}
+    ST.res.push({id:'paste:'+Date.now()+'_'+(n++),tur:gif?'gif':'resim',thumb:url,url,mime:f.type||'image/png',ad:'Yapıştırılan '+(f.name&&f.name!=='image.png'?f.name.replace(/\.[^.]+$/,''):'resim'),kaynak:'yapıştırıldı',src:'paste',w,h,bytes:f.size});
+  }
+  ST.focusIdx=old; ST.more=ST.more||false; drawRes(ST.more);
+  toast('📋 '+files.length+' resim eklendi. Üstüne tıklayıp seç, sonra klasöre kaydet','success');
+}
+document.addEventListener('paste',e=>{
+  try{
+    const m=document.getElementById('my-modal'); if(!m||!m.classList.contains('open')) return;
+    const t=e.target; if(t&&t.closest&&!t.closest('#my-modal')&&t.closest('input,textarea,[contenteditable]')) return;
+    const cd=e.clipboardData; if(!cd) return;
+    const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
+    if(!files.length) for(const it of (cd.items||[])){ if(it.kind==='file'&&/^image\//.test(it.type)){ const f=it.getAsFile(); if(f) files.push(f); } }
+    if(!files.length) return;
+    e.preventDefault(); pasteImages(files);
+  }catch(err){ console.warn('yapıştır',err); }
+},true);
 async function _collect(reset){
   if(!reset&&ST._link) return linkMore(false);
   if(reset){ ST._empty=0; ST._link=null; }
