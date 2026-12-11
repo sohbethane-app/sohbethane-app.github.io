@@ -919,7 +919,7 @@ function tarzRow(){ return '<div class="my-row" style="gap:.35rem"><span class="
 const BM_CODE="javascript:(async()=>{for(let i=0;i<6;i++){scrollTo(0,document.body.scrollHeight);await new Promise(r=>setTimeout(r,800));}const h=document.documentElement.innerHTML.replace(/&quot;/g,'\"').replace(/&amp;/g,'&');const s=new Set();for(const m of h.matchAll(/\"img_href\":\"(https?:[^\"]+)\"/g))s.add(m[1].replace(/^http:/,'https:'));for(const i of document.images){if(i.naturalWidth>200&&/^https?:/.test(i.src)&&!/yandex|ya\\.ru|bing\\.com|gstatic/.test(i.src))s.add(i.src);}const t=[...s].join(' ');try{await navigator.clipboard.writeText(t);alert(s.size+' resim adresi kopyalandı. SohbetHane Multimedya arama kutusuna yapıştır (Ctrl+V).');}catch(e){prompt(s.size+' adres: hepsini kopyala (Ctrl+A, Ctrl+C):',t);}})();";
 function renderTopla(){
   const body=$('my-body');
-  const fopts=ST.folders.map(f=>`<option value="${f.id}" ${f.id===(ST.tf||ST.folderId)?'selected':''}>${esc(f.ad)}</option>`).join('');
+  const fopts=`<option value="__auto__" ${(ST.tf||'__auto__')==='__auto__'?'selected':''}>🤖 Otomatik — içeriğe göre klasöre koy (yoksa yeni klasör aç)</option>`+ST.folders.map(f=>`<option value="${f.id}" ${f.id===ST.tf?'selected':''}>${esc(f.ad)}</option>`).join('');
   body.innerHTML=`<div class="my-yx">
       <div class="bar"><input id="my-tq" placeholder="Anahtar kelime ya da bağlantı yaz/yapıştır (Yandex, Pinterest, site adresi…)" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
         <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
@@ -1029,6 +1029,15 @@ function pinFolderFor(text){
   const g=autoGrup(text); if(g!==GRUP_DIGER){ const fs=ST.folders.filter(f=>grupOf(f)===g); if(fs.length) return fs[0]; }
   return null;
 }
+async function autoFolderFor(r,q){
+  let f=pinFolderFor(((r._pinText||'')+' '+(r.ad||'')).trim()); if(f) return f;
+  q=String(q||'').trim(); const isUrl=/^https?:|^www\.|\//i.test(q);
+  if(q&&!isUrl){ f=pinFolderFor(q); if(f) return f; }
+  let name=(q&&!isUrl)?q.split(/\s+/).slice(0,3).join(' '):String(r._pinText||r.ad||'').replace(/[^\p{L}\p{N} ]+/gu,' ').trim().split(/\s+/).filter(w=>w.length>=3).slice(0,2).join(' ');
+  if(!name) name='Diğer';
+  return await _boardFolder(name);
+}
+async function _resolveAuto(picks,q){ for(const r of picks){ if(!r._tf){ try{ const f=await autoFolderFor(r,q); r._tf=f&&f.id; }catch(e){ console.warn('otomatik klasör',e); } } } }
 async function _boardFolder(name){
   const n=TURKEY(name); let f=ST.folders.find(x=>TURKEY(x.ad)===n); if(f) return f;
   const ad=name.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,60); const {data,error}=await sb.from('medya_klasorler').insert({ad,grup:autoGrup(ad),anahtar:autoKw(ad)}).select().single();
@@ -1572,12 +1581,12 @@ MY.autoFolder=function(q){
     toks.forEach(t=>{ if(qm[t]===f.id) sc+=6; words.forEach(w=>{ if(w===t) sc+=5; else if(w.length>=4&&t.length>=4&&w.slice(0,4)===t.slice(0,4)) sc+=3; else if(t.length>=4&&w.includes(t)||w.length>=4&&t.includes(w)) sc+=2; }); });
     if(sc>bs){ bs=sc; best=f; }
   });
-  if(best&&bs>=2){ ST.tf=best.id; ST.tfAuto=true; } else { ST.tfAuto=false; if(!ST.tf) ST.tf=ST.folderId; }
+  if(best&&bs>=2){ ST.tf=best.id; ST.tfAuto=true; } else { ST.tfAuto=false; if(!ST.tf) ST.tf='__auto__'; }
   const a=$('my-tf'); if(a&&ST.tf) a.value=ST.tf;
 };
 function selBar(){
-  const n=ST.sel.size; const tf=ST.tf||ST.folderId;
-  const opts=ST.folders.map(f=>`<option value="${f.id}" ${f.id===tf?'selected':''}>${esc(f.ad)}</option>`).join('');
+  const n=ST.sel.size; const tf=ST.tf||'__auto__';
+  const opts=`<option value="__auto__" ${tf==='__auto__'?'selected':''}>🤖 Otomatik (içeriğe göre)</option>`+ST.folders.map(f=>`<option value="${f.id}" ${f.id===tf?'selected':''}>${esc(f.ad)}</option>`).join('');
   return `<div id="my-selbar" class="my-selbar"><b style="font-size:.82rem">${n?('☑ '+n+' seçili'):'☐ Seçmek için resimlerdeki kutuyu işaretle'}</b>
     <span class="my-muted" style="font-size:.78rem">Klasör:</span><select onchange="MY.setTF(this.value,true)">${opts}</select>${ST.tfAuto?'<span class="my-auto" title="Aramana göre otomatik seçildi; istersen değiştir">⚡ otomatik</span>':''}
     <button class="btn btn-success btn-sm" ${n?'':'disabled'} onclick="MY.saveSel()">💾 Seçilenleri kaydet${n?' ('+n+')':''}</button>
@@ -1623,13 +1632,14 @@ MY.sendRes=async function(list){
   if(!S.currentRoom){ toast('Önce soldan bir sohbet aç, sonra Multimedya\'yı aç','error'); return; }
   const picks=(list||[...ST.sel]).map(i=>ST.res[i]).filter(x=>x&&!x._dead);
   if(!picks.length){ toast('Önce sonuçlardan seç','error'); return; }
-  const save=$('my-alsosave')?.checked!==false; const fid=$('my-tf')?.value;
+  const save=$('my-alsosave')?.checked!==false; const fid0=$('my-tf')?.value; const _auto=(fid0==='__auto__'); if(save&&_auto) await _resolveAuto(picks,ST.lastQuery||''); let fid=fid0;
   if(save&&!fid){ toast('Klasör seç ya da "Kütüphaneye de kaydet" kutusunu kapat','error'); return; }
   const cap=($('my-caption')?.value||'').trim(); const q=ST.lastQuery||'';
   let ok=0,fail=0,first=true;
   toast(picks.length+' öğe gönderiliyor…','info');
   for(const r of picks){
     try{
+      if(_auto) fid=r._tf;
       const capNow=first?cap:''; // açıklama yalnızca ilk öğeye
       if(r.link){
         await sendTextMessage((capNow?capNow+'\n\n':'')+r.url,S.currentRoom);
@@ -1685,17 +1695,19 @@ MY.pickNew=async function(idx){
 MY.pickSel=function(btn){ const idx=[...ST.sel]; if(!idx.length){ toast('Önce sonuçlardan seç','error'); return; } MY.pickFor(idx,btn); };
 MY.saveOne=function(i){ MY.saveSel(null,[i]); };
 MY.saveSel=async function(fidArg,idxArg){
-  const fid=fidArg||ST.tf||$('my-tf')?.value; if(!fid){ toast('Klasör seç','error'); return; }
+  const fid0=fidArg||ST.tf||$('my-tf')?.value||'__auto__'; const fid=fid0; if(!fid){ toast('Klasör seç','error'); return; }
   const idxs=idxArg||[...ST.sel];
   let picks=idxs.map(i=>ST.res[i]).filter(x=>x&&!x._dead);
   { const nl=picks.filter(x=>x.link).length; if(nl){ picks=picks.filter(x=>!x.link); toast(nl+' bağlantı video kütüphaneye dosya olarak kaydedilemez (yalnızca sohbete bağlantı olarak gönderilir)','info'); } }
   if(!picks.length){ toast('Önce sonuçlardan seç','error'); return; }
   const q=ST.lastQuery||'';
-  let ok=0,fail=0,idx=0;
+  const _auto=(fid==='__auto__');
+  if(_auto){ picks.forEach(x=>{ delete x._tf; }); toast('Klasörler içeriğe göre belirleniyor…','info'); await _resolveAuto(picks,q); const nf=new Set(picks.map(x=>x._tf).filter(Boolean)); picks=picks.filter(x=>x._tf); if(!picks.length){ toast('Klasör belirlenemedi','error'); return; } try{ const a=$('my-tf'); if(a) a.innerHTML=`<option value="__auto__" selected>🤖 Otomatik — içeriğe göre klasöre koy (yoksa yeni klasör aç)</option>`+ST.folders.map(f=>`<option value="${f.id}">${esc(f.ad)}</option>`).join(''); }catch(e){} }
+  let ok=0,fail=0,idx=0; const _used=new Set();
   toast(picks.length+' öğe kaydediliyor…','info');
   async function worker(){
     while(idx<picks.length){
-      const r=picks[idx++];
+      const r=picks[idx++]; const fid=_auto?r._tf:fid0;
       try{
         if(r.tur==='emoji'||r.tur==='soz'){
           const {error}=await sb.from('medya_ogeler').insert({klasor_id:fid,tur:r.tur,metin:r.metin,etiket:(q+' '+(r.ad||'')).trim(),kaynak:r.kaynak||'yerel'});
@@ -1704,27 +1716,27 @@ MY.saveSel=async function(fidArg,idxArg){
           const {blob:b,type:bt}=await NB(r.url);
           const _m=(bt&&bt!=='application/octet-stream')?bt:r.mime; await putFile(fid,b,_m,{tur:_m.startsWith('video/')?'video':(_m==='image/gif'?'gif':'resim'),etiket:(q+' '+(r.ad||'')).trim().slice(0,200),kaynak:r.kaynak});
         }
-        ok++; r._klasor=fid;
+        ok++; r._klasor=fid; _used.add(fid);
       }catch(e){ fail++; console.warn('medya kaydet',e); }
     }
   }
   await Promise.all([worker(),worker(),worker()]);
-  if(ok) _learn(q,fid);
-  toast(ok+' öğe «'+((ST.folders.find(f=>f.id===fid)||{}).ad||'klasör')+'» klasörüne kaydedildi'+(fail?', '+fail+' başarısız (tarayıcı bazı sitelerden indirmeye izin vermeyebilir)':''),fail&&!ok?'error':'success');
+  if(ok&&!_auto) _learn(q,fid);
+  toast(ok+' öğe «'+(_auto?([..._used].map(i=>(ST.folders.find(f=>f.id===i)||{}).ad).filter(Boolean).slice(0,4).join(', ')+(_used.size>4?'…':'')):((ST.folders.find(f=>f.id===fid)||{}).ad||'klasör'))+'» klasörüne kaydedildi'+(fail?', '+fail+' başarısız (tarayıcı bazı sitelerden indirmeye izin vermeyebilir)':''),fail&&!ok?'error':'success');
   if(!idxArg) ST.sel=new Set(); drawRes(ST.more);
 };
 MY.upload=async function(inp){
-  const fid=$('my-tf')?.value; const files=[...(inp.files||[])]; inp.value='';
-  if(!fid||!files.length) return;
+  let fid=$('my-tf')?.value; const files=[...(inp.files||[])]; inp.value='';
+  if(!fid||!files.length) return; const _au=(fid==='__auto__');
   const q=($('my-tq')?.value||'').trim(); let ok=0;
   for(const f of files){
-    try{ await putFile(fid,f,f.type||'application/octet-stream',{tur:f.type.startsWith('video/')?'video':(f.type==='image/gif'?'gif':'resim'),etiket:(q+' '+f.name.replace(/\.[^.]+$/,'')).trim(),kaynak:'yüklendi'}); ok++; }
+    try{ if(_au){ const ff=await autoFolderFor({ad:f.name.replace(/\.[^.]+$/,'')},q); fid=ff.id; } await putFile(fid,f,f.type||'application/octet-stream',{tur:f.type.startsWith('video/')?'video':(f.type==='image/gif'?'gif':'resim'),etiket:(q+' '+f.name.replace(/\.[^.]+$/,'')).trim(),kaynak:'yüklendi'}); ok++; }
     catch(e){ toast('Yüklenemedi: '+f.name+' — '+(e.message||e),'error'); }
   }
   if(ok) toast(ok+' dosya yüklendi ✓','success');
 };
 MY.addUrl=async function(){
-  const u=($('my-url')?.value||'').trim(); const fid=$('my-tf')?.value; if(!u||!fid) return;
+  const u=($('my-url')?.value||'').trim(); let fid=$('my-tf')?.value; if(!u||!fid) return; if(fid==='__auto__'){ try{ fid=(await autoFolderFor({ad:u.split('/').pop().replace(/\.[^.]+$/,'')},($('my-tq')?.value||'').trim())).id; }catch(e){ toast('Klasör belirlenemedi','error'); return; } }
   try{
     const {blob:b,type:m}=await NB(u);
     if(!/^(image|video)\//.test(m)) throw new Error('resim/gif/video değil');
