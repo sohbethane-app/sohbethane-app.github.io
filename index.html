@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261208j">
+<meta name="sh-build" content="20261212a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3499,7 +3499,7 @@ async function getProfile(uid){
   return data;
 }
 async function getAllProfiles(){
-  const {data} = await sb.from('profiller').select('id,kullanici_adi,goruntu_adi,avatar_url,acik_anahtar,yonetici,son_gorulme,aktif_gizli');
+  const {data} = await sb.from('profiller').select('id,kullanici_adi,goruntu_adi,avatar_url,acik_anahtar,yonetici,son_gorulme,aktif_gizli,durum_zorla');
   if(data) data.forEach(p=>S.profiles[p.id]=p);
   return data||[];
 }
@@ -5941,9 +5941,33 @@ function showRoomMenu(e,roomId,fromKasa=false){
     const is18=isRoom18Plus(roomId);
     items.push({label:is18?'✅ +18 Kaldır':'🔞 +18 İşaretle',fn:()=>toggleRoom18Plus(roomId)});
   }
+  if(S.profile&&S.profile.yonetici&&_isDm(room)&&room._otherUserId){
+    const _u=room._otherUserId, _c=(S.profiles[_u]||{}).durum_zorla||null;
+    items.push({label:(_c==='aktif'?'✓ ':'')+'🟢 Herkese aktif göster',fn:()=>adminSetDurum(_u,'aktif')});
+    items.push({label:(_c==='cevrimdisi'?'✓ ':'')+'⚪ Herkese çevrimdışı göster',fn:()=>adminSetDurum(_u,'cevrimdisi')});
+    if(_c) items.push({label:'↺ Gerçek durumu göster (otomatik)',fn:()=>adminSetDurum(_u,null)});
+  }
   items.push({label:'🗑️ Benden sil',fn:()=>deleteRoom(roomId,false)});
   items.push({label:'🗑️ Herkesten sil',fn:()=>deleteRoom(roomId,true)});
   showContextMenu(e.clientX,e.clientY,items);
+}
+async function adminSetDurum(uid,val){
+  if(!(S.profile&&S.profile.yonetici)) return;
+  const {error}=await sb.from('profiller').update({durum_zorla:val}).eq('id',uid);
+  if(error){ toast('Hata: '+error.message,'error'); return; }
+  const p=S.profiles[uid]||(S.profiles[uid]={id:uid}); p.durum_zorla=val;
+  try{ renderOnlineDots(); }catch(e){}
+  toast(val==='aktif'?'Herkese aktif görünecek 🟢':(val==='cevrimdisi'?'Herkese çevrimdışı görünecek ⚪':'Gerçek durum gösterilecek ↺'),'success');
+}
+async function _syncDurumZorla(){
+  if(!S.user) return;
+  try{
+    const {data}=await sb.from('profiller').select('id,durum_zorla').not('durum_zorla','is',null);
+    const set=new Set((data||[]).map(r=>r.id));
+    (data||[]).forEach(r=>{ (S.profiles[r.id]||(S.profiles[r.id]={id:r.id})).durum_zorla=r.durum_zorla; });
+    Object.keys(S.profiles).forEach(k=>{ if(S.profiles[k].durum_zorla&&!set.has(k)) S.profiles[k].durum_zorla=null; });
+    renderOnlineDots();
+  }catch(e){}
 }
 async function renameRoom(roomId){
   const room=S.rooms.find(r=>r.id===roomId);
@@ -7552,6 +7576,7 @@ function startGlobalPresence(){
     });
   // Heartbeat every 30s (admin aktif panel için daha sık)
   _sonAktifTimer=setInterval(()=>updateSonAktif(),30000);
+  setInterval(()=>{ try{ _syncDurumZorla(); }catch(e){} },60000); setTimeout(()=>{ try{ _syncDurumZorla(); }catch(e){} },3000);
   // İlk track hemen
   setTimeout(()=>updateSonAktif(),2000);
 }
@@ -7568,13 +7593,18 @@ async function updateSonAktif(){
 const _seenFetchAt={};
 function _refreshSeen(uid){
   const n=Date.now(); if(_seenFetchAt[uid]&&n-_seenFetchAt[uid]<45000) return; _seenFetchAt[uid]=n;
-  Promise.resolve(sb.from('profiller').select('son_gorulme,aktif_gizli').eq('id',uid).maybeSingle()).then(function(r){
-    if(r&&r.data){ const p=S.profiles[uid]||(S.profiles[uid]={id:uid}); p.son_gorulme=r.data.son_gorulme; p.aktif_gizli=r.data.aktif_gizli; try{ renderOnlineDots(); }catch(e){} }
+  Promise.resolve(sb.from('profiller').select('son_gorulme,aktif_gizli,durum_zorla').eq('id',uid).maybeSingle()).then(function(r){
+    if(r&&r.data){ const p=S.profiles[uid]||(S.profiles[uid]={id:uid}); p.son_gorulme=r.data.son_gorulme; p.aktif_gizli=r.data.aktif_gizli; p.durum_zorla=r.data.durum_zorla; try{ renderOnlineDots(); }catch(e){} }
   }).catch(function(){});
 }
 // state: online | ghost (yalnız yönetici görür) | offline (süre ile) | hidden
 function _presInfo(uid){
   const isAdmin=!!(S.profile&&S.profile.yonetici);
+  const _fz=(S.profiles[uid]||{}).durum_zorla||null;
+  if(_fz&&!isAdmin) return _fz==='aktif'?{state:'online'}:{state:'hidden'};
+  const _r=_presInfoReal(uid,isAdmin); if(_fz&&isAdmin) _r.forced=_fz; return _r;
+}
+function _presInfoReal(uid,isAdmin){
   const all=_onlineUsersAll.has(uid), vis=_onlineUsers.has(uid);
   if(all&&vis) return {state:'online'};
   if(all&&!vis) return isAdmin?{state:'ghost'}:{state:'hidden'};
@@ -7603,7 +7633,7 @@ function renderOnlineDots(){
     dot.classList.toggle('invisible',info.state==='ghost');
     let sn=el.querySelector('.room-seen');
     if(!sn){ sn=document.createElement('div'); sn.className='room-seen'; const pv=el.querySelector('.room-preview'); if(pv&&pv.parentElement) pv.parentElement.appendChild(sn); }
-    sn.textContent=info.state==='offline'?info.ago:(isOnline?'● '+_tUI('Çevrimiçi'):'');
+    sn.textContent=(info.state==='offline'?info.ago:(isOnline?'● '+_tUI('Çevrimiçi'):''))+(info.forced?(info.forced==='aktif'?' 📌 zorla aktif':' 📌 zorla çevrimdışı'):'');
     sn.classList.toggle('on',isOnline);
     if(info.state==='offline'||info.state==='hidden') _refreshSeen(uid);
   });
