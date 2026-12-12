@@ -195,7 +195,7 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .oto-badges{display:inline-flex;gap:.3rem}.oto-badges span{font-size:.72rem;border:1px solid var(--brd,#30363d);border-radius:999px;padding:0 .5rem;opacity:.85}.oto-badges .hot{background:rgba(219,39,119,.25);border-color:#db2777;opacity:1}
 .oto-oa:empty{display:none}.oto-oa{border:1px dashed var(--brd,#30363d);border-radius:12px;padding:.5rem}
 .oto-revbar{position:sticky;top:0;z-index:5;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);padding:.35rem 0;margin-bottom:.4rem}
-.oto-tb{position:absolute;right:3px;top:3px;display:flex;gap:3px}.oto-tb button{width:26px;height:26px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}.oto-tb button:first-child:hover{background:#16a34a}.oto-tb button:last-child:hover{background:#dc2626}
+.oto-tb{position:absolute;right:3px;top:3px;display:flex;gap:3px}.oto-tb button{width:26px;height:26px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}.oto-tb button:first-child:hover,.sel .oto-tb button:first-child{background:#16a34a}.sel .oto-tb button:first-child::after{content:''}.oto-tb button:last-child:hover{background:#dc2626}
 .oto-cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000c);color:#fff;font-size:10px;line-height:1.2;padding:12px 4px 3px;max-height:3.4em;overflow:hidden}
 .my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
@@ -2383,16 +2383,20 @@ MY.otoAday=async function(fid){
   { const g=$('ad-grid'); if(g) g.querySelectorAll('img[data-turl]').forEach(im=>{ im.dataset.q='1'; _thQ.push(im); }); _thPump(); }
   try{ box.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){}
 };
+async function _adGet(a){
+  const urls=[a.url]; if(a.thumb&&a.thumb!==a.url) urls.push(a.thumb); let last;
+  for(const u of urls){ try{ const {blob:b,type:bt}=await NB(u); const m=(bt&&bt!=='application/octet-stream')?bt:(a.tur==='gif'?'image/gif':'image/jpeg'); if(!/^(image|video)\//.test(m)) throw new Error('dosya değil'); if(b&&b.size&&b.size<1500) throw new Error('çok küçük'); return {b,m}; }catch(e){ last=e; } }
+  throw last||new Error('indirilemedi');
+}
 MY.adOne=async function(i,k){
   const a=ST.ad[i]; const t=$('ad'+i); if(!a||!t||t.dataset.busy) return; t.dataset.busy='1'; t.style.opacity='.4';
   try{
     if(k==='ok'){
-      const {blob:b,type:bt}=await NB(a.url); const m=(bt&&bt!=='application/octet-stream')?bt:(a.tur==='gif'?'image/gif':'image/jpeg');
-      if(!/^(image|video)\//.test(m)) throw new Error('dosya değil');
+      const {b,m}=await _adGet(a);
       await putFile(a.klasor_id,b,m,{tur:m.startsWith('video/')?'video':(m==='image/gif'?'gif':'resim'),etiket:(a.baslik||'').slice(0,200),kaynak:a.url});
     }
-    await sb.from('medya_aday').delete().eq('id',a.id); t.remove(); ST.adSel.delete(i); toast(k==='ok'?'Eklendi ✓':'Reddedildi','success');
-  }catch(e){ t.style.opacity=''; delete t.dataset.busy; toast(k==='ok'?'İndirilemedi, bu resim eklenemedi':'Silinemedi','error'); }
+    await sb.from('medya_aday').delete().eq('id',a.id); t.remove(); ST.adSel.delete(i); toast(k==='ok'?'Klasöre eklendi ✓':'Reddedildi','success');
+  }catch(e){ t.style.opacity=''; delete t.dataset.busy; console.warn('aday',e); toast(k==='ok'?'Bu resmin sahibi siteden indirmeye izin vermiyor, eklenemedi. ✕ ile atabilirsin.':'Silinemedi','error'); }
 };
 MY.adExcl=async function(){
   const inp=$('ad-excl'); const w=(inp&&inp.value||'').trim(); const fid=ST.adF; if(!w||!fid) return; const key=TURKEY(w);
@@ -2401,8 +2405,8 @@ MY.adExcl=async function(){
   if(ids.length){ await sb.from('medya_aday').delete().in('id',ids); idx.forEach(i=>{ const t=$('ad'+i); if(t) t.remove(); ST.adSel.delete(i); }); }
   if(inp) inp.value=''; toast('«'+w+'» elendi: '+ids.length+' aday silindi, gelecek taramalarda da hariç tutulacak','success');
 };
-MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
-MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
+MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e){ e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; e.classList.toggle('sel',ST.adSel.has(i)); } };
+MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e){ e.style.borderColor='var(--acc,#e11d48)'; e.classList.add('sel'); } }); };
 MY.adDelAll=async function(fid){
   const f=ST.folders.find(x=>x.id===fid);
   if(!confirm('«'+(f?f.ad:'klasör')+'» klasörünün TÜM adayları silinsin mi? (Klasöre kaydedilmiş öğelere dokunulmaz; geri alınamaz.)')) return;
@@ -2422,8 +2426,7 @@ MY.adOk=async function(){
   const picks=[...ST.adSel].map(i=>ST.ad[i]); if(!picks.length){ toast('Önce seç','error'); return; }
   toast(picks.length+' öğe indirilip kaydediliyor…','info'); let ok=0,bad=0,idx=0;
   async function w(){ while(idx<picks.length){ const a=picks[idx++]; try{
-      const {blob:b,type:bt}=await NB(a.url); const m=(bt&&bt!=='application/octet-stream')?bt:(a.tur==='gif'?'image/gif':'image/jpeg');
-      if(!/^(image|video)\//.test(m)) throw new Error('dosya değil');
+      const {b,m}=await _adGet(a);
       await putFile(a.klasor_id,b,m,{tur:m.startsWith('video/')?'video':(m==='image/gif'?'gif':'resim'),etiket:(a.baslik||'').slice(0,200),kaynak:a.url});
       await sb.from('medya_aday').delete().eq('id',a.id); ok++;
     }catch(e){ bad++; await sb.from('medya_aday').delete().eq('id',a.id); } } }
