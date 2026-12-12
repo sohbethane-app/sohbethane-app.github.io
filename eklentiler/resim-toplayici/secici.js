@@ -8,8 +8,7 @@
            (/pinterest\./.test(h));
   if (!ok) return;
   window.__shE = true;
-  var sel = new Set(), items = new Map();
-  var st = document.createElement('style');
+    var st = document.createElement('style');
   st.textContent = '.shy-m{position:absolute;pointer-events:none;box-sizing:border-box;border:4px solid #db2777;background:rgba(219,39,119,.18);z-index:2147483646;border-radius:6px}.shy-m::after{content:"✓";position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:#db2777;color:#fff;font:700 15px/24px system-ui;text-align:center}' +
     '#shy-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:2147483647;background:#1a1226;color:#fff;font:14px system-ui;padding:10px 14px;border-radius:14px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);flex-wrap:wrap;max-width:96vw}' +
     '#shy-bar button{background:#2d1f3d;color:#fff;border:0;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer}#shy-bar button.p{background:linear-gradient(135deg,#db2777,#ff7a59)}';
@@ -24,7 +23,12 @@
       return { u: abs(u), th: abs((it.thumb && it.thumb.url) || u), t: ((it.snippet || {}).title || '').replace(/<[^>]+>/g, '').slice(0, 120), pg: (it.snippet || {}).url || '' };
     } catch (e) { return null; }
   }
+  var cache = new WeakMap();
   function info(n) {
+    if (cache.has(n)) return cache.get(n);
+    var r = info0(n); if (r) cache.set(n, r); return r;
+  }
+  function info0(n) {
     var it = n.closest && n.closest('.serp-item');
     if (it) { var r = fromBem(it); if (r) return { k: it, v: r }; }
     var im = (n.tagName === 'IMG' ? n : (n.querySelector && n.querySelector('img'))) ||
@@ -38,33 +42,38 @@
     if (/pinimg\.com/.test(u)) u = u.replace(/\/\d+x\//, '/originals/');
     return { k: a || im, v: { u: abs(u), th: abs(src), t: (im.alt || '').slice(0, 120), pg: href || '' } };
   }
-  function upd() { cnt.textContent = sel.size + ' seçili'; }
-  var marks = new Map();
-  function target(k) { var r = k.getBoundingClientRect(); if (r.width < 24 || r.height < 24) { var im = k.querySelector && k.querySelector('img'); if (im) r = im.getBoundingClientRect(); } return r; }
-  function place(k, m) {
-    if (!k.isConnected) { m.style.display = 'none'; return; }
-    var r = target(k); if (r.width < 8 || r.height < 8) { m.style.display = 'none'; return; }
-    m.style.display = 'block'; m.style.left = (r.left + scrollX) + 'px'; m.style.top = (r.top + scrollY) + 'px'; m.style.width = r.width + 'px'; m.style.height = r.height + 'px';
+  // Seçim adres (url) ile tutulur: site kutuları yeniden çizse bile çerçeve doğru yere gelir.
+  var items = new Map(), marks = new Map();
+  function upd() { cnt.textContent = items.size + ' seçili'; }
+  function scan() {
+    var map = new Map();
+    document.querySelectorAll('.serp-item,img').forEach(function (n) { var r = info(n); if (r && !map.has(r.v.u)) map.set(r.v.u, r); });
+    return map;
   }
-  function refresh() { marks.forEach(function (m, k) { place(k, m); }); }
-  setInterval(refresh, 300); addEventListener('scroll', refresh, { passive: true }); addEventListener('resize', refresh);
-  function mark(k) { var m = document.createElement('div'); m.className = 'shy-m'; document.body.appendChild(m); marks.set(k, m); place(k, m); }
-  function unmark(k) { var m = marks.get(k); if (m) m.remove(); marks.delete(k); }
-  function add(k, v) { sel.add(k); items.set(k, v); mark(k); }
-  function toggle(k, v) { if (sel.has(k)) { sel.delete(k); items.delete(k); unmark(k); } else add(k, v); upd(); }
+  function target(k) { var r = k.getBoundingClientRect(); if (r.width < 24 || r.height < 24) { var im = k.querySelector && k.querySelector('img'); if (im) r = im.getBoundingClientRect(); } return r; }
+  function refresh() {
+    if (!items.size) return;
+    var map = scan();
+    items.forEach(function (v, u) {
+      var m = marks.get(u); if (!m) { m = document.createElement('div'); m.className = 'shy-m'; document.body.appendChild(m); marks.set(u, m); }
+      var r0 = map.get(u), r = r0 && r0.k.isConnected ? target(r0.k) : null;
+      if (!r || r.width < 8 || r.height < 8) { m.style.display = 'none'; return; }
+      m.style.display = 'block'; m.style.left = (r.left + scrollX) + 'px'; m.style.top = (r.top + scrollY) + 'px'; m.style.width = r.width + 'px'; m.style.height = r.height + 'px';
+    });
+  }
+  var tmr = null; function soon() { if (!tmr) tmr = setTimeout(function () { tmr = null; refresh(); }, 60); }
+  setInterval(refresh, 500); addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon);
+  function add(v) { items.set(v.u, v); }
+  function unmark(u) { var m = marks.get(u); if (m) m.remove(); marks.delete(u); }
+  function remove(u) { items.delete(u); unmark(u); }
+  function toggle(v) { if (items.has(v.u)) remove(v.u); else add(v); upd(); refresh(); }
   function click(e) {
     if (!on || bar.contains(e.target)) return;
     var r = info(e.target); if (!r) return;
-    e.preventDefault(); e.stopPropagation(); toggle(r.k, r.v);
+    e.preventDefault(); e.stopPropagation(); toggle(r.v);
   }
   document.addEventListener('click', click, true);
-  function all() {
-    var seen = new Set();
-    document.querySelectorAll('.serp-item,img').forEach(function (n) {
-      var r = info(n); if (r && !seen.has(r.k)) { seen.add(r.k); if (!sel.has(r.k)) add(r.k, r.v); }
-    });
-    upd();
-  }
+  function all() { scan().forEach(function (r) { add(r.v); }); upd(); refresh(); }
   function more() { var n = 0, t = setInterval(function () { scrollTo(0, document.body.scrollHeight); if (++n > 6) clearInterval(t); }, 700); }
   function send() {
     var arr = Array.from(items.values()).filter(function (v) { return /^https:/.test(v.u); });
@@ -79,7 +88,7 @@
   bar.appendChild(document.createTextNode('SohbetHane '));
   bar.appendChild(cnt);
   btn('Tümünü seç', all); btn('Daha fazla yükle', more); btn('Seçimi gönder', send, 'p');
-  btn('Temizle', function () { sel.forEach(unmark); sel.clear(); items.clear(); upd(); });
+  btn('Temizle', function () { Array.from(items.keys()).forEach(remove); upd(); });
   btn('Seçim: açık', function (e) { on = !on; e.target.textContent = 'Seçim: ' + (on ? 'açık' : 'kapalı'); });
   bar.appendChild(msg);
   document.body.appendChild(bar);
