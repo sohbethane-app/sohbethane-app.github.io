@@ -1007,6 +1007,14 @@ function renderTopla(){
     <div id="my-res"><div class="tz-empty"><div class="e">🔎</div><b>Aramaya başla</b><span>Bir kelime yaz, bir bağlantı yapıştır ya da <b>Tarayıcı penceresi</b>nden resim seç. Beğendiklerini işaretleyip klasöre kaydet.</span></div></div>
   </div>`;
   if(ST.res.length) drawRes(ST.more);
+  _extUpdCheck();
+}
+async function _extUpdCheck(){
+  try{ const cur=document.documentElement.dataset.shExtVer; if(!cur||ST._extChk===cur) return; ST._extChk=cur;
+    const j=await (await fetch('eklentiler/index.json?t='+Date.now(),{cache:'no-store'})).json(); const e=j['resim-toplayici']; if(!e) return;
+    const nv=a=>String(a).split('.').map(Number); const A=nv(e.surum),B=nv(cur); let newer=false; for(let i=0;i<3;i++){ if((A[i]||0)>(B[i]||0)){ newer=true; break; } if((A[i]||0)<(B[i]||0)) break; }
+    const x=$('my-ext'); if(newer&&x) x.innerHTML='⚠ Yeni sürüm var ('+esc(cur)+' → '+esc(e.surum)+'): <a href="eklentiler/index.html" target="_blank" rel="noopener" style="color:#ff7a59">güncelle</a>';
+  }catch(e){}
 }
 // ── Tarayıcı penceresi: sitenin kendi sayfasında seçilen resimler yer imi ile bu pencereye gelir ──
 function _bmRemoteFn(ORIGIN){

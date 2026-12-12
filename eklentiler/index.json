@@ -1,0 +1,14 @@
+{
+ "resim-toplayici": {
+  "ad": "SohbetHane Resim Toplayıcı",
+  "aciklama": "Yandex, Google, Bing ve Pinterest görsel aramalarında resim seçip SohbetHane Tarama bölümüne gönderir.",
+  "surum": "1.2.0",
+  "zip": "resim-toplayici.zip"
+ },
+ "sekme-gizle": {
+  "ad": "Sekme Adı Gizle",
+  "aciklama": "Tüm sekmelerin başlığını sabit bir ada çevirir; görev çubuğunda site adı görünmez.",
+  "surum": "1.0",
+  "zip": "sekme-gizle.zip"
+ }
+}
