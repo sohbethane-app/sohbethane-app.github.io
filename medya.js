@@ -1100,7 +1100,8 @@ window.addEventListener('message',async ev=>{
   try{
     const d=ev.data; if(d&&d.sh==='ext-ready'&&ev.source===window){ ST.ext=true; const x=$('my-ext'); if(x) x.innerHTML='✅ Eklenti yüklü'; return; } if(!d||d.sh!=='imgs'||!Array.isArray(d.items)) return;
     if(d.via==='ext'&&ev.source===window&&ev.origin===location.origin){} else if(!(ST._ywWin&&ev.source===ST._ywWin)&&!/^https:\/\/([a-z0-9-]+\.)*(yandex\.[a-z.]+|google\.[a-z.]+|bing\.com|pinterest\.[a-z.]+|duckduckgo\.com|yahoo\.com)$/i.test(ev.origin)) return;
-    if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+    { const m=$('my-modal'); if(!m||!m.classList.contains('open')||!$('my-res')){ try{ await MY.open('topla'); }catch(e){} } }
+    if(ST.tab!=='topla'||!$('my-res')){ try{ MY.tab('topla'); }catch(e){} }
     const have=new Set(ST.res.map(x=>x.url)); const old=ST.res.length; const added=[];
     for(const it of d.items.slice(0,600)){
       const u=String(it&&it.u||''); if(!/^https:\/\/[^\s]+$/i.test(u)||have.has(u)) continue; have.add(u);

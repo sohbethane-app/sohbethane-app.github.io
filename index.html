@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261213d">
+<meta name="sh-build" content="20261213e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3744,9 +3744,18 @@ function _medyaLoad(tab){
   if(!S.profile||!S.profile.yonetici) return;
   const go=()=>window.MY&&(tab==='inline'?window.MY.inline():window.MY.open(tab));
   if(window.MY){ go(); return; }
-  const sc=document.createElement('script'); sc.src='medya.js?v=20261213d'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
+  const sc=document.createElement('script'); sc.src='medya.js?v=20261213e'; sc.onload=go; sc.onerror=()=>toast('Multimedya yüklenemedi','error');
   document.head.appendChild(sc);
 }
+// Tarayıcı eklentisinden gelen resim/video: Multimedya henüz yüklenmediyse yükle, aç ve iletiyi yeniden gönder
+window.addEventListener('message',function(ev){
+  try{
+    const d=ev.data; if(!d||d.sh!=='imgs'||d.via!=='ext'||ev.source!==window||ev.origin!==location.origin||window.MY||d._re) return;
+    if(!S.profile||!S.profile.yonetici) return;
+    _medyaLoad('topla'); const t0=Date.now();
+    const iv=setInterval(function(){ if(window.MY||Date.now()-t0>15000){ clearInterval(iv); if(window.MY) setTimeout(function(){ window.postMessage(Object.assign({},d,{_re:1}),location.origin); },700); } },200);
+  }catch(e){}
+});
 // Kullanıcılara açılmış medya klasörleri (yönetici dilediği klasörü açar)
 let _galFolders=null;
 async function galProbe(){
