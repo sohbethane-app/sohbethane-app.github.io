@@ -139,6 +139,35 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .my-yx .tabs button.on{opacity:1;border-color:#fc3f1d}
 .my-yx .tabs button:not(.on){opacity:.55}
 .my-yx .flt{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;font-size:.78rem}
+.tz{display:flex;flex-direction:column;gap:.7rem}
+.tz-hero{border-radius:18px;padding:.9rem;background:linear-gradient(135deg,rgba(219,39,119,.16),rgba(255,122,89,.10));border:1px solid var(--brd,#30363d)}
+.tz-bar{display:flex;gap:.4rem;align-items:center;background:var(--bg,#0d1117);border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .3rem .25rem .8rem}
+.tz-bar input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font-size:1rem;padding:.45rem .2rem}
+.tz-go{border:0;border-radius:999px;padding:.55rem 1.2rem;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#db2777,#ff7a59)}
+.tz-rowx{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:.6rem}
+.tz-seg,.tz-pills{display:flex;gap:.25rem;flex-wrap:wrap}
+.tz-seg button,.tz-pills button{border:1px solid var(--brd,#30363d);background:transparent;color:inherit;border-radius:999px;padding:.3rem .75rem;cursor:pointer;font:inherit;font-size:.82rem;opacity:.7}
+.tz-seg button.on,.tz-pills button.on{opacity:1;background:rgba(219,39,119,.22);border-color:#db2777;font-weight:700}
+.tz-sub{display:flex;gap:.5rem .9rem;flex-wrap:wrap;align-items:flex-start;margin-top:.55rem;font-size:.82rem}
+.tz-det>summary{cursor:pointer;opacity:.85;font-weight:600;list-style:none}.tz-det>summary::-webkit-details-marker{display:none}
+.tz-flt{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;margin-top:.4rem}
+.tz-flt select,.tz-card select,.tz-flt input[type=text],.tz-flt .grow{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:10px;padding:.3rem .55rem;font:inherit}
+.tz-flt .grow{flex:1;min-width:180px}
+.tz-chk{display:inline-flex;gap:.3rem;align-items:center;cursor:pointer;font-size:.82rem}
+.tz-hint{opacity:.6;font-size:.76rem}.tz-hint kbd{border:1px solid var(--brd,#30363d);border-radius:5px;padding:0 .3rem}
+.tz-tarz{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.55rem}
+.tz-tarz button{border:1px solid var(--brd,#30363d);background:transparent;color:inherit;border-radius:999px;padding:.2rem .65rem;cursor:pointer;font:inherit;font-size:.78rem}
+.tz-card{border:1px solid var(--brd,#30363d);background:var(--bg2,#161b22);border-radius:16px;padding:.8rem}
+.tz-ch{display:flex;flex-direction:column;gap:.1rem;margin-bottom:.55rem}
+.tz-wrow,.tz-arow{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem}
+.tz-btn{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--brd,#30363d);background:var(--bg,#0d1117);color:inherit;border-radius:10px;padding:.42rem .8rem;cursor:pointer;font:inherit;font-size:.85rem;text-decoration:none;list-style:none}
+.tz-btn.pri{background:linear-gradient(135deg,#db2777,#ff7a59);border-color:transparent;color:#fff;font-weight:700}
+.tz-ol{margin:.5rem 0 .4rem 1.1rem;padding:0;font-size:.84rem;display:flex;flex-direction:column;gap:.35rem}
+.tz-menu{position:relative}.tz-menu>summary::-webkit-details-marker{display:none}
+.tz-pop{position:absolute;z-index:30;top:110%;left:0;min-width:210px;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.35rem;display:flex;flex-direction:column;gap:.15rem;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.tz-pop.wide{min-width:290px;padding:.6rem;gap:.5rem}
+.tz-pop button{background:transparent;border:0;color:inherit;text-align:left;padding:.45rem .6rem;border-radius:8px;cursor:pointer;font:inherit;font-size:.84rem}.tz-pop button:hover{background:rgba(255,255,255,.08)}
+.tz-empty{display:flex;flex-direction:column;align-items:center;gap:.3rem;text-align:center;padding:2rem 1rem;opacity:.7}.tz-empty .e{font-size:2.2rem}
 .my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
 .my-lb{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:.6rem;padding:2.5rem .5rem .5rem}
@@ -920,50 +949,137 @@ MY.tarz=function(i){
 };
 function tarzRow(){ return '<div class="my-row" style="gap:.35rem"><span class="my-muted">Tarz:</span>'+TARZ.map((t,i)=>`<button class="btn btn-secondary btn-sm" style="border-radius:999px" onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')+'</div>'; }
 const BM_CODE="javascript:(async()=>{for(let i=0;i<6;i++){scrollTo(0,document.body.scrollHeight);await new Promise(r=>setTimeout(r,800));}const h=document.documentElement.innerHTML.replace(/&quot;/g,'\"').replace(/&amp;/g,'&');const s=new Set();for(const m of h.matchAll(/\"img_href\":\"(https?:[^\"]+)\"/g))s.add(m[1].replace(/^http:/,'https:'));for(const i of document.images){if(i.naturalWidth>200&&/^https?:/.test(i.src)&&!/yandex|ya\\.ru|bing\\.com|gstatic/.test(i.src))s.add(i.src);}const t=[...s].join(' ');try{await navigator.clipboard.writeText(t);alert(s.size+' resim adresi kopyalandı. SohbetHane Multimedya arama kutusuna yapıştır (Ctrl+V).');}catch(e){prompt(s.size+' adres: hepsini kopyala (Ctrl+A, Ctrl+C):',t);}})();";
+function _tzTabs(){ return [['resim','🖼','Resim'],['gif','🎞','GIF'],['video','🎬','Video']].map(([k,ic,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')"><span>${ic}</span>${l}</button>`).join(''); }
+function _tzEng(){ return [['yandex','Yandex'],['ddg','DuckDuckGo'],['bing','Bing'],['google','Google'],['hepsi','Hepsi']].map(([v,l])=>`<button class="${ST.eng===v?'on':''}" onclick="MY.setEng('${v}')">${l}</button>`).join(''); }
 function renderTopla(){
   const body=$('my-body');
   const fopts=`<option value="__auto__" ${(ST.tf||'__auto__')==='__auto__'?'selected':''}>🤖 Otomatik — içeriğe göre klasöre koy (yoksa yeni klasör aç)</option>`+ST.folders.map(f=>`<option value="${f.id}" ${f.id===ST.tf?'selected':''}>${esc(f.ad)}</option>`).join('');
-  body.innerHTML=`<div class="my-yx">
-      <div class="bar"><input id="my-tq" placeholder="Anahtar kelime ya da bağlantı yaz/yapıştır (Yandex, Pinterest, site adresi…)" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)">
-        <button class="btn btn-primary" style="border-radius:999px;background:#fc3f1d;border-color:#fc3f1d" onclick="MY.collect(true)">🔎 Ara</button></div>
-      <details class="my-bm" style="margin:.3rem 0 .5rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">📥 Yandex sayfasındaki tüm resimleri tek tıkla topla (yer imi)</summary>
-        <div class="my-muted" style="font-size:.8rem;margin-top:.4rem;line-height:1.5">Yandex doğrulaması sunucudan taramayı engellediği için, sayfayı kendi tarayıcında açıp resim adreslerini kopyalamak en sağlam yoldur.<br>
-        1) Bu düğmeyi <b>yer imleri çubuğuna sürükle</b>: <a class="btn btn-secondary btn-sm" href="${esc(BM_CODE)}" onclick="event.preventDefault();toast('Düğmeyi tıklama; yer imleri çubuğuna sürükle','info')" draggable="true">📥 SohbetHane: resimleri topla</a><br>
-        2) Yandex'te (ya da herhangi bir resim arama sayfasında) aramanı aç, yer imine tıkla: sayfa kendi kendine aşağı kayar ve adresler kopyalanır.<br>
-        3) Buradaki arama kutusuna <b>yapıştır</b> (Ctrl+V) ve Enter: resimler listelenir, klasöre kaydedebilirsin.</div></details>
-      <div class="tabs">${[['resim','🖼 Resim'],['gif','🎞 GIF'],['video','🎬 Video']].map(([k,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')">${ST.modes.has(k)?'☑':'☐'} ${l}</button>`).join('')}</div>
-      <div class="flt">
-        <span class="my-muted">Motor:</span><select onchange="MY.setEng(this.value)">${[['yandex','Yandex (önerilen)'],['ddg','🦆 DuckDuckGo (Yandex benzeri)'],['bing','Bing'],['google','Google'],['pinterest','Pinterest'],['hepsi','Hepsi karışık']].map(([v,l])=>`<option value="${v}" ${ST.eng===v?'selected':''}>${l}</option>`).join('')}</select>
-        ${(ST.modes.size===1&&ST.modes.has('video'))?'':`<select onchange="MY.setFlt('size',this.value)">${[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']].map(([v,l])=>`<option value="${v}" ${ST.yf.size===v?'selected':''}>${l}</option>`).join('')}</select>
-        <select onchange="MY.setFlt('orient',this.value)">${[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']].map(([v,l])=>`<option value="${v}" ${ST.yf.orient===v?'selected':''}>${l}</option>`).join('')}</select>
-        <select onchange="MY.setFlt('type',this.value)">${[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']].map(([v,l])=>`<option value="${v}" ${ST.yf.type===v?'selected':''}>${l}</option>`).join('')}</select>
-        <select onchange="MY.setFlt('color',this.value)">${[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']].map(([v,l])=>`<option value="${v}" ${ST.yf.color===v?'selected':''}>${l}</option>`).join('')}</select>`}
-        <label class="my-muted" style="display:flex;gap:.25rem;align-items:center;cursor:pointer" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
-        <span class="my-muted" style="margin-left:auto">Kutuya kelime, Yandex/Pinterest bağlantısı ya da site adresi yazabilir; kopyaladığın resmi Ctrl+V ile yapıştırabilirsin</span>
+  const sel=(fn,arr,cur)=>`<select onchange="${fn}">${arr.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  const vidOnly=(ST.modes.size===1&&ST.modes.has('video'));
+  const yw=ST.yw||(ST.yw={autoSel:true,autoSave:false,eng:'yandex'});
+  body.innerHTML=`<div class="tz">
+    <section class="tz-hero">
+      <div class="tz-bar"><span class="tz-ic">🔎</span><input id="my-tq" placeholder="Ne arıyorsun? Kelime yaz ya da bir bağlantı yapıştır (Yandex, Pinterest, site)…" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)"><button class="tz-go" onclick="MY.collect(true)">Ara</button></div>
+      <div class="tz-rowx"><div class="tz-seg">${_tzTabs()}</div><div class="tz-pills" title="Arama motoru">${_tzEng()}</div></div>
+      <div class="tz-sub">
+        <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
+        <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
+        <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile buraya yapıştırabilirsin</span>
       </div>
-    </div>
-    <details class="my-adv" style="margin-bottom:.6rem"><summary class="my-muted" style="cursor:pointer;font-size:.8rem">⚙ Gelişmiş kaynaklar (vektör, ikon, Pinterest, Pexels, API anahtarlı…)</summary>
-      <div id="my-srcs" style="display:flex;flex-wrap:wrap;gap:.35rem;width:100%;margin-top:.4rem">${srcChips()}</div></details>
-    ${tarzRow()}
-    <div class="my-row"><span class="my-muted">Kaydedilecek klasör:</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
-      <button class="btn btn-secondary btn-sm" onclick="MY.newFolder()">➕ Yeni klasör</button>
-      <button class="btn btn-primary btn-sm" onclick="MY.sendRes()">💬 Seçilenleri sohbete gönder</button>
-      <button class="btn btn-success btn-sm" onclick="MY.saveSel()">💾 Yalnızca kaydet</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.pickSel(this)" title="Seçilenleri istediğin klasöre gönder">📁 Seçilenleri klasöre…</button>
-      <label class="my-muted" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="my-alsosave" checked> Gönderirken kütüphaneye de kaydet</label>
-      <label class="my-muted" style="display:flex;gap:.3rem;align-items:center" title="Pinterest pano/profil bağlantısı yapıştırınca pinleri ilgili klasörlere dağıtır"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Pinterest pinlerini otomatik klasörlere yerleştir</label>
-      <button class="btn btn-secondary btn-sm" onclick="MY.selAll()">Tümünü seç / bırak</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.selType('gif')">Yalnız GIF'leri seç</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.selType('resim')">Yalnız resimleri seç</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.loadAll()" title="Tüm sayfaları getirir (en fazla 8 sayfa)">⏬ Hepsini getir</button>
-      <button class="btn btn-success btn-sm" onclick="MY.saveAll()" title="Ekrandaki tüm sonuçları seçip kütüphaneye kaydeder">💾 Hepsini kaydet</button></div>
-    <div class="my-row"><span class="my-muted">Kendi dosyaların:</span>
-      <input type="file" id="my-file" multiple accept="image/*,video/*" onchange="MY.upload(this)">
-      <input class="grow" id="my-url" placeholder="veya doğrudan dosya adresi (.gif/.jpg/.mp4)">
-      <button class="btn btn-secondary btn-sm" onclick="MY.addUrl()">Ekle</button></div>
-    <div id="my-res"><div class="my-muted">Bir kaynak seç, anahtar kelime yaz ve ara. Sonuçlardan beğendiklerini işaretleyip klasöre kaydet.</div></div>`;
+      <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
+    </section>
+
+    <section class="tz-card tz-win">
+      <div class="tz-ch"><b>🪟 Tarayıcı penceresi</b><span class="my-muted">Doğrulama (robot onayı) çıkan siteleri kendi pencerende aç, resimleri seç, buraya otomatik gelsin</span></div>
+      <div class="tz-wrow">
+        <select id="my-yw-eng" onchange="ST.yw.eng=this.value">${[['yandex','Yandex Görsel'],['google','Google Görsel'],['bing','Bing Görsel'],['pinterest','Pinterest'],['ddg','DuckDuckGo']].map(([v,l])=>`<option value="${v}" ${yw.eng===v?'selected':''}>${l}</option>`).join('')}</select>
+        <button class="tz-btn pri" onclick="MY.openWin()">🌐 Pencerede aç</button>
+        <label class="tz-chk"><input type="checkbox" ${yw.autoSel?'checked':''} onchange="ST.yw.autoSel=this.checked"> Gelenleri otomatik seç</label>
+        <label class="tz-chk"><input type="checkbox" ${yw.autoSave?'checked':''} onchange="ST.yw.autoSave=this.checked"> Gelenleri otomatik kaydet (aşağıdaki klasöre)</label>
+      </div>
+      <details class="tz-det" ${ST.ywSetup?'':'open'}><summary>📌 Tek seferlik kurulum (1 dakika)</summary>
+        <ol class="tz-ol"><li>Bu düğmeyi <b>yer imleri çubuğuna sürükle</b> (Ctrl+Shift+B ile çubuğu aç): <a class="tz-btn" href="${esc(bmRemote())}" onclick="event.preventDefault();toast('Düğmeyi tıklama; yer imleri çubuğuna sürükle','info')" draggable="true">📥 SohbetHane'e gönder</a></li>
+        <li><b>Pencerede aç</b>'a bas, açılan pencerede doğrulamayı geç.</li>
+        <li>Pencerede <b>yer imine tıkla</b>: resimlerin üstüne tıklayarak seç ya da "Tümünü seç" de, sonra <b>Gönder</b>. Resimler burada listelenir ve seçili gelir.</li></ol>
+        <div class="tz-hint">Yer imi hiçbir şifrene ya da oturumuna dokunmaz; sadece açık sayfadaki resim adreslerini bu pencereye iletir.</div>
+        <button class="tz-btn" onclick="ST.ywSetup=true;renderTopla()">Kurdum, gizle</button></details>
+    </section>
+
+    <section class="tz-card tz-act">
+      <div class="tz-arow"><span class="my-muted">Kaydedilecek klasör</span><select id="my-tf" onchange="MY.setTF(this.value,true)">${fopts}</select>
+        <button class="tz-btn" onclick="MY.newFolder()">➕ Yeni klasör</button></div>
+      <div class="tz-arow">
+        <button class="tz-btn pri" onclick="MY.saveSel()">💾 Seçilenleri kaydet</button>
+        <button class="tz-btn" onclick="MY.sendRes()">💬 Sohbete gönder</button>
+        <button class="tz-btn" onclick="MY.pickSel(this)" title="Seçilenleri istediğin klasöre gönder">📁 Klasöre…</button>
+        <details class="tz-menu"><summary class="tz-btn">☑ Seç ▾</summary><div class="tz-pop">
+          <button onclick="MY.selAll()">Tümünü seç / bırak</button><button onclick="MY.selType('gif')">Yalnız GIF'ler</button><button onclick="MY.selType('resim')">Yalnız resimler</button><button onclick="MY.selClear()">Seçimi temizle</button></div></details>
+        <details class="tz-menu"><summary class="tz-btn">⚡ Toplu ▾</summary><div class="tz-pop">
+          <button onclick="MY.loadAll()" title="Tüm sayfaları getirir (en fazla 8 sayfa)">⏬ Hepsini getir</button><button onclick="MY.saveAll()" title="Ekrandaki tüm sonuçları kütüphaneye kaydeder">💾 Hepsini kaydet</button></div></details>
+        <details class="tz-menu"><summary class="tz-btn">⋯ Seçenekler</summary><div class="tz-pop wide">
+          <label class="tz-chk"><input type="checkbox" id="my-alsosave" checked> Gönderirken kütüphaneye de kaydet</label>
+          <label class="tz-chk" title="Pinterest pano/profil bağlantısı yapıştırınca pinleri ilgili klasörlere dağıtır"><input type="checkbox" id="my-pin-auto" ${ST.pinAuto===false?'':'checked'}> Pinterest pinlerini otomatik klasörlere yerleştir</label></div></details>
+      </div>
+      <details class="tz-det"><summary>📤 Kendi dosyaların / doğrudan adres</summary><div class="tz-flt">
+        <input type="file" id="my-file" multiple accept="image/*,video/*" onchange="MY.upload(this)">
+        <input class="grow" id="my-url" placeholder="doğrudan dosya adresi (.gif/.jpg/.mp4)"><button class="tz-btn" onclick="MY.addUrl()">Ekle</button></div></details>
+    </section>
+
+    <div id="my-res"><div class="tz-empty"><div class="e">🔎</div><b>Aramaya başla</b><span>Bir kelime yaz, bir bağlantı yapıştır ya da <b>Tarayıcı penceresi</b>nden resim seç. Beğendiklerini işaretleyip klasöre kaydet.</span></div></div>
+  </div>`;
   if(ST.res.length) drawRes(ST.more);
 }
+// ── Tarayıcı penceresi: sitenin kendi sayfasında seçilen resimler yer imi ile bu pencereye gelir ──
+function _bmRemoteFn(ORIGIN){
+  if(window.__shY){ window.__shY.show(); return; }
+  var sel=new Set(), items=new Map(), bar=document.createElement('div'), st=document.createElement('style');
+  st.textContent='.shy-s{outline:4px solid #db2777!important;outline-offset:-4px;filter:brightness(1.1)}#shy-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:2147483647;background:#1a1226;color:#fff;font:14px system-ui;padding:10px 14px;border-radius:14px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);flex-wrap:wrap;max-width:96vw}#shy-bar button{background:#2d1f3d;color:#fff;border:0;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer}#shy-bar button.p{background:linear-gradient(135deg,#db2777,#ff7a59)}';
+  document.head.appendChild(st);
+  function abs(u){ try{ return new URL(u,location.href).href; }catch(e){ return ''; } }
+  function fromBem(el){
+    try{ var b=el.getAttribute('data-bem'); if(!b) return null; var o=JSON.parse(b); var it=o['serp-item']||o; var pv=(it.preview&&it.preview[0])||{}; var u=pv.url||it.img_href; if(!u) return null;
+      return {u:abs(u),th:abs((it.thumb&&it.thumb.url)||u),t:((it.snippet||{}).title||'').replace(/<[^>]+>/g,'').slice(0,120),pg:(it.snippet||{}).url||''}; }catch(e){ return null; }
+  }
+  function info(n){
+    var it=n.closest&&n.closest('.serp-item'); if(it){ var r=fromBem(it); if(r) return {k:it,v:r}; }
+    var im=(n.tagName==='IMG'?n:(n.querySelector&&n.querySelector('img')))||(n.closest&&n.closest('a')&&n.closest('a').querySelector('img')); if(!im) return null;
+    var src=im.currentSrc||im.src||im.getAttribute('data-src')||''; if(!src||src.indexOf('data:')===0) return null;
+    var a=im.closest('a'); var href=a?a.href:''; var m=href&&href.match(/[?&](?:imgurl|img_url|media_url)=([^&]+)/); var u=m?decodeURIComponent(m[1]):src;
+    return {k:(im.closest('a')||im),v:{u:abs(u),th:abs(src),t:(im.alt||'').slice(0,120),pg:href||''}};
+  }
+  function upd(){ cnt.textContent=sel.size+' seçili'; }
+  function toggle(k,v){ if(sel.has(k)){ sel.delete(k); items.delete(k); k.classList.remove('shy-s'); } else { sel.add(k); items.set(k,v); k.classList.add('shy-s'); } upd(); }
+  function click(e){ if(bar.contains(e.target)) return; var r=info(e.target); if(!r) return; e.preventDefault(); e.stopPropagation(); toggle(r.k,r.v); }
+  document.addEventListener('click',click,true);
+  function all(){ var seen=new Set(); document.querySelectorAll('.serp-item,img').forEach(function(n){ var r=info(n); if(r&&!seen.has(r.k)){ seen.add(r.k); if(!sel.has(r.k)){ sel.add(r.k); items.set(r.k,r.v); r.k.classList.add('shy-s'); } } }); upd(); }
+  function send(list){
+    var arr=list.map(function(v){return v;}).filter(function(v){ return /^https:/.test(v.u); }); if(!arr.length){ alert('Önce resim seç'); return; }
+    try{ if(window.opener&&!window.opener.closed){ window.opener.postMessage({sh:'imgs',items:arr.slice(0,600)},ORIGIN); st2.textContent='✓ '+arr.length+' resim gönderildi'; return; } }catch(e){}
+    try{ navigator.clipboard.writeText(arr.map(function(v){return v.u;}).join('\n')); st2.textContent='Kopyalandı: SohbetHane aramasına yapıştır'; }catch(e){ prompt('Adresleri kopyala',arr.map(function(v){return v.u;}).join('\n')); }
+  }
+  function more(){ var n=0; var t=setInterval(function(){ scrollTo(0,document.body.scrollHeight); if(++n>6) clearInterval(t); },700); }
+  bar.id='shy-bar';
+  var cnt=document.createElement('b'), st2=document.createElement('span'); cnt.textContent='0 seçili'; st2.style.opacity='.8';
+  function btn(t,f,c){ var b=document.createElement('button'); b.textContent=t; if(c) b.className=c; b.onclick=f; bar.appendChild(b); }
+  bar.appendChild(document.createTextNode('SohbetHane '));
+  bar.appendChild(cnt);
+  btn('Tümünü seç',all); btn('Daha fazla yükle',more); btn('Seçimi gönder',function(){ send(Array.from(items.values())); },'p');
+  btn('Temizle',function(){ sel.forEach(function(k){ k.classList.remove('shy-s'); }); sel.clear(); items.clear(); upd(); }); bar.appendChild(st2);
+  btn('✕',function(){ document.removeEventListener('click',click,true); bar.remove(); st.remove(); document.querySelectorAll('.shy-s').forEach(function(k){ k.classList.remove('shy-s'); }); delete window.__shY; });
+  document.body.appendChild(bar); window.__shY={show:function(){ bar.style.display='flex'; }};
+}
+function bmRemote(){ return 'javascript:'+encodeURIComponent('('+_bmRemoteFn.toString()+')('+JSON.stringify(location.origin)+')'); }
+const _YW={yandex:q=>'https://yandex.com.tr/gorsel/search?text='+encodeURIComponent(q)+(ST.modes.has('gif')&&ST.modes.size===1?'&itype=gifan':''),
+  google:q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q),bing:q=>'https://www.bing.com/images/search?q='+encodeURIComponent(q),
+  pinterest:q=>'https://www.pinterest.com/search/pins/?q='+encodeURIComponent(q),ddg:q=>'https://duckduckgo.com/?iax=images&ia=images&q='+encodeURIComponent(q)};
+MY.openWin=function(){
+  const q=($('my-tq')?.value||'').trim(); if(!q){ toast('Önce aramak istediğin kelimeyi yaz','info'); return; }
+  const e=($('my-yw-eng')||{}).value||'yandex'; ST.yw=ST.yw||{}; ST.yw.eng=e; ST.lastQuery=q;
+  const w=window.open((_YW[e]||_YW.yandex)(q),'sh_yw','width=1180,height=860,noreferrer=no');
+  if(!w){ toast('Pencere engellendi: tarayıcının adres çubuğundan açılır pencerelere izin ver','error'); return; }
+  ST._ywWin=w; toast('Pencere açıldı. Doğrulamayı geçip yer imine tıkla, resimleri seç → Gönder','info');
+};
+window.addEventListener('message',async ev=>{
+  try{
+    const d=ev.data; if(!d||d.sh!=='imgs'||!Array.isArray(d.items)) return;
+    if(!(ST._ywWin&&ev.source===ST._ywWin)&&!/^https:\/\/([a-z0-9-]+\.)*(yandex\.[a-z.]+|google\.[a-z.]+|bing\.com|pinterest\.[a-z.]+|duckduckgo\.com|yahoo\.com)$/i.test(ev.origin)) return;
+    if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+    const have=new Set(ST.res.map(x=>x.url)); const old=ST.res.length; const added=[];
+    for(const it of d.items.slice(0,600)){
+      const u=String(it&&it.u||''); if(!/^https:\/\/[^\s]+$/i.test(u)||have.has(u)) continue; have.add(u);
+      const gif=/\.gif(\?|#|$)/i.test(u); const th=/^https:\/\//i.test(String(it.th||''))?String(it.th):u;
+      const r={id:'yw'+Date.now()+'_'+added.length,tur:gif?'gif':'resim',thumb:th,thumbFb:th!==u?u:'',url:u,mime:gif?'image/gif':'image/jpeg',ad:String(it.t||ST.lastQuery||'Yandex').slice(0,80),kaynak:'tarayıcı penceresi',src:'yw',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''};
+      ST.res.push(r); added.push(r);
+    }
+    if(!added.length){ toast('Yeni resim yok (hepsi zaten listede)','info'); return; }
+    const yw=ST.yw||{};
+    if(yw.autoSel!==false) added.forEach(r=>ST.sel.add(ST.res.indexOf(r)));
+    ST.focusIdx=old; drawRes(ST.more);
+    toast('🌐 '+added.length+' resim pencereden geldi'+(yw.autoSel!==false?' ve seçildi':''),'success');
+    if(yw.autoSave){ try{ await MY.saveSel(); }catch(e){} }
+  }catch(err){ console.warn('pencere mesajı',err); }
+});
 // ───────── Pinterest içe aktarma (herkese açık pano/profil) ─────────
 const _pinUp=u=>u.replace(/\/(?:\d+x(?:\d+)?|originals)\//,'/736x/');
 const _pinTh=u=>u.replace(/\/(?:\d+x(?:\d+)?|originals)\//,'/236x/');
