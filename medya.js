@@ -1154,28 +1154,72 @@ function _bestFolder(q){
 }
 function _scoreF(f,toks,qm){ const n=TURKEY(f.ad); const words=n.split(/[^a-z0-9]+/).filter(w=>w.length>=3); let sc=0;
   toks.forEach(t=>{ if(qm[t]===f.id) sc+=2; words.forEach(w=>{ if(w===t) sc+=5; else if(w.length>=4&&t.length>=4&&w.slice(0,4)===t.slice(0,4)) sc+=3; else if((t.length>=4&&w.includes(t))||(w.length>=4&&t.includes(w))) sc+=2; }); }); return sc; }
+const _FSTOP=new Set(['resim','resimleri','resimler','foto','fotograf','fotografi','fotograflari','gorsel','gorseller','gorselleri','hd','gif','gifler','guzel','ile','icin','bir','the','and','for','wallpaper','wallpapers','image','images','photo','photos','picture','pictures','aesthetic','photography','arka','plan','duvar','kagidi','4k','jpg','jpeg','png','www','com','http','https','video','medya','dosya','kaynak','pinterest','yandex','bing','google']);
+const _ft=s=>TURKEY(String(s||'')).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!_FSTOP.has(w)&&!/^\d+$/.test(w));
+function _fsame(a,b){ if(a===b) return true; const [x,y]=a.length<=b.length?[a,b]:[b,a]; if(x.length<3||!y.startsWith(x)) return false; return x.length>=5||y.length-x.length<=3; }
+const _fhas=(arr,w)=>arr.some(t=>_fsame(t,w));
+function _fprof(f){
+  if(f._pk===f.ad+'|'+f.ing+'|'+f.anahtar) return f._prof;
+  const nm=[...new Set(_ft(f.ad))], en=[...new Set(_ft(f.ing))].filter(w=>!nm.includes(w));
+  const kw=[...new Set(_csv(f.anahtar).flatMap(_ft))].filter(w=>!nm.includes(w)&&!en.includes(w));
+  f._pk=f.ad+'|'+f.ing+'|'+f.anahtar; f._prof={nm,en,kw,full:TURKEY(f.ad).trim()}; return f._prof;
+}
+// Bir öğenin metni ile klasör arasındaki uyum puanı + eşleşen sözcükler
+function _fscore(f,toks,raw,qm){
+  const P=_fprof(f); let sc=0; const why=[];
+  const hn=P.nm.filter(w=>_fhas(toks,w)); sc+=hn.length*5; hn.forEach(w=>why.push(w));
+  if(P.nm.length>1&&hn.length===P.nm.length) sc+=4;
+  if(P.full&&P.full.length>=4&&raw.includes(P.full)) sc+=4;
+  const he=P.en.filter(w=>_fhas(toks,w)); sc+=he.length*4; he.forEach(w=>why.push(w));
+  const hk=P.kw.filter(w=>_fhas(toks,w)); sc+=Math.min(hk.length,4)*2; hk.slice(0,3).forEach(w=>why.push(w));
+  toks.forEach(t=>{ if(qm[t]===f.id) sc+=1; });
+  return {sc,why};
+}
 MY.fixScan=async function(){
   const body=document.createElement('div'); body.id='my-fix'; body.setAttribute('translate','no'); body.classList.add('notranslate'); body.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:1rem';
-  body.innerHTML='<div style="background:var(--bg2,#0d1117);border:1px solid #30363d;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem"><div class="my-muted">⏳ Öğeler taranıyor…</div></div>'; document.body.appendChild(body);
+  body.innerHTML='<div style="background:var(--bg2,#0d1117);border:1px solid #30363d;border-radius:12px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:1rem"><div class="my-muted">⏳ Klasör adları İngilizceye çevriliyor, öğeler taranıyor…</div></div>'; document.body.appendChild(body);
   const box=body.firstChild; body.onclick=e=>{ if(e.target===body) body.remove(); };
   try{
-    let all=[]; for(let p=0;p<6;p++){ const {data,error}=await sb.from('medya_ogeler').select('id,klasor_id,etiket,tur').order('id').range(p*1000,p*1000+999); if(error) throw error; all=all.concat(data||[]); if((data||[]).length<1000) break; }
-    const qm=_qmapGet(); const moves=[];
-    all.forEach(it=>{ const toks=_qTokens(it.etiket||''); if(!toks.length) return; const own=ST.folders.find(f=>f.id===it.klasor_id); const os=own?_scoreF(own,toks,qm):0; let best=null,bs=0;
-      ST.folders.forEach(f=>{ if(f.id===it.klasor_id) return; const sc=_scoreF(f,toks,qm); if(sc>bs){ bs=sc; best=f; } });
-      if(best&&bs>=5&&bs>=os*2+3) moves.push({id:it.id,to:best.id,toAd:best.ad,fromAd:own?own.ad:'?',et:it.etiket||'',tur:it.tur}); });
-    ST._fix=moves;
-    if(!moves.length){ box.innerHTML='<b>✓ Yanlış yerde görünen öğe bulunamadı.</b> ('+all.length+' öğe tarandı)<div style="margin-top:.8rem"><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'my-fix\').remove()">Kapat</button></div>'; return; }
-    const g={}; moves.forEach((m,i)=>{ (g[m.toAd]=g[m.toAd]||[]).push(i); });
-    box.innerHTML='<b>🧭 '+moves.length+' öğe daha uygun klasöre taşınabilir</b><div class="my-muted" style="margin:.3rem 0">Taşımak istemediklerinin işaretini kaldır.</div>'
-      +Object.keys(g).sort((a,b)=>a.localeCompare(b,'tr')).map(k=>'<div style="margin-top:.6rem"><b>→ 📁 '+esc(k)+'</b> <span class="my-muted">('+g[k].length+')</span>'+g[k].map(i=>{ const m=moves[i]; return '<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" checked data-fx="'+i+'"><span>'+esc(m.tur)+' · '+esc(m.et.slice(0,60))+' <span class="my-muted">(şu an: '+esc(m.fromAd)+')</span></span></label>'; }).join('')+'</div>').join('')
-      +'<div style="position:sticky;bottom:0;background:var(--bg2,#0d1117);padding-top:.6rem;display:flex;gap:.4rem"><button class="btn btn-primary btn-sm" onclick="MY.fixApply()">✓ Seçilenleri taşı</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'my-fix\').remove()">Vazgeç</button></div>';
+    for(const f of ST.folders){ if(!f.ing){ try{ await _ensureEn(f); }catch(e){} } }
+    let all=[]; for(let p=0;p<10;p++){ const {data,error}=await sb.from('medya_ogeler').select('id,klasor_id,etiket,aciklama,metin,kaynak,tur').order('id').range(p*1000,p*1000+999); if(error) throw error; all=all.concat(data||[]); if((data||[]).length<1000) break; }
+    ST._fixAll=all; ST._fixMode=ST._fixMode||'hepsi'; MY.fixRender();
   }catch(e){ box.innerHTML='<div style="color:#f85149">Tarama başarısız: '+esc(e.message||e)+'</div>'; }
+};
+MY.fixMode=function(m){ ST._fixMode=m; MY.fixRender(); };
+MY.fixRender=function(){
+  const box=document.querySelector('#my-fix>div'); if(!box) return; const all=ST._fixAll||[]; const qm=_qmapGet(); const mode=ST._fixMode||'hepsi';
+  const moves=[], unk=[]; let ok=0;
+  all.forEach(it=>{
+    const raw=TURKEY([it.etiket,it.aciklama,it.metin,it.kaynak&&!/^https?:\/\/[^ ]+$/.test(it.kaynak)?it.kaynak:''].join(' ')); const hay=[it.etiket,it.aciklama,it.metin,it.kaynak].join(' ');
+    const toks=_ft(hay); const own=ST.folders.find(f=>f.id===it.klasor_id);
+    if(!toks.length){ unk.push({it,why:'etiketi yok'}); return; }
+    const os=own?_fscore(own,toks,raw,qm).sc:0; let best=null,bs=0,bw=[],second=0;
+    ST.folders.forEach(f=>{ if(f.id===it.klasor_id) return; const r=_fscore(f,toks,raw,qm); if(r.sc>bs){ second=bs; bs=r.sc; best=f; bw=r.why; } else if(r.sc>second) second=r.sc; });
+    const need=mode==='kesin'?{min:6,gain:4,gap:3}:{min:3,gain:1,gap:0};
+    if(best&&bs>=need.min&&bs>=os+need.gain&&bs-second>=need.gap) moves.push({id:it.id,to:best.id,toAd:best.ad,fromAd:own?own.ad:'?',et:it.etiket||it.aciklama||'',tur:it.tur,why:bw.join(', '),sc:bs});
+    else if(os>=3||!best||bs<need.min) { if(os>=3) ok++; else unk.push({it,why:'hiçbir klasör adıyla eşleşmedi'}); } else ok++;
+  });
+  // eşleşmeyenler için yeni klasör önerisi (en çok geçen anlamlı sözcük)
+  const cnt={}; unk.forEach(u=>{ const t=_ft(u.it.etiket||u.it.aciklama||''); u._w=t.slice(0,2).join(' '); if(u._w) cnt[u._w]=(cnt[u._w]||0)+1; });
+  unk.forEach(u=>{ u._new=u._w&&cnt[u._w]>=2?u._w:''; });
+  const newG={}; unk.forEach(u=>{ if(u._new){ (newG[u._new]=newG[u._new]||[]).push(u); } });
+  ST._fix=moves; ST._fixNew=newG;
+  const g={}; moves.forEach((m,i)=>{ (g[m.toAd]=g[m.toAd]||[]).push(i); });
+  const seg=`<div class="oto-seg" style="margin:.4rem 0"><button class="${mode==='hepsi'?'on':''}" onclick="MY.fixMode('hepsi')">Hepsini yerleştir</button><button class="${mode==='kesin'?'on':''}" onclick="MY.fixMode('kesin')">Yalnız kesin olanlar</button></div>`;
+  let h='<b>🧭 Yerleştirme önerisi</b><div class="my-muted" style="font-size:.8rem">'+all.length+' öğe tarandı · <b>'+moves.length+'</b> taşınacak · '+ok+' zaten doğru yerde · '+unk.length+' eşleşmedi</div>'+seg;
+  h+=Object.keys(g).sort((a,b)=>a.localeCompare(b,'tr')).map(k=>'<div style="margin-top:.6rem"><b>→ 📁 '+esc(k)+'</b> <span class="my-muted">('+g[k].length+')</span>'+g[k].map(i=>{ const m=moves[i]; return '<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" checked data-fx="'+i+'"><span>'+esc(m.tur)+' · '+esc(m.et.slice(0,60))+' <span class="my-muted">(şu an: '+esc(m.fromAd)+' · eşleşen: '+esc(m.why)+')</span></span></label>'; }).join('')+'</div>').join('');
+  const ng=Object.keys(newG); if(ng.length){ h+='<div style="margin-top:.9rem"><b>🆕 Klasörü olmayan gruplar</b> <span class="my-muted">işaretlersen bu adla yeni klasör açılır</span>'+ng.map((k,j)=>'<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" data-fn="'+j+'"><span>📁 '+esc(k)+' <span class="my-muted">('+newG[k].length+' öğe)</span></span></label>').join('')+'</div>'; }
+  const rest=unk.filter(u=>!u._new).length; if(rest) h+='<div class="my-muted" style="margin-top:.7rem;font-size:.78rem">'+rest+' öğenin etiketi yok ya da hiçbir klasörle ilgisi kurulamadı; yerinde bırakıldı. Etiket ya da klasör kelimesi ekleyince bir sonraki taramada yerleşir.</div>';
+  h+='<div style="position:sticky;bottom:0;background:var(--bg2,#0d1117);padding-top:.6rem;display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn btn-primary btn-sm" '+((moves.length||ng.length)?'':'disabled')+' onclick="MY.fixApply()">✓ Seçilenleri taşı</button><button class="btn btn-secondary btn-sm" onclick="document.querySelectorAll(\'#my-fix input[data-fx]\').forEach(x=>x.checked=!x.checked)">Seçimi tersle</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'my-fix\').remove()">Vazgeç</button></div>';
+  box.innerHTML=h;
 };
 MY.fixApply=async function(){
   const sel=[...document.querySelectorAll('#my-fix input[data-fx]:checked')].map(x=>ST._fix[+x.dataset.fx]); const by={}; sel.forEach(m=>(by[m.to]=by[m.to]||[]).push(m.id));
-  try{ for(const fid of Object.keys(by)){ for(let i=0;i<by[fid].length;i+=100){ const {error}=await sb.from('medya_ogeler').update({klasor_id:fid}).in('id',by[fid].slice(i,i+100)); if(error) throw error; } }
-    document.getElementById('my-fix')?.remove(); toast(sel.length+' öğe taşındı ✓','success'); await loadItems(); redrawFolders(); drawGrid();
+  const newKeys=Object.keys(ST._fixNew||{}); const newSel=[...document.querySelectorAll('#my-fix input[data-fn]:checked')].map(x=>newKeys[+x.dataset.fn]);
+  try{
+    for(const k of newSel){ const f=await _boardFolder(k); (by[f.id]=by[f.id]||[]).push(...ST._fixNew[k].map(u=>u.it.id)); }
+    let n=0; for(const fid of Object.keys(by)){ for(let i=0;i<by[fid].length;i+=100){ const {error}=await sb.from('medya_ogeler').update({klasor_id:fid}).in('id',by[fid].slice(i,i+100)); if(error) throw error; } n+=by[fid].length; }
+    document.getElementById('my-fix')?.remove(); toast(n+' öğe yerleştirildi ✓','success'); await loadFolders(); await loadItems(); redrawFolders(); drawGrid();
   }catch(e){ toast('Taşınamadı: '+(e.message||e),'error'); }
 };
 function pinFolderFor(text){
