@@ -162,6 +162,7 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .tz-wrow,.tz-arow{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem}
 .tz-btn{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--brd,#30363d);background:var(--bg,#0d1117);color:inherit;border-radius:10px;padding:.42rem .8rem;cursor:pointer;font:inherit;font-size:.85rem;text-decoration:none;list-style:none}
 .tz-btn.pri{background:linear-gradient(135deg,#db2777,#ff7a59);border-color:transparent;color:#fff;font-weight:700}
+.tz-steps{display:flex;flex-direction:column;gap:.3rem;font-size:.9rem}
 .tz-ol{margin:.5rem 0 .4rem 1.1rem;padding:0;font-size:.84rem;display:flex;flex-direction:column;gap:.35rem}
 .tz-menu{position:relative}.tz-menu>summary::-webkit-details-marker{display:none}
 .tz-pop{position:absolute;z-index:30;top:110%;left:0;min-width:210px;background:var(--bg2,#161b22);border:1px solid var(--brd,#30363d);border-radius:12px;padding:.35rem;display:flex;flex-direction:column;gap:.15rem;box-shadow:0 10px 28px rgba(0,0,0,.45)}
@@ -978,12 +979,9 @@ function renderTopla(){
         <label class="tz-chk"><input type="checkbox" ${yw.autoSel?'checked':''} onchange="ST.yw.autoSel=this.checked"> Gelenleri otomatik seç</label>
         <label class="tz-chk"><input type="checkbox" ${yw.autoSave?'checked':''} onchange="ST.yw.autoSave=this.checked"> Gelenleri otomatik kaydet (aşağıdaki klasöre)</label>
       </div>
-      <details class="tz-det" ${ST.ywSetup?'':'open'}><summary>📌 Tek seferlik kurulum (1 dakika)</summary>
-        <ol class="tz-ol"><li>Bu düğmeyi <b>yer imleri çubuğuna sürükle</b> (Ctrl+Shift+B ile çubuğu aç): <a class="tz-btn" href="${esc(bmRemote())}" onclick="event.preventDefault();toast('Düğmeyi tıklama; yer imleri çubuğuna sürükle','info')" draggable="true">📥 SohbetHane'e gönder</a></li>
-        <li><b>Pencerede aç</b>'a bas, açılan pencerede doğrulamayı geç.</li>
-        <li>Pencerede <b>yer imine tıkla</b>: resimlerin üstüne tıklayarak seç ya da "Tümünü seç" de, sonra <b>Gönder</b>. Resimler burada listelenir ve seçili gelir.</li></ol>
-        <div class="tz-hint">Yer imi hiçbir şifrene ya da oturumuna dokunmaz; sadece açık sayfadaki resim adreslerini bu pencereye iletir.</div>
-        <button class="tz-btn" onclick="ST.ywSetup=true;renderTopla()">Kurdum, gizle</button></details>
+      ${(ST.ext||document.documentElement.dataset.shExt)?`<div class="tz-steps"><b>Nasıl kullanılır?</b><ol class="tz-ol"><li><b>🌐 Pencerede aç</b>'a bas.</li><li>Açılan pencerede robot onayı çıkarsa geç.</li><li>Pencerenin altındaki pembe çubukta <b>Tümünü seç</b>'e, sonra <b>Seçimi gönder</b>'e bas.</li><li>Resimler burada seçili gelir. Hepsi bu.</li></ol></div>`:`<div class="tz-steps"><b>Kurulum gerekiyor</b><ol class="tz-ol"><li>Sohbetteki <b>sohbethane-eklenti.zip</b> dosyasını indirip klasöre çıkar.</li><li>Chrome'da adres çubuğuna <code>chrome://extensions</code> yaz, sağ üstten <b>Geliştirici modu</b>nu aç.</li><li><b>Paketlenmemiş öğe yükle</b>'ye bas, klasörü seç. Sonra bu sayfayı yenile; yukarıda "✅ Eklenti yüklü" yazmalı.</li></ol>
+        <details class="tz-det"><summary>Eklentiyi kuramıyorum (yedek yöntem)</summary><div class="tz-hint" style="margin:.4rem 0">Bu düğmeyi <b>tıklama</b>, fareyle tutup Chrome'un en üstündeki yer imleri çubuğuna <b>bırak</b>. Sonra "Pencerede aç"la açılan Yandex penceresinde o yer imine tıkla.</div>
+        <a class="tz-btn" href="${esc(bmRemote())}" onclick="event.preventDefault();toast('Bu düğme sadece sürüklenir. Yer imleri çubuğuna bırak.','info')" draggable="true">📥 SohbetHane'e gönder</a></details></div>`}
     </section>
 
     <section class="tz-card tz-act">
