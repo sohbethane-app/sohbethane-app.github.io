@@ -1240,7 +1240,7 @@ const ENG={resim:{yandex:['yandex_free_img'],ddg:['ddg_img'],bing:['bing_img'],g
 function applyMode(){ const l=[]; ST.modes.forEach(m=>{ ((ENG[m]&&ENG[m][ST.eng])||[]).forEach(k=>{ if(l.indexOf(k)<0) l.push(k); }); }); ST.srcs=new Set(l.length?l:['yandex_free_img']); srcRefresh(); }
 function _again(){ const q=($('my-tq')?.value||'').trim(); if(q) MY.collect(true); }
 MY.setMode=function(m){ if(ST.modes.has(m)){ if(ST.modes.size>1) ST.modes.delete(m); else { toast('En az bir tür seçili olmalı','info'); return; } } else ST.modes.add(m); ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
-MY.setEng=function(v){ ST.eng=v; applyMode(); _again(); };
+MY.setEng=function(v){ ST.eng=v; ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
 MY.setFlt=function(k,v){ ST.yf[k]=v; _again(); };
 MY.setSrc=function(v){ ST.srcs=new Set([v]); srcRefresh(); };
 async function jget(url,headers){
