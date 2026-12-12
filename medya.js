@@ -1486,11 +1486,29 @@ async function pasteImages(files){
   ST.focusIdx=old; ST.more=ST.more||false; drawRes(ST.more);
   toast('📋 '+files.length+' resim eklendi. Üstüne tıklayıp seç, sonra klasöre kaydet','success');
 }
+function pasteUrls(urls){
+  if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+  const old=ST.res.length; let n=0;
+  urls.forEach(u=>{ const gif=/\.gif(\?|#|$)|[?&/=]gif|giphy|tenor/i.test(u); ST.res.push({id:'pasteu:'+Date.now()+'_'+(n++),tur:gif?'gif':'resim',thumb:u,url:u,mime:gif?'image/gif':'image/jpeg',ad:'Yapıştırılan '+(gif?'GIF':'resim'),kaynak:'yapıştırıldı',src:'paste',dom:(u.match(/^https?:\/\/([^\/]+)/)||[])[1]||''}); });
+  ST.focusIdx=old; drawRes(ST.more);
+  toast('📋 Yapıştırıldı (orijinal dosya adresinden). Seçip klasöre kaydedebilirsin','success');
+}
 document.addEventListener('paste',e=>{
   try{
     const m=document.getElementById('my-modal'); if(!m||!m.classList.contains('open')) return;
     const t=e.target; if(t&&t.closest&&!t.closest('#my-modal')&&t.closest('input,textarea,[contenteditable]')) return;
     const cd=e.clipboardData; if(!cd) return;
+    // Web'den kopyalanan GIF/resim: pano genelde yalnızca ilk kareyi PNG verir; asıl dosya adresi HTML içindedir → onu kullan (GIF hareketli kalsın)
+    const html=cd.getData&&cd.getData('text/html')||'';
+    const mm=html.match(/<img[^>]+src=["']([^"']+)["']/i);
+    if(mm){
+      let src=mm[1].replace(/&amp;/g,'&');
+      if(/^https?:\/\//i.test(src)){ e.preventDefault(); pasteUrls([src]); return; }
+      const dm=src.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+      if(dm){ try{ const bin=atob(dm[2]); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); e.preventDefault(); pasteImages([new File([u8],'yapistirilan.'+(dm[1].split('/')[1]||'png').replace('jpeg','jpg'),{type:dm[1]})]); return; }catch(x){} }
+    }
+    const plain=(cd.getData&&cd.getData('text/plain')||'').trim();
+    if(/^https?:\/\/\S+\.(gif|png|jpe?g|webp)(\?\S*)?$/i.test(plain)&&!(cd.files&&cd.files.length)){ e.preventDefault(); pasteUrls([plain]); return; }
     const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
     if(!files.length) for(const it of (cd.items||[])){ if(it.kind==='file'&&/^image\//.test(it.type)){ const f=it.getAsFile(); if(f) files.push(f); } }
     if(!files.length) return;
