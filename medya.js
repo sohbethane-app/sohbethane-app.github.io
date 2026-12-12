@@ -169,6 +169,27 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .tz-pop.wide{min-width:290px;padding:.6rem;gap:.5rem}
 .tz-pop button{background:transparent;border:0;color:inherit;text-align:left;padding:.45rem .6rem;border-radius:8px;cursor:pointer;font:inherit;font-size:.84rem}.tz-pop button:hover{background:rgba(255,255,255,.08)}
 .tz-empty{display:flex;flex-direction:column;align-items:center;gap:.3rem;text-align:center;padding:2rem 1rem;opacity:.7}.tz-empty .e{font-size:2.2rem}
+.oto{display:flex;flex-direction:column;gap:.7rem}
+.oto-hero{display:flex;gap:1rem;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;padding:.9rem;border-radius:16px;background:linear-gradient(135deg,rgba(219,39,119,.16),rgba(255,122,89,.10));border:1px solid var(--brd,#30363d)}
+.oto-stats{display:flex;gap:.5rem;flex-wrap:wrap}.oto-stats span{background:var(--bg,#0d1117);border:1px solid var(--brd,#30363d);border-radius:999px;padding:.2rem .7rem;font-size:.82rem}
+.oto-tools{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.oto-card{border:1px solid var(--brd,#30363d);background:var(--bg2,#161b22);border-radius:16px;padding:.8rem;margin-bottom:.6rem;display:flex;flex-direction:column;gap:.6rem}
+.oto-card.on{border-color:rgba(219,39,119,.55)}
+.oto-top,.oto-row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}.oto-last{font-size:.76rem}
+.oto-sw{display:inline-flex;gap:.4rem;align-items:center;cursor:pointer;font-size:.82rem}.oto-sw input{position:absolute;opacity:0;pointer-events:none}
+.oto-sw i{width:34px;height:20px;border-radius:999px;background:var(--brd,#30363d);position:relative;transition:.15s}.oto-sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.oto-sw input:checked+i{background:#db2777}.oto-sw input:checked+i::after{left:16px}.oto-sw input:focus-visible+i{outline:2px solid #ff7a59}
+.oto-lb{font-weight:600;font-size:.86rem;margin-bottom:.25rem}.oto-lb .my-muted{font-weight:400;font-size:.76rem}
+.oto-seg{display:inline-flex;border:1px solid var(--brd,#30363d);border-radius:999px;overflow:hidden}
+.oto-seg button{background:transparent;color:inherit;border:0;padding:.3rem .9rem;cursor:pointer;font:inherit;font-size:.84rem;opacity:.7}.oto-seg button.on{background:#db2777;color:#fff;opacity:1;font-weight:700}
+.oto-chips{display:flex;gap:.3rem;flex-wrap:wrap;align-items:center;border:1px solid var(--brd,#30363d);border-radius:12px;padding:.35rem;background:var(--bg,#0d1117)}
+.oto-chip{display:inline-flex;gap:.3rem;align-items:center;background:rgba(219,39,119,.18);border:1px solid rgba(219,39,119,.45);border-radius:999px;padding:.12rem .3rem .12rem .6rem;font-size:.8rem}
+.oto-chip button{background:transparent;border:0;color:inherit;cursor:pointer;font-size:1rem;line-height:1;opacity:.7;padding:0 .2rem}
+.oto-chip.bad{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.5)}.oto-chip.must{background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.5)}
+.oto-chip.sug{background:transparent;border-style:dashed;padding:.12rem .6rem;cursor:pointer;color:inherit;font:inherit;font-size:.78rem;opacity:.85}
+.oto-in{flex:1;min-width:140px;background:transparent;border:0;outline:0;color:inherit;font:inherit;font-size:.86rem;padding:.2rem}
+.oto-sug{display:flex;gap:.3rem;flex-wrap:wrap;align-items:center;margin-top:.4rem}
+.oto-adv>summary{cursor:pointer;font-weight:600;font-size:.86rem;opacity:.9}.oto-adv .oto-sec{margin-top:.5rem}
 .my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
 .my-lb{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:.6rem;padding:2.5rem .5rem .5rem}
@@ -2240,33 +2261,69 @@ MY.useSug=function(i){
 // ───────── ayarlar ─────────
 
 // ───────── otomatik toplama + kullanıcıya açma ─────────
-function autoKw(ad){ const a=String(ad||'').trim().toLowerCase(); return a?[a,a+' resimleri',a+' fotoğraf'].join(', '):''; }
+function autoKw(ad){ const a=String(ad||'').trim().toLowerCase(); if(!a) return ''; return [a,a+' resimleri',a+' fotoğrafları',a+' görselleri',a+' hd',a+' en güzel',a+' arka plan'].join(', '); }
+const _OTO_SUF=['resimleri','fotoğrafları','görselleri','hd','en güzel','arka plan','duvar kağıdı','manzara','kapak','sticker','çizim','sanatsal','vintage','minimal','aesthetic','4k'];
+const _csv=v=>String(v||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+function _otoSug(f){ const ad=String(f.ad||'').trim().toLowerCase(); if(!ad) return []; const have=new Set(_csv(f.anahtar).map(x=>x.toLowerCase())); return [ad].concat(_OTO_SUF.map(x=>ad+' '+x)).filter(x=>!have.has(x)); }
+const _HAS={esnek:['Esnek','Sadece hariç tutulan kelimeler elenir'],dengeli:['Dengeli','Başlıkta/kaynakta klasör adı geçmeyenler elenir'],siki:['Sıkı','Klasör adının çoğu sözcüğü geçmeli; en temiz sonuç']};
+function _chips(id,field,arr,cls){ return arr.map((x,i)=>`<span class="oto-chip ${cls||''}">${esc(x)}<button type="button" title="Kaldır" onclick="MY.kwDel('${id}','${field}',${i})">×</button></span>`).join(''); }
+function otoCard(f,cnt){
+  const kws=_csv(f.anahtar), har=_csv(f.haric), zor=_csv(f.zorunlu), sug=_otoSug(f).slice(0,10), h=f.hassasiyet||'dengeli';
+  return `<div class="oto-card ${f.otomatik?'on':''}" id="oc-${f.id}" data-ad="${esc(String(f.ad||'').toLowerCase())}">
+  <div class="oto-top"><b class="my-fn" data-n="📁 ${esc(f.ad)}"></b>
+    <label class="oto-sw" title="Her gün otomatik aday topla"><input type="checkbox" ${f.otomatik?'checked':''} onchange="MY.otoSet('${f.id}',{otomatik:this.checked});this.closest('.oto-card').classList.toggle('on',this.checked)"><i></i><span>Günlük toplama</span></label>
+    <label class="oto-sw" title="Tüm üyeler bu klasörün içeriğini görebilir"><input type="checkbox" ${f.kullanici_acik?'checked':''} onchange="MY.otoSet('${f.id}',{kullanici_acik:this.checked})"><i></i><span>👥 Kullanıcılara açık</span></label>
+    <span class="my-muted oto-last">${f.son_toplama?'son: '+new Date(f.son_toplama).toLocaleString('tr-TR'):'henüz toplanmadı'}</span>
+    ${cnt?`<button class="btn btn-primary btn-sm" onclick="MY.otoAday('${f.id}')">📥 ${cnt} aday — incele</button>`:''}</div>
+  <div class="oto-sec"><div class="oto-lb">🎯 Hassasiyet <span class="my-muted">${esc(_HAS[h][1])}</span></div>
+    <div class="oto-seg">${Object.entries(_HAS).map(([k,v])=>`<button type="button" class="${h===k?'on':''}" onclick="MY.otoHas('${f.id}','${k}')">${v[0]}</button>`).join('')}</div></div>
+  <div class="oto-sec"><div class="oto-lb">🏷 Anahtar kelimeler <span class="my-muted">(${kws.length}) — arama bunlarla yapılır</span></div>
+    <div class="oto-chips">${_chips(f.id,'anahtar',kws)}<input class="oto-in" placeholder="kelime yaz, Enter" onkeydown="if(event.key==='Enter'||event.key===','){event.preventDefault();MY.kwAdd('${f.id}','anahtar',this.value);}" onblur="if(this.value.trim())MY.kwAdd('${f.id}','anahtar',this.value)"></div>
+    <div class="oto-sug">${sug.length?'<span class="my-muted">Öneri:</span> '+sug.map(x=>`<button type="button" class="oto-chip sug" onclick="MY.kwAdd('${f.id}','anahtar',this.dataset.k)" data-k="${esc(x)}">+ ${esc(x)}</button>`).join(''):''}
+      <button type="button" class="btn btn-secondary btn-sm" onclick="MY.kwGen('${f.id}')" title="Klasör adından çok sayıda kelime üretir">✨ Kelimeleri çoğalt</button></div></div>
+  <details class="oto-adv" ${(har.length||zor.length||f.min_px)?'open':''}><summary>🧹 Süzme: hariç kelimeler, zorunlu kelimeler, boyut</summary>
+    <div class="oto-sec"><div class="oto-lb">⛔ Hariç tutulan kelimeler <span class="my-muted">başlıkta/kaynakta geçen sonuç atılır (ör. logo, vektör, çizim)</span></div>
+      <div class="oto-chips">${_chips(f.id,'haric',har,'bad')}<input class="oto-in" placeholder="hariç kelime, Enter" onkeydown="if(event.key==='Enter'||event.key===','){event.preventDefault();MY.kwAdd('${f.id}','haric',this.value);}" onblur="if(this.value.trim())MY.kwAdd('${f.id}','haric',this.value)"></div></div>
+    <div class="oto-sec"><div class="oto-lb">✅ Zorunlu kelimeler <span class="my-muted">hepsi başlıkta/kaynakta geçmeli</span></div>
+      <div class="oto-chips">${_chips(f.id,'zorunlu',zor,'must')}<input class="oto-in" placeholder="zorunlu kelime, Enter" onkeydown="if(event.key==='Enter'||event.key===','){event.preventDefault();MY.kwAdd('${f.id}','zorunlu',this.value);}" onblur="if(this.value.trim())MY.kwAdd('${f.id}','zorunlu',this.value)"></div></div>
+    <div class="oto-row"><label class="my-muted">Küçük resimleri ele: <select class="input" onchange="MY.otoSet('${f.id}',{min_px:+this.value})">${[[0,'Hepsi'],[300,'300 px altı'],[500,'500 px altı'],[800,'800 px altı'],[1200,'1200 px altı']].map(([v,l])=>`<option value="${v}" ${(+f.min_px||0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  </details>
+  <div class="oto-row"><label class="my-muted">Günlük hedef <input class="input" type="number" min="1" max="200" style="width:76px" value="${f.gunluk_hedef||50}" onchange="MY.otoSet('${f.id}',{gunluk_hedef:Math.max(1,Math.min(200,+this.value||50))})"></label>
+    <label class="my-muted">Tür <select class="input" onchange="MY.otoSet('${f.id}',{turler:this.value})"><option value="resim,gif" ${f.turler==='resim,gif'?'selected':''}>Resim + GIF</option><option value="resim" ${f.turler==='resim'?'selected':''}>Yalnız resim</option><option value="gif" ${f.turler==='gif'?'selected':''}>Yalnız GIF</option></select></label></div>
+  </div>`;
+}
 async function renderOto(){
   const body=$('my-body'); body.innerHTML='<div class="my-muted">Yükleniyor…</div>';
   await loadFolders();
   { const need=ST.folders.filter(f=>!(f.anahtar||'').trim()); need.forEach(f=>{ f.anahtar=autoKw(f.ad); sb.from('medya_klasorler').update({anahtar:f.anahtar}).eq('id',f.id).then(()=>{},()=>{}); }); }
   const {data:cnt}=await sb.from('medya_aday').select('klasor_id');
-  const c={}; (cnt||[]).forEach(r=>c[r.klasor_id]=(c[r.klasor_id]||0)+1);
-  const rows=ST.folders.map(f=>`<div class="my-fold" style="display:block;cursor:default;margin-bottom:.5rem;padding:.6rem">
-    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center"><b class="my-fn" data-n="📁 ${esc(f.ad)}"></b>
-      <label class="my-muted"><input type="checkbox" ${f.otomatik?'checked':''} onchange="MY.otoSet('${f.id}',{otomatik:this.checked})"> Her gün otomatik aday topla</label>
-      <label class="my-muted"><input type="checkbox" ${f.kullanici_acik?'checked':''} onchange="MY.otoSet('${f.id}',{kullanici_acik:this.checked})"> 👥 Kullanıcılara açık</label>
-      <span class="my-muted">${f.son_toplama?'son toplama: '+new Date(f.son_toplama).toLocaleString('tr-TR'):'henüz toplanmadı'}</span>
-      ${c[f.id]?`<button class="btn btn-primary btn-sm" onclick="MY.otoAday('${f.id}')">📥 ${c[f.id]} aday — incele</button>`:''}</div>
-    <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
-      <input class="input" style="flex:1;min-width:200px" placeholder="Anahtar kelimeler (klasör adından otomatik üretilir)" title="Klasör adından otomatik üretildi; istersen değiştirebilirsin" value="${esc(f.anahtar||'')}" onchange="MY.otoSet('${f.id}',{anahtar:this.value.trim()||autoKwG('${f.id}')})">
-      <input class="input" type="number" min="1" max="200" style="width:80px" title="Günlük aday sayısı" value="${f.gunluk_hedef||50}" onchange="MY.otoSet('${f.id}',{gunluk_hedef:Math.max(1,Math.min(200,+this.value||50))})">
-      <select class="input" onchange="MY.otoSet('${f.id}',{turler:this.value})"><option value="resim,gif" ${f.turler==='resim,gif'?'selected':''}>Resim+GIF</option><option value="resim" ${f.turler==='resim'?'selected':''}>Yalnız resim</option><option value="gif" ${f.turler==='gif'?'selected':''}>Yalnız GIF</option></select>
-    </div></div>`).join('');
-  body.innerHTML=`<div class="my-muted" style="margin-bottom:.6rem">Açık olan klasörler için sistem her gün (≈03:00) günlük hedef kadar yeni <b>aday</b> bulur. Adaylar sen onaylayana kadar yayına girmez; onaylayınca klasöre kaydolur. "Kullanıcılara açık" işaretlenen klasörlerin içeriğini tüm üyeler görebilir, diğer her şey yalnızca sana özeldir.</div>
-    <button class="btn btn-secondary btn-sm" onclick="MY.otoNow()">⚡ Şimdi topla</button>
-    <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem;align-items:center"><span class="my-muted">Tüm klasörler (${ST.folders.length}):</span>
-      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',true)">✓ Hepsinde otomatik topla</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('otomatik',false)">✕ Hepsinde kapat</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',true)">👥 Hepsini kullanıcılara aç</button>
-      <button class="btn btn-secondary btn-sm" onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kapat</button>
-      <button class="btn btn-danger btn-sm" onclick="MY.adDelEvery()">🗑 Tüm adayları sil</button></div><div style="margin-top:.6rem">${rows||'<div class="my-muted">Klasör yok</div>'}</div>`;
+  const c={}; (cnt||[]).forEach(r=>c[r.klasor_id]=(c[r.klasor_id]||0)+1); ST._otoCnt=c;
+  const nOn=ST.folders.filter(f=>f.otomatik).length, nAd=Object.values(c).reduce((a,b)=>a+b,0);
+  body.innerHTML=`<div class="oto">
+  <div class="oto-hero"><div><b style="font-size:1.05rem">🔄 Otomatik toplama</b><div class="my-muted" style="margin-top:.2rem">Açık klasörler için her gün (≈03:00) yeni <b>aday</b> bulunur. Adaylar sen onaylayana kadar yayına girmez. Hassasiyet ve kelime ayarları alakasız sonuçları sunucuda eler.</div></div>
+    <div class="oto-stats"><span><b>${ST.folders.length}</b> klasör</span><span><b>${nOn}</b> toplama açık</span><span><b>${nAd}</b> aday bekliyor</span></div></div>
+  <div class="oto-tools"><input class="input" id="oto-find" placeholder="🔍 Klasör ara…" oninput="MY.otoFind(this.value)" style="flex:1;min-width:160px">
+    <button class="btn btn-primary btn-sm" onclick="MY.otoNow()">⚡ Şimdi topla</button>
+    <details class="tz-menu"><summary class="tz-btn">⋯ Toplu işlemler</summary><div class="tz-pop wide">
+      <button onclick="MY.otoAll('otomatik',true)">✓ Hepsinde günlük toplama aç</button><button onclick="MY.otoAll('otomatik',false)">✕ Hepsinde kapat</button>
+      <button onclick="MY.otoAll('kullanici_acik',true)">👥 Hepsini kullanıcılara aç</button><button onclick="MY.otoAll('kullanici_acik',false)">🔒 Hepsini kullanıcılara kapat</button>
+      <button onclick="MY.otoAllHas('esnek')">🎯 Hepsi: Esnek</button><button onclick="MY.otoAllHas('dengeli')">🎯 Hepsi: Dengeli</button><button onclick="MY.otoAllHas('siki')">🎯 Hepsi: Sıkı</button>
+      <button onclick="MY.otoAllKw()">✨ Hepsinde kelimeleri çoğalt</button>
+      <button onclick="MY.adDelEvery()">🗑 Tüm adayları sil</button></div></details></div>
+  <div id="oto-list">${ST.folders.map(f=>otoCard(f,c[f.id])).join('')||'<div class="my-muted">Klasör yok</div>'}</div></div>`;
 }
+MY.otoFind=function(v){ const q=TURKEY(String(v||'')); document.querySelectorAll('#oto-list .oto-card').forEach(e=>{ e.style.display=(!q||TURKEY(e.dataset.ad).includes(q))?'':'none'; }); };
+function _otoRedraw(id){ const f=ST.folders.find(x=>x.id===id); const e=$('oc-'+id); if(f&&e){ e.outerHTML=otoCard(f,(ST._otoCnt||{})[id]); } }
+MY.otoHas=async function(id,v){ await MY.otoSet(id,{hassasiyet:v}); _otoRedraw(id); };
+MY.kwAdd=async function(id,field,val){
+  const f=ST.folders.find(x=>x.id===id); if(!f) return; const add=_csv(val); if(!add.length) return;
+  const cur=_csv(f[field]); const low=new Set(cur.map(x=>x.toLowerCase())); add.forEach(x=>{ if(!low.has(x.toLowerCase())){ cur.push(x); low.add(x.toLowerCase()); } });
+  await MY.otoSet(id,{[field]:cur.join(', ')}); _otoRedraw(id);
+};
+MY.kwDel=async function(id,field,i){ const f=ST.folders.find(x=>x.id===id); if(!f) return; const cur=_csv(f[field]); cur.splice(i,1); if(field==='anahtar'&&!cur.length){ toast('En az bir anahtar kelime kalmalı','info'); return; } await MY.otoSet(id,{[field]:cur.join(', ')}); _otoRedraw(id); };
+MY.kwGen=async function(id){ const f=ST.folders.find(x=>x.id===id); if(!f) return; const cur=_csv(f.anahtar); const low=new Set(cur.map(x=>x.toLowerCase())); _otoSug(f).forEach(x=>{ if(!low.has(x.toLowerCase())){ cur.push(x); low.add(x.toLowerCase()); } }); await MY.otoSet(id,{anahtar:cur.join(', ')}); _otoRedraw(id); };
+MY.otoAllHas=async function(v){ if(!confirm('Tüm klasörlerin hassasiyeti «'+_HAS[v][0]+'» yapılsın mı?')) return; const {error}=await sb.from('medya_klasorler').update({hassasiyet:v}).in('id',ST.folders.map(f=>f.id)); if(error){ toast('Kaydedilemedi: '+error.message,'error'); return; } ST.folders.forEach(f=>f.hassasiyet=v); toast('Güncellendi ✓','success'); renderOto(); };
+MY.otoAllKw=async function(){ if(!confirm('Tüm klasörlerde anahtar kelimeler klasör adından çoğaltılsın mı? (Mevcut kelimeler korunur)')) return; let n=0; for(const f of ST.folders){ const cur=_csv(f.anahtar); const low=new Set(cur.map(x=>x.toLowerCase())); _otoSug(f).forEach(x=>{ if(!low.has(x.toLowerCase())){ cur.push(x); low.add(x.toLowerCase()); } }); f.anahtar=cur.join(', '); const {error}=await sb.from('medya_klasorler').update({anahtar:f.anahtar}).eq('id',f.id); if(!error) n++; } toast(n+' klasör güncellendi ✓','success'); renderOto(); };
 MY.autoKwG=autoKw;
 function autoKwG(id){ const f=ST.folders.find(x=>x.id===id); return f?autoKw(f.ad):''; }
 async function _retry(fn){ try{ return await fn(); }catch(e){ await new Promise(r=>setTimeout(r,900)); return await fn(); } }
