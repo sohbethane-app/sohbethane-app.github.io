@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261208j">
+<meta name="sh-build" content="20261212j">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -204,6 +204,8 @@ a{color:var(--acc2);text-decoration:none}
 #settings-tema h4{font-size:.85rem;font-weight:700;color:var(--txt2);margin-bottom:.8rem}
 #app-screen{display:none;height:100vh;flex-direction:row}
 /* SIDEBAR */
+#ayr-bar{display:flex;align-items:center;gap:.7rem;width:100%;padding:.7rem 1rem;background:var(--bg2);color:var(--txt);border-top:1px solid var(--brd);flex-shrink:0;font-size:.9rem}
+#ayr-bar:hover{background:var(--bg3)}
 #sidebar{width:300px;background:var(--bg2);border-right:1px solid var(--brd);display:flex;flex-direction:column;flex-shrink:0;position:relative}
 #sidebar-header{padding:.8rem 1rem;border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:.5rem;background:linear-gradient(90deg,rgba(129,140,248,.1),rgba(201,24,74,.04))}
 #sidebar-header h2{flex:1;font-size:1rem;background:linear-gradient(135deg,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}
@@ -1230,7 +1232,7 @@ html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!i
       <button class="icon-btn" id="gizli-quick-btn" style="display:none" onclick="toggleGizliQuick()">🟢</button>
       <button class="icon-btn" title="Yeni sohbet" onclick="openModal('new-room-modal')">✏️</button>
       <button class="icon-btn" title="Davet" onclick="openModal('invite-modal')">✉️</button>
-      <button class="icon-btn" title="Ayarlar" onclick="openModal('settings-modal');populateSettingsProfile()">⚙️</button>
+      <button class="icon-btn" title="Ayarlar" onclick="_ayrLoad('main')">⚙️</button>
     </div>
     <!-- Invite link popup -->
     <div id="invite-link-popup">
@@ -1263,6 +1265,7 @@ html[data-oth] #chat-area .msg-wrap:not(.own) .msg-bubble{background:var(--oc)!i
     </div>
     <div id="room-list"></div>
     <div id="user-search-results" style="display:none;flex:1;overflow-y:auto;padding:.5rem"></div>
+    <button id="ayr-bar" type="button" onclick="_ayrLoad('main')"><span style="font-size:1.15rem">⚙️</span><span style="flex:1;text-align:left"><b>Ayarlar</b><small style="display:block;font-weight:400;color:var(--txt2);font-size:.7rem">Bildirimler · Gizlilik ve güvenlik · Hesap</small></span><span style="color:var(--txt2)">›</span></button>
     <div class="app-install app-install-bar"><span data-ai="bar">📲 SohbetHane uygulamasını yükle</span><button type="button" onclick="installApp()"><span data-ai="go">İndir</span></button></div>
   </div>
   <!-- CHAT -->
@@ -3499,7 +3502,7 @@ async function getProfile(uid){
   return data;
 }
 async function getAllProfiles(){
-  const {data} = await sb.from('profiller').select('id,kullanici_adi,goruntu_adi,avatar_url,acik_anahtar,yonetici,son_gorulme,aktif_gizli');
+  const {data} = await sb.from('profiller').select('id,kullanici_adi,goruntu_adi,avatar_url,acik_anahtar,yonetici,son_gorulme,aktif_gizli,okundu_gizli');
   if(data) data.forEach(p=>S.profiles[p.id]=p);
   return data||[];
 }
@@ -3722,6 +3725,21 @@ async function doLogout(){
 // APP STARTUP
 // ============================================================
 // Yönetici araçları (Multimedya + yapay zekâ önerisi) — yalnızca yönetici hesabında yüklenir
+function _ayrLoad(sec,arg){
+  const go=()=>window.AYR&&window.AYR.open(sec,arg);
+  if(window.AYR){ go(); return; }
+  const sc=document.createElement('script'); sc.src='ayarlar.js?v=20261212j'; sc.onload=go; sc.onerror=()=>toast('Ayarlar yüklenemedi','error');
+  document.head.appendChild(sc);
+}
+// Gizlilik tercihleri (bu cihazda): okundu bilgisi, yazıyor göstergesi, arka planda ekranı gizle
+function _priv(k){ try{ const p=JSON.parse(localStorage.getItem('sh_priv')||'{}'); return k==='blur'?!!p.blur:p[k]!==false; }catch(e){ return k!=='blur'; } }
+(function(){
+  let ov=null;
+  const on=()=>{ if(!_priv('blur')||ov) return; ov=document.createElement('div'); ov.id='priv-blur'; ov.style.cssText='position:fixed;inset:0;z-index:2147482000;background:#0d0a12;display:flex;align-items:center;justify-content:center;font-size:3.2rem;color:#fff'; ov.textContent='🔒'; document.body.appendChild(ov); };
+  const off=()=>{ if(ov){ ov.remove(); ov=null; } };
+  document.addEventListener('visibilitychange',()=>{ document.hidden?on():off(); });
+  window.addEventListener('pagehide',on); window.addEventListener('pageshow',off);
+})();
 function _medyaLoad(tab){
   if(!S.profile||!S.profile.yonetici) return;
   const go=()=>window.MY&&(tab==='inline'?window.MY.inline():window.MY.open(tab));
@@ -4534,7 +4552,7 @@ async function openRoom(room){
   const _seenNow=new Date().toISOString();
   await sb.from('oda_uyeleri').update({son_gorulme:_seenNow}).eq('oda_id',room.id).eq('kullanici_id',S.user.id);
   // Broadcast seen event so the other user's ticks turn green immediately
-  if(_isDm(room)){
+  if(_isDm(room)&&_priv('okundu')){
     sb.channel('seen_bc_'+room.id).send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at:_seenNow}}).catch(()=>{});
   }
   // Load messages
@@ -4568,7 +4586,7 @@ async function loadMessages(roomId){
   let recipientLastSeen = null;
   if(_isDm(S.currentRoom) && S.currentRoom?._otherUserId){
     const {data:mem} = await sb.from('oda_uyeleri').select('son_gorulme').eq('oda_id',roomId).eq('kullanici_id',S.currentRoom._otherUserId).maybeSingle();
-    recipientLastSeen = mem?.son_gorulme ? new Date(mem.son_gorulme) : null;
+    recipientLastSeen = (mem?.son_gorulme&&!(S.profiles[S.currentRoom._otherUserId]||{}).okundu_gizli) ? new Date(mem.son_gorulme) : null;
   }
   // Decrypt all
   const decrypted=[];
@@ -5044,7 +5062,7 @@ const _DEV_ID=Math.random().toString(36).slice(2);
 function _bcMsg(roomId,msgId){ try{ const bc=S.bcChannels?.[roomId]; if(bc) bc.send({type:'broadcast',event:'msg',payload:{from:S.user.id,oda_id:roomId,msg_id:msgId,dev:_DEV_ID}}); }catch(_){} }
 let _typLast=0;
 async function sendTyping(){
-  if(!S.currentRoom) return;
+  if(!S.currentRoom||!_priv('yaziyor')) return;
   const now=Date.now(); if(now-_typLast<1500) return; _typLast=now;
   const ch=S.bcChannels?.[S.currentRoom.id]||((S.typCh&&S.typChRoom===S.currentRoom.id)?S.typCh:null); if(!ch) return;
   try{ ch.send({type:'broadcast',event:'typing',payload:{uid:S.user.id,name:S.profile.goruntu_adi||S.profile.kullanici_adi}}); }catch(e){}
@@ -5266,7 +5284,7 @@ function subscribeRooms(){
 function _markSeen(roomId,msgTime){
   if(document.hidden||S.currentRoom?.id!==roomId||!_isDm(S.currentRoom)) return;
   let at=new Date(); if(msgTime&&new Date(msgTime)>at) at=new Date(msgTime); at=at.toISOString();
-  try{ const ch=(S.seenCh&&S.seenChRoom===roomId)?S.seenCh:sb.channel('seen_bc_'+roomId); ch.send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at}}); }catch(_){}
+  try{ if(_priv('okundu')){ const ch=(S.seenCh&&S.seenChRoom===roomId)?S.seenCh:sb.channel('seen_bc_'+roomId); ch.send({type:'broadcast',event:'room_seen',payload:{uid:S.user.id,at}}); } }catch(_){}
   Promise.resolve(sb.from('oda_uyeleri').update({son_gorulme:at}).eq('oda_id',roomId).eq('kullanici_id',S.user.id)).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{
@@ -5349,6 +5367,7 @@ function subscribeMessages(roomId){
   if(_isDm(S.currentRoom) && S.currentRoom?._otherUserId){
     const otherUid=S.currentRoom._otherUserId;
     const applySeenAt=(seenAt)=>{
+      if((S.profiles[otherUid]||{}).okundu_gizli) return;
       let changed=false;
       S.messages.forEach(m=>{
         if(m.gonderen_id===S.user.id && !m._seen && m.olusturma_tarihi && new Date(m.olusturma_tarihi)<=seenAt){
@@ -5941,6 +5960,7 @@ function showRoomMenu(e,roomId,fromKasa=false){
     const is18=isRoom18Plus(roomId);
     items.push({label:is18?'✅ +18 Kaldır':'🔞 +18 İşaretle',fn:()=>toggleRoom18Plus(roomId)});
   }
+  if(_isDm(room)&&room._otherUserId){ const _su=room._otherUserId; let _vf=false; try{ _vf=!!localStorage.getItem('sh_ver_'+_su); }catch(e){} items.push({label:(_vf?'✓ ':'')+'🔐 Güvenlik numarasını doğrula',fn:()=>_ayrLoad('safety',_su)}); }
   if(S.profile&&S.profile.yonetici&&_isDm(room)&&room._otherUserId){
     const _u=room._otherUserId, _c=_gorAdmin[_u]||null;
     items.push({label:(_c==='aktif'?'✓ ':'')+'🟢 Ona aktif görün',fn:()=>adminSetGorunum(_u,'aktif')});

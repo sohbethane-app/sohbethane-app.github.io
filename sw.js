@@ -13,6 +13,7 @@ self.addEventListener('fetch',e=>{
 // Bildirime tıklayınca siteyi öne getir ve ilgili sohbeti aç
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
+  if(e.action==='kapat') return;
   const dd=e.notification.data||{}; const room=dd.room, notif=dd.notif;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
     const c=cs[0];
@@ -39,6 +40,9 @@ self.addEventListener('push',e=>{
     const cs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(cs.some(c=>c.visibilityState==='visible'&&c.focused)) return;   // site açık ve önde: sayfa kendi bildirimini gösteriyor
     await _bgBadge(1,null);
-    await self.registration.showNotification(d.title||'SohbetHane',{body:d.body||'Yeni mesaj',tag:d.tag||'sh',renotify:true,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{room:d.room,notif:d.notif}});
+    const o={body:d.body||'Yeni mesaj',tag:d.tag||'sh',renotify:!d.silent,silent:!!d.silent,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',timestamp:d.ts||Date.now(),data:{room:d.room,notif:d.notif,kat:d.kat},actions:[{action:'ac',title:'Aç'},{action:'kapat',title:'Kapat'}]};
+    if(!d.silent&&d.vibrate&&d.vibrate.length) o.vibrate=d.vibrate;
+    try{ await self.registration.showNotification(d.title||'SohbetHane',o); }
+    catch(_){ delete o.actions; await self.registration.showNotification(d.title||'SohbetHane',o); }
   })());
 });
