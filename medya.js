@@ -600,7 +600,7 @@ async function renderLib(){
 async function drawGrid(){
   let items=ST.items;
   if(S.currentRoom&&!ST.showSent) items=items.filter(i=>!ST.sent.has(i.id));
-  if(ST.ltype&&!ST.q){ const K=['resim','gif','video','emoji','soz']; items=items.filter(x=>ST.ltype==='_d'?K.indexOf(x.tur)<0:x.tur===ST.ltype); }
+  if(ST.ltype&&!ST.q){ const K=['resim','gif','video','emoji','soz','baglanti']; items=items.filter(x=>ST.ltype==='_d'?K.indexOf(x.tur)<0:x.tur===ST.ltype); }
   const g=$('my-grid'); if(!g) return;
   if(!items.length){ g.innerHTML='<div class="my-muted">Bu görünümde öğe yok.</div>'; return; }
   await signUrls(items);
@@ -619,6 +619,7 @@ async function drawGrid(){
  const zb=`<button type="button" class="my-zoom" title="Büyüt" onclick="event.stopPropagation();MY.lzoom('${it.id}')">⤢</button>`;
     if(it.tur==='video') prev=`<div class="my-prev"><video data-lib="1" src="${esc(u)}" controls loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#000"></video></div>`;
     else if(it.tur==='gif'||it.tur==='resim') prev=`<div class="my-prev" onclick="MY.lzoom('${it.id}')"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
+    else if(it.tur==='baglanti') prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="window.open('${esc(it.metin||'')}','_blank','noopener,noreferrer')">${it.aciklama?`<img data-turl="${esc(it.aciklama)}" data-tfb="" alt="">`:'<div class="txt" style="padding:.5rem">🔗</div>'}<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:2rem;text-shadow:0 2px 8px #000">▶</span></div>`;
     else prev=`<div class="my-prev txt">${esc(it.metin||'')}</div>`;
     const sent=ST.sent.has(it.id)?'<span class="my-badge">✓ gönderildi</span>':'';
     return `<div class="my-card ${ST.lsel.has(it.id)?'sel':''}" draggable="true" ondragstart="MY.dragItems(event,'${it.id}')" ondragend="MY.dragEnd()" title="Sürükleyip soldaki klasöre bırakabilirsin"><label class="my-chk" onclick="event.stopPropagation()"><input type="checkbox" ${ST.lsel.has(it.id)?'checked':''} onchange="MY.lToggle('${it.id}')"></label>${it.tur==='resim'||it.tur==='gif'||it.tur==='video'?zb:''}${sent}${prev}
@@ -630,7 +631,7 @@ async function drawGrid(){
         <button class="btn btn-danger btn-sm" onclick="MY.del('${it.id}')">🗑</button>
       </div></div>`;
   };
-  const TG=[['resim','🖼 Resimler'],['gif','🎞 GIF\'ler'],['video','🎬 Videolar'],['emoji','😀 Emojiler'],['soz','💬 Sözler']];
+  const TG=[['resim','🖼 Resimler'],['gif','🎞 GIF\'ler'],['video','🎬 Videolar'],['emoji','😀 Emojiler'],['soz','💬 Sözler'],['baglanti','🔗 Video bağlantıları']];
   const known=TG.map(x=>x[0]); const col=(()=>{ try{ return JSON.parse(localStorage.getItem('my_tcol')||'{}'); }catch(e){ return {}; } })();
   let secs=''; const used=new Set();
   TG.concat([['_diger','📎 Diğer']]).forEach(([t,l])=>{
@@ -639,6 +640,7 @@ async function drawGrid(){
     secs+=`<div class="my-tgrp"><span onclick="MY.tTog('${t}')" style="cursor:pointer">${closed?'▸':'▾'} ${l} <span class="my-muted">(${its.length})</span></span><button class="btn btn-secondary btn-sm" onclick="MY.lSelType('${t}')">☑ Bu türü seç</button></div>`+(closed?'':'<div class="my-grid">'+its.map(card).join('')+'</div>');
   });
   g.innerHTML=bar+(items.some(i=>i.tur==='video')?vfBar():'')+secs;
+  try{ hydrateThumbs(g); }catch(e){}
   g.querySelectorAll('video[data-lib]').forEach(trackDur); applyVF();
 }
 MY.lzoom=function(id){
@@ -759,7 +761,7 @@ MY.send=async function(id,silent){
   const it=ST.items.find(x=>x.id===id)||ST.sugItems?.find(x=>x.id===id); if(!it) return;
   if(!S.currentRoom){ toast('Önce soldan bir sohbet aç, sonra Multimedya\'yı aç','error'); return; }
   const cap=($('my-caption')?.value||'').trim();
-  try{ await sendOne(it,cap); toast('Gönderildi ✓','success'); if($('my-caption')) $('my-caption').value=''; if(ST.tab==='lib') drawGrid(); }
+  try{ if(it.tur==='baglanti'){ await sendTextMessage((cap?cap+'\n\n':'')+(it.metin||''),S.currentRoom); } else await sendOne(it,cap); toast('Gönderildi ✓','success'); if($('my-caption')) $('my-caption').value=''; if(ST.tab==='lib') drawGrid(); }
   catch(e){ toast('Gönderilemedi: '+(e.message||e),'error'); }
 };
 MY.post=async function(id){
@@ -1102,8 +1104,8 @@ window.addEventListener('message',async ev=>{
     const have=new Set(ST.res.map(x=>x.url)); const old=ST.res.length; const added=[];
     for(const it of d.items.slice(0,600)){
       const u=String(it&&it.u||''); if(!/^https:\/\/[^\s]+$/i.test(u)||have.has(u)) continue; have.add(u);
-      const gif=/\.gif(\?|#|$)/i.test(u); const th=/^https:\/\//i.test(String(it.th||''))?String(it.th):u;
-      const r={id:'yw'+Date.now()+'_'+added.length,tur:gif?'gif':'resim',thumb:th,thumbFb:th!==u?u:'',url:u,mime:gif?'image/gif':'image/jpeg',ad:String(it.t||ST.lastQuery||($('my-tq')&&$('my-tq').value)||'görsel').slice(0,80),kaynak:'tarayıcı penceresi',src:'yw',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''};
+      const gif=/\.gif(\?|#|$)/i.test(u); const kind=it.k==='video'||it.k==='link'?it.k:''; const th=/^https:\/\//i.test(String(it.th||''))?String(it.th):u;
+      const r=kind?{id:'yw'+Date.now()+'_'+added.length,tur:'video',link:kind==='link',thumb:/^https:\/\//i.test(String(it.th||''))?String(it.th):'',thumbFb:'',url:u,mime:kind==='link'?'text/uri-list':(/\.webm(\?|$)/i.test(u)?'video/webm':'video/mp4'),ad:String(it.t||'video').slice(0,80),kaynak:'tarayıcı eklentisi',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''}:{id:'yw'+Date.now()+'_'+added.length,tur:gif?'gif':'resim',thumb:th,thumbFb:th!==u?u:'',url:u,mime:gif?'image/gif':'image/jpeg',ad:String(it.t||ST.lastQuery||($('my-tq')&&$('my-tq').value)||'görsel').slice(0,80),kaynak:'tarayıcı penceresi',src:'yw',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''};
       ST.res.push(r); added.push(r);
     }
     if(!added.length){ toast('Yeni resim yok (hepsi zaten listede)','info'); return; }
@@ -2005,7 +2007,6 @@ MY.saveSel=async function(fidArg,idxArg){
   const fid0=fidArg||ST.tf||$('my-tf')?.value||'__auto__'; const fid=fid0; if(!fid){ toast('Klasör seç','error'); return; }
   const idxs=idxArg||[...ST.sel];
   let picks=idxs.map(i=>ST.res[i]).filter(x=>x&&!x._dead);
-  { const nl=picks.filter(x=>x.link).length; if(nl){ picks=picks.filter(x=>!x.link); toast(nl+' bağlantı video kütüphaneye dosya olarak kaydedilemez (yalnızca sohbete bağlantı olarak gönderilir)','info'); } }
   if(!picks.length){ toast('Önce sonuçlardan seç','error'); return; }
   const q=ST.lastQuery||'';
   const _auto=(fid==='__auto__');
@@ -2016,7 +2017,10 @@ MY.saveSel=async function(fidArg,idxArg){
     while(idx<picks.length){
       const r=picks[idx++]; const fid=_auto?r._tf:fid0;
       try{
-        if(r.tur==='emoji'||r.tur==='soz'){
+        if(r.link){
+          const {error}=await sb.from('medya_ogeler').insert({klasor_id:fid,tur:'baglanti',metin:r.url,etiket:String(r.ad||q||'video bağlantısı').slice(0,200),aciklama:r.thumb||null,kaynak:r.kaynak||'bağlantı',mime:'text/uri-list'});
+          if(error) throw error;
+        } else if(r.tur==='emoji'||r.tur==='soz'){
           const {error}=await sb.from('medya_ogeler').insert({klasor_id:fid,tur:r.tur,metin:r.metin,etiket:(q+' '+(r.ad||'')).trim(),kaynak:r.kaynak||'yerel'});
           if(error) throw error;
         } else {

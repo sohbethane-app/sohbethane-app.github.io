@@ -1,8 +1,8 @@
 {
  "resim-toplayici": {
   "ad": "SohbetHane Resim Toplayıcı",
-  "aciklama": "Yandex, Google, Bing ve Pinterest görsel aramalarında resim seçip SohbetHane Tarama bölümüne gönderir.",
-  "surum": "1.2.1",
+  "aciklama": "Yandex, Google, Bing ve Pinterest görsel aramalarında resim seçer; araç çubuğu düğmesiyle izlediğin sayfadaki videoyu Multimedya'ya gönderir.",
+  "surum": "1.3.0",
   "zip": "resim-toplayici.zip"
  },
  "sekme-gizle": {

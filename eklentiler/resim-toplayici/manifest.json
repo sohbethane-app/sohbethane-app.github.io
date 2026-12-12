@@ -1,28 +1,47 @@
 {
   "manifest_version": 3,
   "name": "SohbetHane Resim Toplayıcı",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Yandex, Google, Bing ve Pinterest görsel sonuçlarında resim seçip SohbetHane Tarama bölümüne gönderir.",
-  "permissions": ["tabs"],
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "scripting"
+  ],
   "host_permissions": [
     "https://sohbethane-app.github.io/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://sohbethane-app.github.io/*"],
-      "js": ["site.js"],
+      "matches": [
+        "https://sohbethane-app.github.io/*"
+      ],
+      "js": [
+        "site.js"
+      ],
       "run_at": "document_start"
     },
     {
       "matches": [
-        "https://yandex.com.tr/*", "https://yandex.com/*", "https://yandex.ru/*",
-        "https://www.google.com/*", "https://www.google.com.tr/*",
+        "https://yandex.com.tr/*",
+        "https://yandex.com/*",
+        "https://yandex.ru/*",
+        "https://www.google.com/*",
+        "https://www.google.com.tr/*",
         "https://www.bing.com/*",
-        "https://www.pinterest.com/*", "https://tr.pinterest.com/*"
+        "https://www.pinterest.com/*",
+        "https://tr.pinterest.com/*"
       ],
-      "js": ["secici.js"],
+      "js": [
+        "secici.js"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "action": {
+    "default_title": "Bu sayfadaki videoyu SohbetHane'e gönder"
+  }
 }
