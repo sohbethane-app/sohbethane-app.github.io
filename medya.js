@@ -1103,7 +1103,7 @@ window.addEventListener('message',async ev=>{
     for(const it of d.items.slice(0,600)){
       const u=String(it&&it.u||''); if(!/^https:\/\/[^\s]+$/i.test(u)||have.has(u)) continue; have.add(u);
       const gif=/\.gif(\?|#|$)/i.test(u); const th=/^https:\/\//i.test(String(it.th||''))?String(it.th):u;
-      const r={id:'yw'+Date.now()+'_'+added.length,tur:gif?'gif':'resim',thumb:th,thumbFb:th!==u?u:'',url:u,mime:gif?'image/gif':'image/jpeg',ad:String(it.t||ST.lastQuery||'Yandex').slice(0,80),kaynak:'tarayıcı penceresi',src:'yw',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''};
+      const r={id:'yw'+Date.now()+'_'+added.length,tur:gif?'gif':'resim',thumb:th,thumbFb:th!==u?u:'',url:u,mime:gif?'image/gif':'image/jpeg',ad:String(it.t||ST.lastQuery||($('my-tq')&&$('my-tq').value)||'görsel').slice(0,80),kaynak:'tarayıcı penceresi',src:'yw',pageUrl:/^https?:/i.test(String(it.pg||''))?String(it.pg):'',dom:(u.match(/^https:\/\/([^/]+)/)||[])[1]||''};
       ST.res.push(r); added.push(r);
     }
     if(!added.length){ toast('Yeni resim yok (hepsi zaten listede)','info'); return; }
@@ -1156,8 +1156,9 @@ function _scoreF(f,toks,qm){ const n=TURKEY(f.ad); const words=n.split(/[^a-z0-9
   toks.forEach(t=>{ if(qm[t]===f.id) sc+=2; words.forEach(w=>{ if(w===t) sc+=5; else if(w.length>=4&&t.length>=4&&w.slice(0,4)===t.slice(0,4)) sc+=3; else if((t.length>=4&&w.includes(t))||(w.length>=4&&t.includes(w))) sc+=2; }); }); return sc; }
 const _FSTOP=new Set(['resim','resimleri','resimler','foto','fotograf','fotografi','fotograflari','gorsel','gorseller','gorselleri','hd','gif','gifler','guzel','ile','icin','bir','the','and','for','wallpaper','wallpapers','image','images','photo','photos','picture','pictures','aesthetic','photography','arka','plan','duvar','kagidi','4k','jpg','jpeg','png','www','com','http','https','video','medya','dosya','kaynak','pinterest','yandex','bing','google']);
 const _ft=s=>TURKEY(String(s||'')).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!_FSTOP.has(w)&&!/^\d+$/.test(w));
-function _fsame(a,b){ if(a===b) return true; const [x,y]=a.length<=b.length?[a,b]:[b,a]; if(x.length<3||!y.startsWith(x)) return false; return x.length>=5||y.length-x.length<=3; }
+function _fsame(a,b){ if(a===b) return true; const [x,y]=a.length<=b.length?[a,b]:[b,a]; if(x.length>=5&&y.includes(x)) return true; if(x.length<3||!y.startsWith(x)) return false; return x.length>=5||y.length-x.length<=3; }
 const _fhas=(arr,w)=>arr.some(t=>_fsame(t,w));
+const _fti=s=>{ const r=TURKEY(String(s||'')).split(/[^a-z0-9]+/).filter(Boolean); const out=new Set(_ft(s)); for(let i=0;i<r.length-1;i++){ const j=r[i]+r[i+1]; if(j.length>=5&&!_FSTOP.has(r[i])&&!_FSTOP.has(r[i+1])) out.add(j); } return [...out]; };
 function _fprof(f){
   if(f._pk===f.ad+'|'+f.ing+'|'+f.anahtar) return f._prof;
   const nm=[...new Set(_ft(f.ad))], en=[...new Set(_ft(f.ing))].filter(w=>!nm.includes(w));
@@ -1188,11 +1189,11 @@ MY.fixScan=async function(){
 MY.fixMode=function(m){ ST._fixMode=m; MY.fixRender(); };
 MY.fixRender=function(){
   const box=document.querySelector('#my-fix>div'); if(!box) return; const all=ST._fixAll||[]; const qm=_qmapGet(); const mode=ST._fixMode||'hepsi';
-  const moves=[], unk=[]; let ok=0;
+  const moves=[], unk=[], none=[]; let ok=0;
   all.forEach(it=>{
     const raw=TURKEY([it.etiket,it.aciklama,it.metin,it.kaynak&&!/^https?:\/\/[^ ]+$/.test(it.kaynak)?it.kaynak:''].join(' ')); const hay=[it.etiket,it.aciklama,it.metin,it.kaynak].join(' ');
-    const toks=_ft(hay); const own=ST.folders.find(f=>f.id===it.klasor_id);
-    if(!toks.length){ unk.push({it,why:'etiketi yok'}); return; }
+    const toks=_fti(hay); const own=ST.folders.find(f=>f.id===it.klasor_id);
+    if(!toks.length){ none.push(it); return; }
     const os=own?_fscore(own,toks,raw,qm).sc:0; let best=null,bs=0,bw=[],second=0;
     ST.folders.forEach(f=>{ if(f.id===it.klasor_id) return; const r=_fscore(f,toks,raw,qm); if(r.sc>bs){ second=bs; bs=r.sc; best=f; bw=r.why; } else if(r.sc>second) second=r.sc; });
     const need=mode==='kesin'?{min:6,gain:4,gap:3}:{min:3,gain:1,gap:0};
@@ -1203,12 +1204,15 @@ MY.fixRender=function(){
   const cnt={}; unk.forEach(u=>{ const t=_ft(u.it.etiket||u.it.aciklama||''); u._w=t.slice(0,2).join(' '); if(u._w) cnt[u._w]=(cnt[u._w]||0)+1; });
   unk.forEach(u=>{ u._new=u._w&&cnt[u._w]>=2?u._w:''; });
   const newG={}; unk.forEach(u=>{ if(u._new){ (newG[u._new]=newG[u._new]||[]).push(u); } });
-  ST._fix=moves; ST._fixNew=newG;
+  ST._fix=moves; ST._fixNew=newG; ST._fixNone=none;
   const g={}; moves.forEach((m,i)=>{ (g[m.toAd]=g[m.toAd]||[]).push(i); });
   const seg=`<div class="oto-seg" style="margin:.4rem 0"><button class="${mode==='hepsi'?'on':''}" onclick="MY.fixMode('hepsi')">Hepsini yerleştir</button><button class="${mode==='kesin'?'on':''}" onclick="MY.fixMode('kesin')">Yalnız kesin olanlar</button></div>`;
-  let h='<b>🧭 Yerleştirme önerisi</b><div class="my-muted" style="font-size:.8rem">'+all.length+' öğe tarandı · <b>'+moves.length+'</b> taşınacak · '+ok+' zaten doğru yerde · '+unk.length+' eşleşmedi</div>'+seg;
+  let h='<b>🧭 Yerleştirme önerisi</b><div class="my-muted" style="font-size:.8rem">'+all.length+' öğe tarandı · <b>'+moves.length+'</b> taşınacak · '+ok+' zaten doğru yerde · '+(unk.length+none.length)+' eşleşmedi</div>'+seg;
   h+=Object.keys(g).sort((a,b)=>a.localeCompare(b,'tr')).map(k=>'<div style="margin-top:.6rem"><b>→ 📁 '+esc(k)+'</b> <span class="my-muted">('+g[k].length+')</span>'+g[k].map(i=>{ const m=moves[i]; return '<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" checked data-fx="'+i+'"><span>'+esc(m.tur)+' · '+esc(m.et.slice(0,60))+' <span class="my-muted">(şu an: '+esc(m.fromAd)+' · eşleşen: '+esc(m.why)+')</span></span></label>'; }).join('')+'</div>').join('');
   const ng=Object.keys(newG); if(ng.length){ h+='<div style="margin-top:.9rem"><b>🆕 Klasörü olmayan gruplar</b> <span class="my-muted">işaretlersen bu adla yeni klasör açılır</span>'+ng.map((k,j)=>'<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" data-fn="'+j+'"><span>📁 '+esc(k)+' <span class="my-muted">('+newG[k].length+' öğe)</span></span></label>').join('')+'</div>'; }
+  if(none.length){ const byF={}; none.forEach(it=>{ const n=(ST.folders.find(f=>f.id===it.klasor_id)||{}).ad||'?'; byF[n]=(byF[n]||0)+1; });
+    h+='<div style="margin-top:.9rem;border:1px dashed #30363d;border-radius:10px;padding:.6rem"><b>🏷 Etiketi olmayan '+none.length+' öğe</b> <span class="my-muted" style="font-size:.78rem">('+Object.entries(byF).map(([k,v])=>esc(k)+': '+v).join(', ')+')</span><div class="my-muted" style="font-size:.78rem;margin:.2rem 0">Bunların başlığı yok (yalnızca "Yandex" gibi site adı), içeriği adlarından anlaşılamıyor. İstersen hepsini tek bir klasöre taşıyabilirsin.</div>'
+     +'<label style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap"><input type="checkbox" id="fx-none"> Şu klasöre taşı: <select id="fx-none-to" class="input">'+ST.folders.map(f=>'<option value="'+f.id+'">'+esc(f.ad)+'</option>').join('')+'</select></label></div>'; }
   const rest=unk.filter(u=>!u._new).length; if(rest) h+='<div class="my-muted" style="margin-top:.7rem;font-size:.78rem">'+rest+' öğenin etiketi yok ya da hiçbir klasörle ilgisi kurulamadı; yerinde bırakıldı. Etiket ya da klasör kelimesi ekleyince bir sonraki taramada yerleşir.</div>';
   h+='<div style="position:sticky;bottom:0;background:var(--bg2,#0d1117);padding-top:.6rem;display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn btn-primary btn-sm" '+((moves.length||ng.length)?'':'disabled')+' onclick="MY.fixApply()">✓ Seçilenleri taşı</button><button class="btn btn-secondary btn-sm" onclick="document.querySelectorAll(\'#my-fix input[data-fx]\').forEach(x=>x.checked=!x.checked)">Seçimi tersle</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'my-fix\').remove()">Vazgeç</button></div>';
   box.innerHTML=h;
@@ -1216,6 +1220,7 @@ MY.fixRender=function(){
 MY.fixApply=async function(){
   const sel=[...document.querySelectorAll('#my-fix input[data-fx]:checked')].map(x=>ST._fix[+x.dataset.fx]); const by={}; sel.forEach(m=>(by[m.to]=by[m.to]||[]).push(m.id));
   const newKeys=Object.keys(ST._fixNew||{}); const newSel=[...document.querySelectorAll('#my-fix input[data-fn]:checked')].map(x=>newKeys[+x.dataset.fn]);
+  const nz=document.getElementById('fx-none'); if(nz&&nz.checked){ const to=document.getElementById('fx-none-to').value; (by[to]=by[to]||[]).push(...(ST._fixNone||[]).map(x=>x.id)); }
   try{
     for(const k of newSel){ const f=await _boardFolder(k); (by[f.id]=by[f.id]||[]).push(...ST._fixNew[k].map(u=>u.it.id)); }
     let n=0; for(const fid of Object.keys(by)){ for(let i=0;i<by[fid].length;i+=100){ const {error}=await sb.from('medya_ogeler').update({klasor_id:fid}).in('id',by[fid].slice(i,i+100)); if(error) throw error; } n+=by[fid].length; }
@@ -1227,12 +1232,14 @@ function pinFolderFor(text){
   const g=autoGrup(text); if(g!==GRUP_DIGER){ const fs=ST.folders.filter(f=>grupOf(f)===g); if(fs.length) return fs[0]; }
   return null;
 }
+const _ENGN=/^(yandex|bing|google|pinterest|duckduckgo|görsel|gorsel|tarayıcı penceresi|site|resim|gif|video)(\.[a-z.]+)?$/i;
 async function autoFolderFor(r,q){
+  if(r.ad&&_ENGN.test(String(r.ad).trim())) r={...r,ad:''};
   let f=pinFolderFor(((r._pinText||'')+' '+(r.ad||'')).trim()); if(f) return f;
   q=String(q||'').trim(); const isUrl=/^https?:|^www\.|\//i.test(q);
   if(q&&!isUrl){ f=pinFolderFor(q); if(f) return f; }
   let name=(q&&!isUrl)?q.split(/\s+/).slice(0,3).join(' '):String(r._pinText||r.ad||'').replace(/[^\p{L}\p{N} ]+/gu,' ').trim().split(/\s+/).filter(w=>w.length>=3).slice(0,2).join(' ');
-  if(!name) name='Diğer';
+  if(!name||_ENGN.test(name)) name='Diğer';
   return await _boardFolder(name);
 }
 async function _resolveAuto(picks,q){ for(const r of picks){ if(!r._tf){ try{ const f=await autoFolderFor(r,q); r._tf=f&&f.id; }catch(e){ console.warn('otomatik klasör',e); } } } }
