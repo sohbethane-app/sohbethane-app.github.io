@@ -971,7 +971,7 @@ function renderTopla(){
     </section>
 
     <section class="tz-card tz-win">
-      <div class="tz-ch"><b>🪟 Tarayıcı penceresi</b><span class="my-muted">Doğrulama (robot onayı) çıkan siteleri kendi pencerende aç, resimleri seç, buraya otomatik gelsin</span></div>
+      <div class="tz-ch"><b>🪟 Tarayıcı penceresi <span id="my-ext" class="my-muted" style="font-weight:400;font-size:.8rem">${(ST.ext||document.documentElement.dataset.shExt)?'✅ Eklenti yüklü':'· Eklenti yok (yer imi yöntemi geçerli)'}</span></b><span class="my-muted">Doğrulama (robot onayı) çıkan siteleri kendi pencerende aç, resimleri seç, buraya otomatik gelsin</span></div>
       <div class="tz-wrow">
         <select id="my-yw-eng" onchange="ST.yw.eng=this.value">${[['yandex','Yandex Görsel'],['google','Google Görsel'],['bing','Bing Görsel'],['pinterest','Pinterest'],['ddg','DuckDuckGo']].map(([v,l])=>`<option value="${v}" ${yw.eng===v?'selected':''}>${l}</option>`).join('')}</select>
         <button class="tz-btn pri" onclick="MY.openWin()">🌐 Pencerede aç</button>
@@ -1062,8 +1062,8 @@ MY.openWin=function(){
 };
 window.addEventListener('message',async ev=>{
   try{
-    const d=ev.data; if(!d||d.sh!=='imgs'||!Array.isArray(d.items)) return;
-    if(!(ST._ywWin&&ev.source===ST._ywWin)&&!/^https:\/\/([a-z0-9-]+\.)*(yandex\.[a-z.]+|google\.[a-z.]+|bing\.com|pinterest\.[a-z.]+|duckduckgo\.com|yahoo\.com)$/i.test(ev.origin)) return;
+    const d=ev.data; if(d&&d.sh==='ext-ready'&&ev.source===window){ ST.ext=true; const x=$('my-ext'); if(x) x.innerHTML='✅ Eklenti yüklü'; return; } if(!d||d.sh!=='imgs'||!Array.isArray(d.items)) return;
+    if(d.via==='ext'&&ev.source===window&&ev.origin===location.origin){} else if(!(ST._ywWin&&ev.source===ST._ywWin)&&!/^https:\/\/([a-z0-9-]+\.)*(yandex\.[a-z.]+|google\.[a-z.]+|bing\.com|pinterest\.[a-z.]+|duckduckgo\.com|yahoo\.com)$/i.test(ev.origin)) return;
     if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
     const have=new Set(ST.res.map(x=>x.url)); const old=ST.res.length; const added=[];
     for(const it of d.items.slice(0,600)){
