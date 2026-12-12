@@ -1,16 +1,4 @@
-<!doctype html>
-<html lang="tr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https:;">
-<title>net</title></head><body>
-<script>
-// Yalnızca yönetici Multimedya aracı için: dış servislere istek yapar, sonucu üst sayfaya düz veri olarak verir.
-window.netFetch=async function(url,opts,kind){
-  try{
-    if(!/^https:\/\//i.test(url)) return {ok:false,status:0,error:'yalnızca https'};
-    const r=await fetch(url,Object.assign({},opts||{}));
-    if(kind==='buf'){ const b=await r.arrayBuffer(); return {ok:r.ok,status:r.status,type:r.headers.get('content-type')||'',buf:b}; }
-    const t=await r.text(); let d=null; try{ d=JSON.parse(t); }catch(e){}
-    return {ok:r.ok,status:r.status,data:d,text:d?null:t.slice(0,300)};
-  }catch(e){ return {ok:false,status:0,error:String(e&&e.message||e)}; }
-};
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>404 Not Found</title>
+<style>html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;background:#fff;color:#222;font:16px/1.5 system-ui,Arial,sans-serif}main{text-align:center;padding:1rem}h1{font-size:2.2rem;margin:0 0 .4rem;font-weight:600}p{margin:.2rem 0;color:#555}</style></head>
+<body><main><h1>404</h1><p>The requested page could not be found.</p></main></body></html>

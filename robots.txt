@@ -1,4 +1,2 @@
 User-agent: *
-Allow: /
-Disallow: /admin.html
-Sitemap: https://sohbethane-app.github.io/sitemap.xml
+Disallow: /
