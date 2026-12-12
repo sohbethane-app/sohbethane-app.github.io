@@ -195,6 +195,8 @@ body.my-dragging .my-grp{outline:1px dashed rgba(255,255,255,.25)}
 .oto-badges{display:inline-flex;gap:.3rem}.oto-badges span{font-size:.72rem;border:1px solid var(--brd,#30363d);border-radius:999px;padding:0 .5rem;opacity:.85}.oto-badges .hot{background:rgba(219,39,119,.25);border-color:#db2777;opacity:1}
 .oto-oa:empty{display:none}.oto-oa{border:1px dashed var(--brd,#30363d);border-radius:12px;padding:.5rem}
 .oto-revbar{position:sticky;top:0;z-index:5;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--bg2,#161b22);padding:.35rem 0;margin-bottom:.4rem}
+.oto-tb{position:absolute;right:3px;top:3px;display:flex;gap:3px}.oto-tb button{width:26px;height:26px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}.oto-tb button:first-child:hover{background:#16a34a}.oto-tb button:last-child:hover{background:#dc2626}
+.oto-cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000c);color:#fff;font-size:10px;line-height:1.2;padding:12px 4px 3px;max-height:3.4em;overflow:hidden}
 .my-yx .flt select{background:var(--bg,#0d1117);color:inherit;border:1px solid var(--brd,#30363d);border-radius:999px;padding:.25rem .6rem;font:inherit}
 .my-simblock{grid-column:1/-1;border:1px dashed #58a6ff;border-radius:10px;padding:.5rem;background:rgba(88,166,255,.06)}
 .my-lb{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:.6rem;padding:2.5rem .5rem .5rem}
@@ -2375,10 +2377,29 @@ MY.otoAday=async function(fid){
     <button class="btn btn-primary btn-sm" onclick="MY.adOk()">✓ Seçilenleri kaydet</button>
     <button class="btn btn-secondary btn-sm" onclick="MY.adNo()">✕ Seçilenleri reddet</button>
     <button class="btn btn-danger btn-sm" onclick="MY.adDelAll('${fid}')">🗑 Hepsini sil</button>
+    <input class="input" id="ad-excl" placeholder="alakasız kelime (ör. araba)" style="width:170px" onkeydown="if(event.key==='Enter')MY.adExcl()"><button class="btn btn-secondary btn-sm" onclick="MY.adExcl()" title="Başlığında bu kelime geçen adayları siler ve klasörün hariç listesine ekler">⛔ Bu kelimeyi ele</button>
     <button class="btn btn-secondary btn-sm" onclick="document.getElementById('oa-${fid}').innerHTML=''">Kapat</button></div>
-    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img data-turl="${esc(a.thumb||a.url)}" data-tfb="${esc(a.url||'')}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span></div>`).join('')}</div>`;
+    <div id="ad-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px">${ST.ad.map((a,i)=>(i===0||ST.ad[i-1].tur!==a.tur?`<div style="grid-column:1/-1;font-weight:700;margin-top:.4rem">${({resim:'🖼 Resimler',gif:'🎞 GIF\'ler',video:'🎬 Videolar'})[a.tur]||'📎 Diğer'} <span class="my-muted">(${ST.ad.filter(z=>z.tur===a.tur).length})</span></div>`:'')+`<div id="ad${i}" onclick="MY.adTog(${i})" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:1"><img data-turl="${esc(a.thumb||a.url)}" data-tfb="${esc(a.url||'')}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"><span style="position:absolute;left:3px;top:3px;background:#000a;color:#fff;font-size:10px;padding:0 4px;border-radius:4px">${esc(a.tur)}</span><span class="oto-tb"><button type="button" title="Bunu klasöre ekle" onclick="event.stopPropagation();MY.adOne(${i},'ok')">✓</button><button type="button" title="Bunu reddet (sil)" onclick="event.stopPropagation();MY.adOne(${i},'no')">✕</button></span><span class="oto-cap" title="${esc(a.baslik||'')}">${esc((a.baslik||'').slice(0,60))}</span></div>`).join('')}</div>`;
   { const g=$('ad-grid'); if(g) g.querySelectorAll('img[data-turl]').forEach(im=>{ im.dataset.q='1'; _thQ.push(im); }); _thPump(); }
   try{ box.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){}
+};
+MY.adOne=async function(i,k){
+  const a=ST.ad[i]; const t=$('ad'+i); if(!a||!t||t.dataset.busy) return; t.dataset.busy='1'; t.style.opacity='.4';
+  try{
+    if(k==='ok'){
+      const {blob:b,type:bt}=await NB(a.url); const m=(bt&&bt!=='application/octet-stream')?bt:(a.tur==='gif'?'image/gif':'image/jpeg');
+      if(!/^(image|video)\//.test(m)) throw new Error('dosya değil');
+      await putFile(a.klasor_id,b,m,{tur:m.startsWith('video/')?'video':(m==='image/gif'?'gif':'resim'),etiket:(a.baslik||'').slice(0,200),kaynak:a.url});
+    }
+    await sb.from('medya_aday').delete().eq('id',a.id); t.remove(); ST.adSel.delete(i); toast(k==='ok'?'Eklendi ✓':'Reddedildi','success');
+  }catch(e){ t.style.opacity=''; delete t.dataset.busy; toast(k==='ok'?'İndirilemedi, bu resim eklenemedi':'Silinemedi','error'); }
+};
+MY.adExcl=async function(){
+  const inp=$('ad-excl'); const w=(inp&&inp.value||'').trim(); const fid=ST.adF; if(!w||!fid) return; const key=TURKEY(w);
+  const f=ST.folders.find(x=>x.id===fid); const cur=_csv(f&&f.haric); if(f&&!cur.some(x=>TURKEY(x)===key)){ cur.push(w); await MY.otoSet(fid,{haric:cur.join(', ')}); }
+  const ids=[],idx=[]; ST.ad.forEach((a,i)=>{ if(TURKEY((a.baslik||'')+' '+(a.url||'')).includes(key)&&$('ad'+i)){ ids.push(a.id); idx.push(i); } });
+  if(ids.length){ await sb.from('medya_aday').delete().in('id',ids); idx.forEach(i=>{ const t=$('ad'+i); if(t) t.remove(); ST.adSel.delete(i); }); }
+  if(inp) inp.value=''; toast('«'+w+'» elendi: '+ids.length+' aday silindi, gelecek taramalarda da hariç tutulacak','success');
 };
 MY.adTog=function(i){ if(ST.adSel.has(i)) ST.adSel.delete(i); else ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor=ST.adSel.has(i)?'var(--acc,#e11d48)':'transparent'; };
 MY.adAll=function(){ ST.ad.forEach((_,i)=>{ ST.adSel.add(i); const e=$('ad'+i); if(e) e.style.borderColor='var(--acc,#e11d48)'; }); };
