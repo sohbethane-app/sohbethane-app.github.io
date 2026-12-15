@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Sekme Adı Gizle",
+  "version": "1.0",
+  "description": "Tüm sekmelerin başlığını sabit bir ada çevirir; görev çubuğunda site adı görünmez.",
+  "permissions": ["storage"],
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["content.js"],
+    "run_at": "document_start",
+    "all_frames": false
+  }],
+  "action": { "default_popup": "popup.html", "default_title": "Sekme Adı Gizle" }
+}
