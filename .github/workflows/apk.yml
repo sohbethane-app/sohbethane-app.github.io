@@ -1,0 +1,31 @@
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android-twa/**', '.github/workflows/apk.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Anahtar dosyasi
+        env: { KS_B64: '${{ secrets.KS_B64 }}' }
+        run: echo "$KS_B64" | base64 -d > android-twa/app/release.jks
+      - name: APK derle
+        working-directory: android-twa
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Yayinla
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android-twa/app/build/outputs/apk/release/app-release.apk SohbetHane.apk
+          gh release delete apk-son -y --cleanup-tag || true
+          gh release create apk-son SohbetHane.apk --title "SohbetHane Android uygulamasi" --notes "Indir ve yukle: SohbetHane.apk" --latest=false
