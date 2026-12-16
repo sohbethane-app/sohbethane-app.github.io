@@ -1,1 +1,1 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.sohbethane.twa","sha256_cert_fingerprints":["9D:FA:E4:25:A3:B0:A5:7C:0B:FA:DC:50:4D:A3:0C:43:80:1B:DF:18:3C:54:8E:9F:52:ED:CD:B0:6F:1F:B4:3F"]}}]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.sohbethane.twa","sha256_cert_fingerprints":["FD:3F:70:AE:A9:53:62:AA:D9:C9:05:68:97:EC:7F:F0:7D:FA:9F:17:82:2A:E0:F0:6E:16:A5:47:B2:CF:92:81"]}}]
