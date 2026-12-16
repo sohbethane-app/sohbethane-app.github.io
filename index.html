@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261217b">
+<meta name="sh-build" content="20261217c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3370,16 +3370,16 @@ function _authErrT(t){ const m=_AUTH_ERR[t]; if(!m) return _tUI(t); return m[_UI
 // ============================================================
 // UYGULAMA YÜKLEME (PWA — Android'de gerçek uygulama gibi kurulur; APK_URL verilirse APK indirilir)
 // ============================================================
-const APK_URL=''; // PWABuilder/Bubblewrap ile üretilen imzalı APK'nın adresi buraya yazılır (örn. 'https://.../SohbetHane.apk')
+const APK_URL='https://github.com/sohbethane-app/sohbethane-app.github.io/releases/download/apk-son/SohbetHane.apk'; // PWABuilder/Bubblewrap ile üretilen imzalı APK'nın adresi buraya yazılır (örn. 'https://.../SohbetHane.apk')
 let _deferredInstall=null;
 const _APP_T={
- tr:{btn:'📲 Uygulamayı indir',bar:'📲 SohbetHane uygulamasını yükle',go:'İndir',title:'📲 SohbetHane uygulaması',apk:'⬇ APK indir (Android)',
+ tr:{btn:'📲 Uygulamayı indir',bar:'📲 SohbetHane uygulamasını yükle',go:'İndir',title:'📲 SohbetHane uygulaması',apk:'⬇ Android uygulamasını indir (APK)',
      android:['Chrome menüsünü (⋮) aç','“Uygulamayı yükle” ya da “Ana ekrana ekle”ye dokun','“Yükle”yi onayla — uygulama listene eklenir'],
-     ios:['Safari’de alttaki Paylaş (⬆) düğmesine dokun','“Ana Ekrana Ekle”yi seç','“Ekle”ye dokun'],
+     ios:['Siteyi Safari’de aç (başka uygulamanın içindeysen “Safari’de aç” de)','Alttaki Paylaş (⬆) düğmesine dokun','Aşağı kaydırıp “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun'],
      desk:['Adres çubuğundaki yükleme simgesine (⊕) tıkla','ya da tarayıcı menüsünden “Uygulamayı yükle”yi seç'],note:'Kurulum ücretsizdir; mağaza gerekmez.'},
  en:{btn:'📲 Get the app',bar:'📲 Install the SohbetHane app',go:'Install',title:'📲 SohbetHane app',apk:'⬇ Download APK (Android)',
      android:['Open the Chrome menu (⋮)','Tap “Install app” or “Add to Home screen”','Confirm “Install” — it appears in your app list'],
-     ios:['In Safari tap the Share button (⬆)','Choose “Add to Home Screen”','Tap “Add”'],
+     ios:['Open the site in Safari (if inside another app, choose “Open in Safari”)','Tap the Share button (⬆) at the bottom','Scroll down, choose “Add to Home Screen”, then tap “Add”'],
      desk:['Click the install icon (⊕) in the address bar','or choose “Install app” from the browser menu'],note:'Free to install; no app store needed.'},
  id:{btn:'📲 Unduh aplikasi',bar:'📲 Pasang aplikasi SohbetHane',go:'Pasang',title:'📲 Aplikasi SohbetHane',apk:'⬇ Unduh APK (Android)',
      android:['Buka menu Chrome (⋮)','Ketuk “Instal aplikasi” atau “Tambahkan ke layar utama”','Konfirmasi “Instal” — aplikasi muncul di daftar aplikasi'],
@@ -3398,7 +3398,6 @@ window.addEventListener('appinstalled',()=>{ _deferredInstall=null; _renderInsta
 async function installApp(){
   const android=/android/i.test(navigator.userAgent);
   if(_deferredInstall){ try{ _deferredInstall.prompt(); await _deferredInstall.userChoice; }catch(e){} _deferredInstall=null; return; }
-  if(APK_URL&&android){ location.href=APK_URL; return; }
   showInstallHelp();
 }
 function showInstallHelp(){
@@ -3407,7 +3406,7 @@ function showInstallHelp(){
   const old=document.getElementById('app-install-help'); if(old) old.remove();
   const o=document.createElement('div'); o.id='app-install-help';
   o.innerHTML='<div class="box"><button class="x" type="button" onclick="document.getElementById(\'app-install-help\').remove()">✕</button><h3>'+t.title+'</h3>'
-   +(APK_URL&&android?'<a class="dl" href="'+APK_URL+'">'+t.apk+'</a>':'')
+   +(APK_URL&&android?'<a class="dl" href="'+APK_URL+'" download>'+t.apk+'</a><div style="font-size:.8rem;opacity:.75;margin:-.2rem 0 .6rem">'+(_UI_LANG==='tr'?'İndirince dosyaya dokun; “bilinmeyen kaynaklardan yükleme” izni isterse izin ver.':'Open the file after download; allow “install unknown apps” if asked.')+'</div>':'')
    +'<ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><div style="font-size:.82rem;opacity:.75">'+t.note+'</div></div>';
   o.addEventListener('click',e=>{ if(e.target===o) o.remove(); });
   document.body.appendChild(o);
