@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261217a">
+<meta name="sh-build" content="20261217b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4985,7 +4985,8 @@ async function sendMessage(){
   scrollChatBottom();
   try{
     _aemoClear();
-    await sendTextMessage(text);
+    var _slow=setTimeout(function(){ try{ toast('Mesaj gönderiliyor… bağlantı yavaş','info'); }catch(x){} },8000);
+    try{ await sendTextMessage(text); } finally { clearTimeout(_slow); }
     scrollChatBottom();
   } catch(e){
     inp.value=text; autoResize(inp);
@@ -5013,7 +5014,7 @@ async function sendTextMessage(text, overrideRoom){
       const _tgtLang = (op?.dil_secildi && op.dil) ? op.dil : _targetLang;
       // Çeviri arka planda başlasın; anahtar hazırlığı bununla paralel yürüsün
       const _trP=(_autoSendTranslate && _myLang && _tgtLang && _myLang !== _tgtLang)
-        ? myMemoryTranslate(text, 'autodetect', _tgtLang).catch(()=>null) : null;
+        ? Promise.race([myMemoryTranslate(text, 'autodetect', _tgtLang).catch(()=>null), new Promise(function(r){ setTimeout(function(){ r(null); },4000); })]) : null;
       if(!op?.acik_anahtar) throw new Error('Karşı taraf henüz şifreleme anahtarını oluşturmamış.');
       const ephPair=await generateKeyPair();
       const ephPubJwk=await exportPublicJwk(ephPair.publicKey);
