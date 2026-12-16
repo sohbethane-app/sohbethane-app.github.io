@@ -14,18 +14,42 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Anahtar dosyasi
-        env: { KS_B64: '${{ secrets.KS_B64 }}' }
-        run: echo "$KS_B64" | base64 -d > android-twa/app/release.jks
+      - name: Imza anahtari (onbellekten, yoksa uret)
+        id: ks
+        uses: actions/cache@v4
+        with:
+          path: ~/sh-keystore
+          key: sh-keystore-v1
+      - name: Anahtari hazirla
+        id: key
+        run: |
+          mkdir -p ~/sh-keystore
+          if [ ! -f ~/sh-keystore/release.jks ]; then
+            openssl rand -base64 24 | tr -d '/+=' > ~/sh-keystore/pass.txt
+            keytool -genkeypair -keystore ~/sh-keystore/release.jks -alias sohbethane -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$(cat ~/sh-keystore/pass.txt)" -keypass "$(cat ~/sh-keystore/pass.txt)" -dname "CN=SohbetHane, O=SohbetHane, C=TR"
+          fi
+          cp ~/sh-keystore/release.jks android-twa/app/release.jks
+          FP=$(keytool -list -v -keystore ~/sh-keystore/release.jks -storepass "$(cat ~/sh-keystore/pass.txt)" | grep "SHA256:" | head -1 | awk '{print $2}')
+          echo "fp=$FP" >> "$GITHUB_OUTPUT"
       - name: APK derle
         working-directory: android-twa
         env:
-          KS_PASS: ${{ secrets.KS_PASS }}
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          export KS_PASS="$(cat ~/sh-keystore/pass.txt)"
+          gradle assembleRelease --no-daemon --stacktrace
       - name: Yayinla
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp android-twa/app/build/outputs/apk/release/app-release.apk SohbetHane.apk
           gh release delete apk-son -y --cleanup-tag || true
           gh release create apk-son SohbetHane.apk --title "SohbetHane Android uygulamasi" --notes "Indir ve yukle: SohbetHane.apk" --latest=false
+      - name: assetlinks guncelle
+        run: |
+          printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.sohbethane.twa","sha256_cert_fingerprints":["%s"]}}]\n' "${{ steps.key.outputs.fp }}" > /tmp/al.json
+          if ! cmp -s /tmp/al.json .well-known/assetlinks.json; then
+            mkdir -p .well-known; cp /tmp/al.json .well-known/assetlinks.json
+            git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+            git add .well-known/assetlinks.json; git commit -m "assetlinks: imza parmak izi guncellendi"; git push
+          fi
