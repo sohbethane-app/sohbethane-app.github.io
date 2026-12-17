@@ -14,7 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261217c">
+<meta name="sh-build" content="20261217d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4394,7 +4394,8 @@ async function renderRoomList(rooms){
       if(r._otherUserId) el.dataset.otherUser=r._otherUserId;
       const op = r._otherUserId ? await getProfile(r._otherUserId) : null;
       // Karşı tarafın hesabı silinmişse (üyelik kalmadıysa): boş odayı gizle, doluysa "Silinmiş hesap" göster
-      if(!r._otherUserId && !r._lastMsg && !fromKasa) return null;
+      if(!r._otherUserId && !r._memberErr && !fromKasa) return null;   // karşı tarafın hesabı silinmiş: sohbet listede hiç görünmesin
+      if(r._otherUserId && !op && !r._memberErr && !fromKasa) return null;
       name = op?.goruntu_adi||op?.kullanici_adi||(r._otherUserId||r._memberErr?'DM':_tUI('Silinmiş hesap'));
       if(op?.avatar_url) avatarHtml=`<img src="${op.avatar_url}" alt="">`;
       else if(!r._otherUserId) avatarHtml='<span style="font-size:1.1rem">👤</span>';
