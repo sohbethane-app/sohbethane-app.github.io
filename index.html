@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261217e">
+<meta name="sh-build" content="20261217f">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3601,6 +3601,7 @@ async function doLogin(){
     const email = username+'@sh.local';
     const {data,error} = await sb.auth.signInWithPassword({email, password:hex(authKey)});
     if(error) throw error;
+    if(window._geoOk && !(await window._geoOk(data.user.id))){ try{ await sb.auth.signOut(); }catch(_){} throw new Error('Giriş başarısız.'); }
     S.user = data.user;
     const prof = await getProfile(S.user.id);
     if(!prof) throw new Error('Profil bulunamadı.');
