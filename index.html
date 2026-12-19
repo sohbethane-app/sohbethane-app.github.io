@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261219a">
+<meta name="sh-build" content="20261219b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4971,6 +4971,7 @@ async function sendMessage(){
   try{ const inp0=document.getElementById('chat-input'); if(_psPending&&inp0&&inp0.value===_psPending.v){ (_psUsed[_psPending.rid]||(_psUsed[_psPending.rid]=new Set())).add(_psPending.t); _psPending=null; setTimeout(function(){ try{_psRefreshStarters(true);}catch(e){} },300); } }catch(e){}
 
   const inp=document.getElementById('chat-input');
+  window._shLog&&window._shLog('a0_basla','');
   const text=(inp.value.trim()+' '+_aemoTokens()).trim();
   // Pending file (pasted or selected) → send with optional caption
   if(_pendingPasteFile){
@@ -4986,6 +4987,7 @@ async function sendMessage(){
   if(!S.currentRoom){ toast('Önce bir sohbet seçin','error'); return; }
   inp.value=''; autoResize(inp);
   scrollChatBottom();
+  window._shLog&&window._shLog('a1_gonderiliyor','');
   try{
     _aemoClear();
     var _slow=setTimeout(function(){ try{ toast('Mesaj gönderiliyor… bağlantı yavaş','info'); }catch(x){} },8000);
@@ -5011,7 +5013,9 @@ async function sendTextMessage(text, overrideRoom){
     if(S.replyTo) row.yanit_id=S.replyTo.id;
     if(_isDm(room)){
       // Auto-translate outgoing message if enabled
+      window._shLog&&window._shLog('a2_profil_once',String(room._otherUserId));
       const op=await getProfile(room._otherUserId);
+      window._shLog&&window._shLog('a3_profil_sonra',op?('anahtar='+!!op.acik_anahtar):'YOK');
       const _guard=Promise.all([
         sb.from('engellemeler').select('id').eq('engelleyen_id',op.id).eq('engellenen_id',S.user.id).maybeSingle(),
         sb.from('sessize_almalar').select('id').eq('sessizleyen_id',op.id).eq('sessizdeki_id',S.user.id).maybeSingle()]);
@@ -5027,6 +5031,7 @@ async function sendTextMessage(text, overrideRoom){
       const recipKey=await deriveSharedKey(ephPair.privateKey,recipPub);
       const sendKey=await deriveSharedKey(ephPair.privateKey,sendPub);
       if(_trP){ const translated=await _trP; if(translated && translated !== text) sendText = translated; }
+      window._shLog&&window._shLog('a4_anahtar_hazir','');
       const {enc:ea,iv:ia}=await aesEncrypt(recipKey,sendText);
       const {enc:es,iv:is}=await aesEncrypt(sendKey,sendText);
       const [{data:bl},{data:ml}]=await _guard;
@@ -5040,7 +5045,9 @@ async function sendTextMessage(text, overrideRoom){
       row={...row,enc,iv};
     }
     try{ const _k=_konuTag(room); if(_k) row.konu=_k; }catch(_){}
+    window._shLog&&window._shLog('a5_insert_once','');
     const {data:ins,error}=await sb.from('mesajlar').insert(row).select('id,olusturma_tarihi').single();
+    window._shLog&&window._shLog('a6_insert_sonra',error?String(error.message||error.code):'tamam');
     if(error) throw error;
     // Anında göster: gerçek zamanlı olayı bekleme (aynı id ile tekrar eklenmez)
     try{
@@ -10238,12 +10245,12 @@ setInterval(function(){ try{ renderOnlineDots(); }catch(e){} },60000);
   window.addEventListener('resize',setH); window.addEventListener('orientationchange',function(){ setTimeout(setH,250); });
   // Teşhis günlüğü: telefonda gönder düğmesi sorunlarını görebilmek için (yalnızca giriş yapmış kullanıcı, en çok 15 kayıt/sayfa)
   var _n=0;
-  window._shLog=function(tur,ayr){ try{ if(_n>=15||typeof S==='undefined'||!S||!S.user||typeof sb==='undefined') return; _n++;
+  window._shLog=function(tur,ayr){ try{ if(_n>=40||typeof S==='undefined'||!S||!S.user||typeof sb==='undefined') return; _n++;
     sb.from('istemci_log').insert({tur:String(tur).slice(0,40),ayrinti:String(ayr||'').slice(0,500),ua:navigator.userAgent.slice(0,300),ekran:innerWidth+'x'+innerHeight+' vv'+((vv&&Math.round(vv.height))||'-')}).then(function(){},function(){}); }catch(e){} };
   window.addEventListener('error',function(e){ window._shLog('js_hata',(e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
   window.addEventListener('unhandledrejection',function(e){ window._shLog('js_ret',(e.reason&&e.reason.message)||String(e.reason)); });
   function tik(ev){ var b=ev.target&&ev.target.closest&&ev.target.closest('#send-btn'); if(!b) return; try{ var i=document.getElementById('chat-input'); window._shLog('gonder_tik',ev.type+' uzunluk='+(i?i.value.length:'?')+' oda='+(!!(S&&S.currentRoom))+' dosya='+(typeof _pendingPasteFile!=='undefined'&&!!_pendingPasteFile)); }catch(e){} }
-  document.addEventListener('click',tik,true); document.addEventListener('touchend',tik,true);
+  document.addEventListener('click',tik,true);
 }catch(e){} })();
 </script>
 <script src="track.js" defer></script>
