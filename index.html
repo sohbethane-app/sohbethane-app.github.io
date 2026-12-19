@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261219c">
+<meta name="sh-build" content="20261220a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3297,6 +3297,7 @@ function closeChat(){
 }
 function _closeChatNow(){
   if(!S.currentRoom) return;
+  try{ (S.subs||[]).forEach(x=>sb.removeChannel(x)); S.subs=[]; }catch(_){}
   S.currentRoom=null; S.messages=[];
   const m=document.getElementById('messages'); if(m) m.innerHTML='';
   try{renderWelcomePanel();}catch(e){}
@@ -5338,6 +5339,8 @@ function subscribeMessages(roomId){
   const msgCh=sb.channel('msgs_'+roomId)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'mesajlar',filter:`oda_id=eq.${roomId}`},async payload=>{
       const m=payload.new;
+      // Sohbet kapalıysa (hoş geldin paneli / başka ekran) mesajı bu ekrana ekleme
+      if(!S.currentRoom||S.currentRoom.id!==roomId) return;
       // Dedup: broadcast handler may have already added this message
       if(S.messages.find(x=>x.id===m.id)){ if(m.gonderen_id!==S.user.id) _markSeen(roomId,m.olusturma_tarihi); return; }
       const d=await decryptMessage({...m,_room:S.currentRoom});
