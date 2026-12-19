@@ -604,7 +604,7 @@ async function loadTrash(){
   const b=document.getElementById('trash-badge'); if(b) b.textContent=(data&&data.length)?data.length:'';
   if(!data||!data.length){ box.innerHTML='<div style="padding:1.2rem;text-align:center">Çöp kutusu boş 🎉</div>'; return; }
   box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Kullanıcı</th><th>Silinme</th><th>Kalan</th><th>İşlem</th></tr></thead><tbody>`+data.map(r=>`
-    <tr><td><b>${esc(r.goruntu_adi||r.kullanici_adi)}</b><br><small style="color:var(--txt2)">@${esc(r.kullanici_adi)} · ${esc(r.ulke||'—')} · ${esc(r.ip||'—')}</small></td>
+    <tr><td><b>${esc(r.goruntu_adi||r.kullanici_adi)}</b><br><small style="color:var(--txt2)">@${esc(r.kullanici_adi)} · ${_ulkeAd(r.ulke)} · ${esc(r.ip||'—')}</small></td>
     <td>${esc(fmtAgo(r.silinme_tarihi))}</td>
     <td>${r.kalan_gun} gün</td>
     <td style="white-space:nowrap"><button class="btn btn-success btn-sm" onclick="restoreUser('${r.id}',${jsArg(r.kullanici_adi)})">♻️ Geri Yükle</button>
@@ -623,6 +623,12 @@ async function purgeUser(id,name){
   toast(name+' kalıcı silindi','info'); loadTrash();
 }
 // ─── İSTATİSTİKLER ───────────────────────────────────────────
+function _ulkeAd(c){
+  if(!c) return '—';
+  c=String(c).trim();
+  if(/^[A-Za-z]{2}$/.test(c)){ const k=c.toUpperCase(); let n=''; try{ n=new Intl.DisplayNames(['tr'],{type:'region'}).of(k)||''; }catch(e){} return esc(k)+(n&&n!==k?' · '+esc(n):''); }
+  return esc(c);
+}
 function _stCountry(c){
   if(!c||c==='?') return '❔ Bilinmiyor';
   if(/^[A-Z]{2}$/.test(c)){
@@ -745,7 +751,7 @@ async function loadDashboard(){
         ${avatarEl(p.goruntu_adi||p.kullanici_adi)}
         <div class="info">
           <b>${esc(p.goruntu_adi||p.kullanici_adi)}</b>
-          <small>@${esc(p.kullanici_adi)} · ${p.ulke||'—'} · ${fmtAgo(p.kayit_tarihi)}</small>
+          <small>@${esc(p.kullanici_adi)} · ${_ulkeAd(p.ulke)} · ${fmtAgo(p.kayit_tarihi)}</small>
         </div>
       </div>`).join('');
   }
@@ -793,7 +799,7 @@ function renderUsers(list){
           </div>
         </td>
         <td style="font-size:.8rem">${cins}${p.yas?' · '+p.yas:''}</td>
-        <td style="font-size:.78rem">${esc(p.ulke||'—')}<br><span style="color:var(--txt2)">${esc(p.ip_adresi||'—')}</span></td>
+        <td style="font-size:.78rem">${_ulkeAd(p.ulke)}<br><span style="color:var(--txt2)">${esc(p.ip_adresi||'—')}</span></td>
         <td style="font-size:.78rem">${fmtDate(p.kayit_tarihi)}</td>
         <td style="font-size:.78rem">${fmtAgo(p.son_giris||p.son_gorulme)}</td>
         <td>
@@ -881,7 +887,7 @@ async function _refreshOnlineSection(){
           <div style="font-size:.75rem;color:var(--txt2)">@${esc(p.kullanici_adi)}</div>
         </div>
       </div></td>
-      <td>${esc(p.ulke||'—')}</td>
+      <td>${_ulkeAd(p.ulke)}</td>
       <td style="font-size:.8rem">${p.gizli?'👻 Gizli':'🟢 Görünür'}</td>
       <td style="font-size:.78rem;color:var(--txt2)">${esc(p.ip_adresi||'—')}</td>
       <td><button class="btn btn-secondary btn-sm" onclick="openDrawer('${p.id}')">👤</button></td>
@@ -917,7 +923,7 @@ async function loadNewUsers(){
           <div style="font-size:.75rem;color:var(--txt2)">@${esc(p.kullanici_adi)}</div>
         </div>
       </div></td>
-      <td style="font-size:.8rem">${esc(p.ulke||'—')}<br><span style="color:var(--txt2)">${esc(p.ip_adresi||'—')}</span></td>
+      <td style="font-size:.8rem">${_ulkeAd(p.ulke)}<br><span style="color:var(--txt2)">${esc(p.ip_adresi||'—')}</span></td>
       <td style="font-size:.8rem">${fmtDate(p.kayit_tarihi)}</td>
       <td>${p.banli?'<span class="badge badge-ban">🚫 Banlı</span>':'<span class="badge badge-new">✨ Yeni</span>'}</td>
       <td><button class="btn btn-secondary btn-sm" onclick="openDrawer('${p.id}')">👤</button></td>
@@ -1186,7 +1192,7 @@ function renderDrawerProfile(p){
         ${field('Görüntü Adı',p.goruntu_adi||'—')}
         ${field('Cinsiyet',cins)}
         ${field('Yaş',p.yas||'—')}
-        ${field('Ülke',p.ulke||'—')}
+        ${field('Ülke',(function(){ var t=_ulkeAd(p.ulke); return t.replace(/&amp;/g,'&'); })())}
         ${field('IP Adresi',p.ip_adresi||'—')}
         ${field('Kayıt Tarihi',fmtDate(p.kayit_tarihi))}
         ${field('Son Giriş',fmtAgo(p.son_giris||p.son_gorulme))}
