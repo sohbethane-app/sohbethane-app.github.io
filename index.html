@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261217f">
+<meta name="sh-build" content="20261219a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4993,6 +4993,7 @@ async function sendMessage(){
     scrollChatBottom();
   } catch(e){
     inp.value=text; autoResize(inp);
+    try{ window._shLog&&window._shLog('gonder_hata',e&&e.message); }catch(_){}
     toast(e.message||'Mesaj gönderilemedi','error');
   }
 }
@@ -10231,14 +10232,18 @@ setInterval(function(){ try{ renderOnlineDots(); }catch(e){} },60000);
 <script>
 (function(){ try{
   var vv=window.visualViewport, root=document.documentElement;
-  function setH(){ var h=(vv&&vv.height)||window.innerHeight; root.style.setProperty('--app-h',Math.round(h)+'px'); try{ if(document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)){ window.scrollTo(0,0); } }catch(e){} }
+  function setH(){ var h=(vv&&vv.height)||window.innerHeight; root.style.setProperty('--app-h',Math.round(h)+'px'); }
   setH();
-  if(vv){ vv.addEventListener('resize',setH); vv.addEventListener('scroll',function(){ try{window.scrollTo(0,0);}catch(e){} }); }
+  if(vv){ vv.addEventListener('resize',setH); }
   window.addEventListener('resize',setH); window.addEventListener('orientationchange',function(){ setTimeout(setH,250); });
-  // Gönder'e dokununca yazı kutusu odağı kaybetmesin (klavye kapanıp düzen kayarsa tıklama kayboluyordu)
-  document.addEventListener('pointerdown',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#send-btn'); if(b){ e.preventDefault(); } },{passive:false});
-  document.addEventListener('touchend',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#send-btn'); if(!b) return; e.preventDefault(); var t=Date.now(); if(window._shSendT&&t-window._shSendT<600) return; window._shSendT=t; try{ sendMessage(); }catch(x){} },{passive:false});
-  document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#send-btn'); if(b&&window._shSendT&&Date.now()-window._shSendT<600){ e.stopImmediatePropagation(); e.preventDefault(); } },true);
+  // Teşhis günlüğü: telefonda gönder düğmesi sorunlarını görebilmek için (yalnızca giriş yapmış kullanıcı, en çok 15 kayıt/sayfa)
+  var _n=0;
+  window._shLog=function(tur,ayr){ try{ if(_n>=15||typeof S==='undefined'||!S||!S.user||typeof sb==='undefined') return; _n++;
+    sb.from('istemci_log').insert({tur:String(tur).slice(0,40),ayrinti:String(ayr||'').slice(0,500),ua:navigator.userAgent.slice(0,300),ekran:innerWidth+'x'+innerHeight+' vv'+((vv&&Math.round(vv.height))||'-')}).then(function(){},function(){}); }catch(e){} };
+  window.addEventListener('error',function(e){ window._shLog('js_hata',(e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
+  window.addEventListener('unhandledrejection',function(e){ window._shLog('js_ret',(e.reason&&e.reason.message)||String(e.reason)); });
+  function tik(ev){ var b=ev.target&&ev.target.closest&&ev.target.closest('#send-btn'); if(!b) return; try{ var i=document.getElementById('chat-input'); window._shLog('gonder_tik',ev.type+' uzunluk='+(i?i.value.length:'?')+' oda='+(!!(S&&S.currentRoom))+' dosya='+(typeof _pendingPasteFile!=='undefined'&&!!_pendingPasteFile)); }catch(e){} }
+  document.addEventListener('click',tik,true); document.addEventListener('touchend',tik,true);
 }catch(e){} })();
 </script>
 <script src="track.js" defer></script>
