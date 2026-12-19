@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261219b">
+<meta name="sh-build" content="20261219c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1125,6 +1125,11 @@ body{height:100vh;height:var(--app-h,100dvh)}
 #app-screen{height:100vh;height:var(--app-h,100dvh)}
 #auth-screen{min-height:100vh;min-height:var(--app-h,100dvh)}
 #chat-input-wrap{position:relative;z-index:5}
+#send-btn2{display:none}
+@media (max-width:820px){
+  #send-btn2{display:flex;align-items:center;justify-content:center;position:absolute;right:.5rem;top:.3rem;width:40px;height:40px;border-radius:50%;border:0;background:linear-gradient(135deg,#e0268f,#8a2be2);color:#fff;font-size:1.15rem;padding:0;z-index:7;touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 4px 14px rgba(194,32,143,.45)}
+  #chat-input{padding-right:3rem!important}
+}
 #send-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:38px;position:relative;z-index:6}
 </style>
 </head>
@@ -1363,6 +1368,7 @@ body{height:100vh;height:var(--app-h,100dvh)}
         <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
         <textarea id="chat-input" placeholder="Mesaj yaz..." rows="1" onkeydown="inputKeyDown(event)" oninput="autoResize(this);sendTyping()" onpaste="handleChatPaste(event)"></textarea>
         <button id="send-btn" onclick="sendMessage()">Gönder ✦</button>
+        <button id="send-btn2" type="button" aria-label="Gönder" title="Gönder" onpointerup="sendTap(event)" onclick="sendTap(event)" ontouchend="sendTap(event)">➤</button>
       </div>
       <div id="emoji-quick"></div>
       <div id="aemo-row"></div>
@@ -5081,8 +5087,10 @@ function initEnterToSend(){
   const chk=document.getElementById('enter-send-chk');
   if(chk){ chk.checked=_enterToSend; setEnterToSend(_enterToSend); }
 }
+var _sendTapT=0;
+function sendTap(ev){ try{ if(ev&&ev.preventDefault) ev.preventDefault(); }catch(_){} var t=Date.now(); if(t-_sendTapT<700) return; _sendTapT=t; try{ window._shLog&&window._shLog('gonder_tik2',(ev&&ev.type)||''); }catch(_){} sendMessage(); }
 function inputKeyDown(e){
-  if(e.key==='Enter'){
+  if(e.key==='Enter'||e.keyCode===13){
     if(_enterToSend && !e.shiftKey){ e.preventDefault(); sendMessage(); }
     else if(!_enterToSend && e.shiftKey){ e.preventDefault(); sendMessage(); }
   }
