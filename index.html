@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261220c">
+<meta name="sh-build" content="20261220d">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -9654,6 +9654,7 @@ async function _konuDestroy(rid,label){
     }catch(e){}
     const {data,error}=await sb.rpc('konu_yok_et',{p_oda:rid,p_konu:label});
     if(error) throw error;
+    try{ const ps=(data&&data.dosyalar)||[]; for(let i=0;i<ps.length;i+=100) await sb.storage.from('dosyalar').remove(ps.slice(i,i+100)); }catch(e){}
     _konuDestroyLocal(rid,label);
     _konuOlayYaz(rid,label,'destroy');
     toast('🔥 '+label+' konusunun tüm içeriği silindi ('+((data&&data.silinen)||0)+' mesaj)','success');
