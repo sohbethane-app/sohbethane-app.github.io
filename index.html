@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261220a">
+<meta name="sh-build" content="20261220b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -5635,7 +5635,7 @@ let _sel=null;
 function _selCss(){
   if(document.getElementById('sel-css')) return;
   const st=document.createElement('style'); st.id='sel-css';
-  st.textContent='#messages.sel-mode .msg-wrap{cursor:pointer;padding-left:1.7rem}#messages.sel-mode .msg-wrap::before{content:"";position:absolute;left:.1rem;top:50%;transform:translateY(-50%);width:20px;height:20px;border:2px solid #ffffff88;border-radius:50%;background:#0006}#messages.sel-mode .msg-wrap.own{padding-left:0;padding-right:1.7rem}#messages.sel-mode .msg-wrap.own::before{left:auto;right:.1rem}#messages.sel-mode .msg-wrap.sel-on::before{background:var(--acc,#e11d48);border-color:#fff;content:"✓";color:#fff;font-size:13px;text-align:center;line-height:18px}#messages.sel-mode .msg-wrap.sel-on .msg-bubble{outline:2px solid var(--acc,#e11d48)}#sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:300;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;justify-content:center;padding:.55rem .6rem calc(.55rem + env(safe-area-inset-bottom));background:var(--bg2,#161b22);border-top:1px solid var(--brd,#30363d)}#sel-bar .btn{font-size:.8rem}';
+  st.textContent='#messages.sel-mode .msg-wrap{cursor:pointer;padding-left:1.7rem}#messages.sel-mode .msg-wrap::before{content:"";position:absolute;left:.1rem;top:50%;transform:translateY(-50%);width:20px;height:20px;border:2px solid #ffffff88;border-radius:50%;background:#0006}#messages.sel-mode .msg-wrap.own{padding-left:0;padding-right:1.7rem}#messages.sel-mode .msg-wrap.own::before{left:auto;right:.1rem}#messages.sel-mode .msg-wrap.sel-on::before{background:var(--acc,#e11d48);border-color:#fff;content:"✓";color:#fff;font-size:13px;text-align:center;line-height:18px}#messages.sel-mode .msg-wrap.sel-on .msg-bubble{outline:2px solid var(--acc,#e11d48)}#sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:100000;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;justify-content:center;padding:.55rem .6rem calc(.55rem + env(safe-area-inset-bottom));background:var(--bg2,#161b22);border-top:1px solid var(--brd,#30363d)}#sel-bar .btn{font-size:.8rem}';
   document.head.appendChild(st);
 }
 function selStart(firstId){
@@ -5644,6 +5644,8 @@ function selStart(firstId){
   if(!c._selH){ c._selH=function(e){ if(!_sel) return; const w=e.target.closest('.msg-wrap'); if(!w||!c.contains(w)) return; e.preventDefault(); e.stopPropagation(); selToggle(w.dataset.msgId); }; c.addEventListener('click',c._selH,true); }
   let bar=document.getElementById('sel-bar'); if(!bar){ bar=document.createElement('div'); bar.id='sel-bar'; document.body.appendChild(bar); }
   bar.style.display='flex';
+  let x=document.getElementById('sel-x'); if(!x){ x=document.createElement('button'); x.id='sel-x'; x.type='button'; x.textContent='✕ Seçimi kapat'; x.style.cssText='position:fixed;top:calc(.6rem + env(safe-area-inset-top));right:.6rem;z-index:100001;background:#da3633;color:#fff;border:0;border-radius:999px;padding:.5rem .9rem;font-weight:700;box-shadow:0 4px 16px #0008;cursor:pointer'; x.onclick=function(){ selEnd(); }; document.body.appendChild(x); }
+  x.style.display='block';
   if(firstId) selToggle(firstId); else selBar();
 }
 function selToggle(id){ if(!_sel||!id) return; if(_sel.has(id)) _sel.delete(id); else _sel.add(id); const w=document.getElementById('msg_'+id); if(w) w.classList.toggle('sel-on',_sel.has(id)); selBar(); }
@@ -5654,8 +5656,9 @@ function selBar(){
 function selAll(){ document.querySelectorAll('#messages .msg-wrap').forEach(function(w){ if(w.dataset.msgId){ _sel.add(w.dataset.msgId); w.classList.add('sel-on'); } }); selBar(); }
 function selEnd(){
   const c=document.getElementById('messages'); if(c){ c.classList.remove('sel-mode'); c.querySelectorAll('.sel-on').forEach(function(w){ w.classList.remove('sel-on'); }); }
-  const bar=document.getElementById('sel-bar'); if(bar) bar.style.display='none'; _sel=null;
+  const bar=document.getElementById('sel-bar'); if(bar) bar.style.display='none'; const x=document.getElementById('sel-x'); if(x) x.style.display='none'; _sel=null;
 }
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&_sel){ selEnd(); } });
 async function selDel(everyone){
   if(!_sel||!_sel.size) return;
   const ids=[..._sel]; const isAdm=!!(S.profile&&S.profile.yonetici);
