@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261220b">
+<meta name="sh-build" content="20261220c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4948,7 +4948,7 @@ function renderFileContent(m){
   return `<div class="msg-file"><span class="msg-file-icon">${icon}</span><div class="msg-file-info"><div class="msg-file-name">${escHtml(name)}</div><div class="msg-file-size">${size}</div>${captionHtml}</div><button class="msg-file-dl" onclick="downloadFile('${m.id}')">⬇️ İndir</button></div>`;
 }
 function renderVoiceContent(m){
-  return `<div class="msg-file" onclick="playVoice('${m.id}')"><span class="msg-file-icon">🎤</span><div class="msg-file-info"><div class="msg-file-name">Ses mesajı</div><audio id="audio_${m.id}" style="display:none"></audio></div></div>`;
+  return `<div class="msg-file" style="flex-wrap:wrap"><div style="display:flex;align-items:center;gap:.55rem;cursor:pointer;width:100%" onclick="event.stopPropagation();playVoice('${m.id}')"><button type="button" id="vbtn_${m.id}" style="width:38px;height:38px;border-radius:50%;border:0;background:var(--accent,#ff4d6d);color:#fff;font-size:1rem;cursor:pointer;flex:none">▶</button><div class="msg-file-info"><div class="msg-file-name">Ses mesajı</div></div></div><audio id="audio_${m.id}" controls preload="none" style="display:none;width:100%;max-width:260px;margin-top:.4rem" onclick="event.stopPropagation()"></audio></div>`;
 }
 function fmtCountdown(secs){
   if(secs<60) return secs+'s';
@@ -6205,9 +6205,17 @@ function showMsgMenuBtn(e,msgId){
   const m=S.messages.find(x=>x.id===msgId);
   if(m) showMsgMenu(e,m);
 }
+function _voiceBtn(id,playing){ const b=document.getElementById('vbtn_'+id); if(b) b.textContent=playing?'⏸':'▶'; }
 async function playVoice(msgId){
+  const aud=document.getElementById('audio_'+msgId);
+  // Zaten yüklendiyse: oynat / duraklat
+  if(aud&&aud.src&&aud.dataset.ok==='1'){
+    if(aud.paused){ document.querySelectorAll('audio').forEach(a=>{ if(a!==aud) try{a.pause();}catch(_){} }); try{ await aud.play(); }catch(e){ toast('Oynatılamadı: '+e.message,'error'); } } else aud.pause();
+    return;
+  }
   const m=S.messages.find(x=>x.id===msgId);
   if(!m||!m.dosya_url) return;
+  const btn=document.getElementById('vbtn_'+msgId); if(btn){ if(btn.dataset.busy) return; btn.dataset.busy='1'; btn.textContent='⏳'; }
   try{
     let keyMetaStr;
     const room=S.currentRoom;
@@ -6234,10 +6242,17 @@ async function playVoice(msgId){
       encBuf=await resp.arrayBuffer();
     }
     const decBuf=await aesDecryptBytes(fileKey,encBuf,b64d(ivB64));
-    const blob=new Blob([decBuf],{type:'audio/webm'});
-    const aud=document.getElementById('audio_'+msgId);
-    if(aud){aud.src=URL.createObjectURL(blob);aud.style.display='block';aud.play();}
-  } catch(e){ toast('Ses oynatılamadı: '+e.message,'error'); }
+    const u8=new Uint8Array(decBuf); let mime='audio/webm';
+    try{ const h=String.fromCharCode.apply(null,u8.slice(0,12)); if(h.slice(0,4)==='OggS') mime='audio/ogg'; else if(h.slice(4,8)==='ftyp') mime='audio/mp4'; else if(h.slice(0,3)==='ID3') mime='audio/mpeg'; else if(h.slice(0,4)==='RIFF') mime='audio/wav'; }catch(_){}
+    const blob=new Blob([decBuf],{type:mime});
+    if(aud){
+      aud.src=URL.createObjectURL(blob); aud.dataset.ok='1'; aud.style.display='block';
+      aud.onplay=()=>_voiceBtn(msgId,true); aud.onpause=()=>_voiceBtn(msgId,false); aud.onended=()=>_voiceBtn(msgId,false);
+      document.querySelectorAll('audio').forEach(a=>{ if(a!==aud) try{a.pause();}catch(_){} });
+      try{ await aud.play(); }catch(e){ _voiceBtn(msgId,false); toast('Oynat tuşuna bas ▶','info'); }
+    }
+  } catch(e){ _voiceBtn(msgId,false); toast('Ses oynatılamadı: '+e.message,'error'); }
+  finally{ if(btn) delete btn.dataset.busy; }
 }
 // VOICE RECORD
 function getSupportedAudioMime(){
