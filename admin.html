@@ -645,6 +645,22 @@ function _stSpark(rows,key){
   const max=Math.max(...rows.map(r=>+r[key]||0),1);
   return `<div style="display:flex;align-items:flex-end;gap:3px;height:90px">${rows.map(r=>`<div title="${esc(r.gun)}: ${r[key]}" style="flex:1;min-width:3px;height:${Math.max(3,Math.round((+r[key]||0)/max*100))}%;background:#fb7185;border-radius:3px 3px 0 0"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--txt2);margin-top:.2rem"><span>${esc(rows[0].gun)}</span><span>${esc(rows[rows.length-1].gun)}</span></div>`;
 }
+async function _stAktifListe(){
+  const el=document.getElementById('st-aktif'); if(!el) return;
+  el.innerHTML='<div style="color:var(--txt2);font-size:.85rem">Aktif üyeler yükleniyor…</div>';
+  const since=new Date(Date.now()-36*3600*1000).toISOString();
+  const {data,error}=await sb.from('profiller').select('id,kullanici_adi,goruntu_adi,son_gorulme,aktif_gizli,yonetici,ulke').gte('son_gorulme',since).order('son_gorulme',{ascending:false}).limit(300);
+  if(error){ el.innerHTML='<div style="color:#fb7185;font-size:.85rem">Liste alınamadı: '+esc(error.message||'')+'</div>'; return; }
+  const day=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+  const today=day(Date.now()), now=Date.now();
+  const rows=(data||[]).filter(u=>u.son_gorulme);
+  const aktif=rows.filter(u=>now-new Date(u.son_gorulme)<=5*60*1000);
+  const bugun=rows.filter(u=>day(u.son_gorulme)===today);
+  const ago=t=>{ const m=Math.max(0,Math.round((now-new Date(t))/60000)); return m<1?'şimdi':m<60?m+' dk önce':Math.floor(m/60)+' sa önce'; };
+  const line=u=>`<div style="display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-top:1px solid var(--brd)"><span style="font-weight:700">${esc(u.goruntu_adi||u.kullanici_adi||'?')}</span><span style="color:var(--txt2);font-size:.8rem">@${esc(u.kullanici_adi||'')}</span>${u.yonetici?'<span title="yönetici">👑</span>':''}${u.aktif_gizli?'<span title="aktiflik durumunu gizlemiş">🙈</span>':''}${u.ulke?`<span style="color:var(--txt2);font-size:.75rem">${esc(u.ulke)}</span>`:''}<span style="margin-left:auto;color:var(--txt2);font-size:.78rem;white-space:nowrap">${ago(u.son_gorulme)}</span></div>`;
+  const blk=(t,list)=>`<div style="flex:1;min-width:260px"><div style="font-weight:700;margin-bottom:.3rem">${t} <span style="color:var(--txt2);font-weight:400">(${list.length})</span></div>${list.length?list.map(line).join(''):'<div style="color:var(--txt2);font-size:.85rem">Kimse yok</div>'}</div>`;
+  el.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--brd);border-radius:12px;padding:1rem;display:flex;gap:1.2rem;flex-wrap:wrap">${blk('🟢 Şu an aktif (son 5 dk)',aktif)}${blk('📅 Bugün giren üyeler',bugun)}</div>`;
+}
 async function loadStats(){
   const box=document.getElementById('st-body'); if(!box) return;
   const sv=String(document.getElementById('st-days')?.value||'30');
@@ -663,6 +679,7 @@ async function loadStats(){
     ${_stCard('Mesaj (dönem)',d.mesaj_toplam,'bugün: '+d.mesaj_bugun)}
     ${_stCard('Oda sayısı',d.oda_toplam,'')}
   </div>
+  <div id="st-aktif" style="margin-bottom:.9rem"></div>
   <div style="${two}">
     ${_stBox('🌍 Ziyaretçi ülkeleri <span style="font-weight:400;color:var(--txt2);font-size:.75rem">(günlük tekil ziyaretçi)</span>',_stBars(d.ziyaret_ulke,r=>_stCountry(r.k),'tekil'))}
     ${_stBox('👥 Üyelerin ülkeleri',_stBars(d.uye_ulke,r=>_stCountry(r.k),'n'))}
@@ -680,6 +697,7 @@ async function loadStats(){
     ${_stBox('🈯 Üye arayüz dili',_stBars(d.uye_dil,r=>r.k,'n'))}
   </div>
   <div style="font-size:.75rem;color:var(--txt2)">Aynı IP günde yalnızca 1 kez sayılır (üye girişi yapsa da yapmasa da). Ham IP saklanmaz, yalnızca geri döndürülemez bir özet tutulur.</div>`;
+  _stAktifListe();
   if(d.saat_modu) box.insertAdjacentHTML('afterbegin','<div class="alert alert-info" style="margin-bottom:.8rem;font-size:.82rem">⏱ Saatlik görünüm: bir ziyaretçi günde bir kez sayıldığı için, bugün daha önce giriş yapmış kişi yeniden gelse de bu aralıkta tekrar sayılmaz. Üye ve mesaj sayıları tam saatlik doğrudur.</div>');
 }
 // ─── DASHBOARD ───────────────────────────────────────────────
