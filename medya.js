@@ -990,7 +990,8 @@ function renderTopla(){
   const yw=ST.yw||(ST.yw={autoSel:true,autoSave:false,eng:'yandex'});
   body.innerHTML=`<div class="tz">
     <section class="tz-hero">
-      <div class="tz-bar"><span class="tz-ic">🔎</span><input id="my-tq" placeholder="Ne arıyorsun? Kelime yaz ya da bir bağlantı yapıştır (Yandex, Pinterest, site)…" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)"><button class="tz-go" onclick="MY.collect(true)">Ara</button></div>
+      <div class="tz-bar"><span class="tz-ic">🔎</span><input id="my-tq" placeholder="Ne arıyorsun? Kelime yaz ya da bir bağlantı yapıştır (Yandex, Pinterest, site)…" value="${esc(ST.lastQuery||'')}" autocomplete="off" onkeydown="if(event.key==='Enter')MY.collect(true)"><button class="tz-go" type="button" title="Resimle ara: bir resim seç, ona benzerlerini bulayım (resmi buraya sürükleyebilir ya da arama kutusundayken Ctrl+V ile yapıştırabilirsin)" style="background:var(--bg3,#21262d);color:inherit;border:1px solid var(--brd,#30363d)" onclick="document.getElementById('my-img').click()">🖼</button><button class="tz-go" onclick="MY.collect(true)">Ara</button><input type="file" id="my-img" accept="image/*" hidden onchange="MY.imgPick(this)"></div>
+      <div id="my-imgchip"></div>
       <div class="tz-rowx"><div class="tz-seg">${_tzTabs()}</div><div class="tz-pills" title="Arama motoru">${_tzEng()}</div></div>
       <div class="tz-sub">
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
@@ -1697,6 +1698,54 @@ function pasteUrls(urls){
   ST.focusIdx=old; drawRes(ST.more);
   toast('📋 Yapıştırıldı (orijinal dosya adresinden). Seçip klasöre kaydedebilirsin','success');
 }
+// ───────── Resimle ara (ters görsel arama) ─────────
+async function _imgShrink(f){
+  // en uzun kenar 1000px, JPEG; konum/EXIF bilgisi de böylece temizlenir
+  const bm=await createImageBitmap(f); const sc=Math.min(1,1000/Math.max(bm.width,bm.height));
+  const w=Math.max(1,Math.round(bm.width*sc)), h=Math.max(1,Math.round(bm.height*sc));
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(bm,0,0,w,h); try{ bm.close&&bm.close(); }catch(e){}
+  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('resim işlenemedi')),'image/jpeg',0.85));
+}
+MY.imgPick=function(inp){ const f=inp&&inp.files&&inp.files[0]; if(inp) inp.value=''; if(f) MY.imgSearch(f); };
+MY.imgClear=async function(){
+  const ch=ST._img; ST._img=null; const el=$('my-imgchip'); if(el) el.innerHTML='';
+  if(ch){ try{ if(ch.thumb) URL.revokeObjectURL(ch.thumb); }catch(e){} try{ if(ch.path) await sb.storage.from('medya').remove([ch.path]); }catch(e){} }
+};
+MY.imgWin=function(eng){
+  const u=ST._img&&ST._img.pub; if(!u){ toast('Önce bir resim seç','info'); return; }
+  const e=encodeURIComponent(u);
+  const url={yandex:'https://yandex.com/images/search?rpt=imageview&url='+e,bing:'https://www.bing.com/images/search?view=detailv2&iss=sbi&form=SBIVSP&sbisrc=UrlPaste&q=imgurl:'+e,google:'https://lens.google.com/uploadbyurl?url='+e}[eng];
+  const w=window.open(url,'sh_yw','width=1180,height=860'); if(!w){ toast('Pencere engellendi: açılır pencerelere izin ver','error'); return; } ST._ywWin=w;
+};
+MY.imgSearch=async function(f){
+  try{
+    if(!f||!/^image\//.test(f.type||'')){ toast('Bir resim dosyası seç','info'); return; }
+    if(ST.busy){ toast('Önceki arama bitsin','info'); return; }
+    if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+    await MY.imgClear();
+    const chip=()=>$('my-imgchip');
+    const thumb=URL.createObjectURL(f);
+    ST._img={thumb,pub:'',path:''};
+    const draw=(msg,btns)=>{ const el=chip(); if(el) el.innerHTML='<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0;padding:.5rem .65rem;border:1px solid var(--brd,#30363d);border-radius:10px;background:var(--bg2,#161b22)"><img src="'+thumb+'" style="width:52px;height:52px;object-fit:cover;border-radius:8px"><div style="flex:1;min-width:160px;font-size:.82rem"><b>🖼 Resme göre arama</b><div class="my-muted">'+msg+'</div></div>'+(btns||'')+'<button class="btn btn-secondary btn-sm" onclick="MY.imgClear()">✕ Kaldır</button></div>'; };
+    draw('Resim hazırlanıyor…');
+    const blob=await _imgShrink(f);
+    const {data:ud}=await sb.auth.getUser(); const uid=ud&&ud.user&&ud.user.id; if(!uid) throw new Error('giriş gerekli');
+    const path='ara/'+uid+'/'+Date.now()+'.jpg';
+    draw('Yükleniyor…');
+    const {error:ue}=await sb.storage.from('medya').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+    if(ue) throw ue;
+    const pub=sb.storage.from('medya').getPublicUrl(path).data.publicUrl;
+    ST._img={thumb,pub,path};
+    // geçici dosya: 30 dk sonra silinir
+    setTimeout(()=>{ try{ sb.storage.from('medya').remove([path]); }catch(e){} },30*60*1000);
+    const btns='<button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'yandex\')">🪟 Yandex</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'bing\')">🪟 Bing</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'google\')">🪟 Google Lens</button>';
+    draw('Benzer resimler aranıyor (Yandex)… Sonuç gelmezse sağdaki pencere düğmeleriyle kendi tarayıcında aç.',btns);
+    ST.eng='yandex'; try{ applyMode(); }catch(e){}
+    await MY.linkRun('https://yandex.com/images/search?rpt=imageview&url='+encodeURIComponent(pub),'resme göre');
+    const n=(ST.res||[]).length;
+    draw(n?('Yandex\'ten '+n+' benzer sonuç geldi. Daha fazlası için pencere düğmelerini kullanabilirsin.'):'Sunucudan sonuç alınamadı (doğrulama istemiş olabilir). Yandex / Bing / Google Lens düğmeleriyle kendi pencerende aç; eklentiyle resimleri seçip gönderebilirsin.',btns);
+  }catch(e){ toast('Resimle arama başarısız: '+(e.message||e),'error'); try{ await MY.imgClear(); }catch(_){} }
+};
 document.addEventListener('paste',e=>{
   try{
     const m=document.getElementById('my-modal'); if(!m||!m.classList.contains('open')) return;
@@ -1716,6 +1765,7 @@ document.addEventListener('paste',e=>{
     const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
     if(!files.length) for(const it of (cd.items||[])){ if(it.kind==='file'&&/^image\//.test(it.type)){ const f=it.getAsFile(); if(f) files.push(f); } }
     if(!files.length) return;
+    if(t&&t.id==='my-tq'){ e.preventDefault(); MY.imgSearch(files[0]); return; }
     e.preventDefault(); pasteImages(files);
   }catch(err){ console.warn('yapıştır',err); }
 },true);
@@ -2529,3 +2579,6 @@ MY.clearKeys=async function(){
   catch(e){ toast('Silinemedi: '+(e.message||e),'error'); }
 };
 })();
+
+document.addEventListener('dragover',e=>{ const b=e.target&&e.target.closest&&e.target.closest('.tz-bar'); if(b&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files')){ e.preventDefault(); } },true);
+document.addEventListener('drop',e=>{ try{ const b=e.target&&e.target.closest&&e.target.closest('.tz-bar'); if(!b) return; const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type)); if(f){ e.preventDefault(); MY.imgSearch(f); } }catch(err){} },true);
