@@ -997,7 +997,7 @@ function renderTopla(){
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
         <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
-        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin)</span>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21c</span>
       </div>
       <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
     </section>
