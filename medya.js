@@ -1658,6 +1658,7 @@ function loadingHtml(q){
 }
 function _searchBtn(b){ document.querySelectorAll('.my-yx .bar .btn-primary').forEach(x=>{ x.disabled=b; x.innerHTML=b?'<span class="hg">⏳</span> Aranıyor…':'🔎 Ara'; }); }
 MY.collect=async function(reset){
+  if(reset&&!($('my-tq')?.value||'').trim()&&ST._img&&ST._img.pub){ return MY.imgRun(); }
   if(reset){ const v=($('my-tq')?.value||'').trim();
     if(v&&(_urlList(v).length>=2||((/^https?:\/\//i.test(v)||looksUrl(v))&&!/\s/.test(v)))&&!ST._inSmart){ ST._inSmart=true; try{ return await MY.smart(v); } finally{ ST._inSmart=false; } }
     if(v&&ST.eng==='pinterest'){ ST.pinT=new Set(ST.modes); ST.lastQuery=v; return MY.pinSearch(v); } }
@@ -1717,6 +1718,36 @@ MY.imgWin=function(eng){
   const url={yandex:'https://yandex.com/images/search?rpt=imageview&url='+e,bing:'https://www.bing.com/images/search?view=detailv2&iss=sbi&form=SBIVSP&sbisrc=UrlPaste&q=imgurl:'+e,google:'https://lens.google.com/uploadbyurl?url='+e}[eng];
   const w=window.open(url,'sh_yw','width=1180,height=860'); if(!w){ toast('Pencere engellendi: açılır pencerelere izin ver','error'); return; } ST._ywWin=w;
 };
+MY.imgRun=async function(){
+  const im=ST._img; if(!im||!im.pub){ toast('Önce bir resim seç','info'); return; }
+  if(ST.busy) return; ST.busy=true; try{ _searchBtn(true); }catch(e){}
+  const E=encodeURIComponent(im.pub); const diag=[]; let urls=[]; let orig=[], thumbs=[];
+  im.draw('Benzer resimler aranıyor (Yandex)…',im.btns);
+  $('my-res').innerHTML=loadingHtml('resme göre');
+  const tries=['https://yandex.com/images/search?rpt=imageview&cbir_page=similar&url='+E,'https://yandex.com.tr/gorsel/search?rpt=imageview&cbir_page=similar&url='+E,'https://yandex.com/images/search?rpt=imageview&url='+E];
+  for(const u of tries){
+    try{
+      const j=await PH(u); const raw=String(j.text||''); const html=raw.replace(/\\u002F/gi,'/').replace(/\\\//g,'/').replace(/&amp;/g,'&').replace(/&quot;/g,'"');
+      const cap=/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,15000));
+      const o=[...html.matchAll(/img_href":"(https?:[^"\s]+)/g)].map(m=>m[1]);
+      const t=[...html.matchAll(/(?:https?:)?\/\/(?:avatars\.mds\.yandex\.net|im\d?-tub-[a-z]+\.yandex\.net)\/i\?id=[\w.\-]+[^"'\s<\\]*/g)].map(m=>m[0].startsWith('//')?'https:'+m[0]:m[0]);
+      diag.push((new URL(u).hostname)+': '+(cap?'doğrulama istedi':('sayfa '+Math.round(raw.length/1024)+' KB, '+o.length+' kaynak, '+t.length+' küçük resim')));
+      orig=orig.concat(o); thumbs=thumbs.concat(t);
+      if(o.length>=6||(t.length>=6&&!cap)) break;
+    }catch(e){ diag.push((u.split('/')[2])+': '+(e.message||e)); }
+  }
+  const uniq=a=>[...new Set(a)];
+  let items=[];
+  try{ if(orig.length) items=mkItems(uniq(orig),'yi',0,'resme göre',false,80); }catch(e){}
+  if(!items.length&&thumbs.length){ try{ items=mkItems(uniq(thumbs).map(x=>x.replace(/&n=\d+/,'')+(/[?&]n=/.test(x)?'':'&n=13')),'yi',0,'resme göre',false,80); }catch(e){} }
+  ST.busy=false; try{ _searchBtn(false); }catch(e){}
+  ST.res=items; ST.sel=new Set(); ST.sims={}; ST.more=false; ST.notes=[];
+  if(!items.length){
+    $('my-res').innerHTML='<div style="color:#f0883e;font-size:.85rem;line-height:1.5">Yandex sunucudan sonuç vermedi.<br><span class="my-muted">'+diag.map(esc).join('<br>')+'</span><br>Üstteki 🪟 Yandex / Bing / Google Lens düğmeleriyle kendi tarayıcında aç.</div>';
+    im.draw('Sunucudan sonuç alınamadı. Aşağıdaki tanı notuna bak; pencere düğmeleriyle devam edebilirsin.',im.btns); return;
+  }
+  drawRes(false); im.draw(items.length+' benzer sonuç geldi.',im.btns);
+};
 MY.imgSearch=async function(f){
   try{
     if(!f||!/^image\//.test(f.type||'')){ toast('Bir resim dosyası seç','info'); return; }
@@ -1740,10 +1771,8 @@ MY.imgSearch=async function(f){
     setTimeout(()=>{ try{ sb.storage.from('medya').remove([path]); }catch(e){} },30*60*1000);
     const btns='<button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'yandex\')">🪟 Yandex</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'bing\')">🪟 Bing</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'google\')">🪟 Google Lens</button>';
     draw('Benzer resimler aranıyor (Yandex)… Sonuç gelmezse sağdaki pencere düğmeleriyle kendi tarayıcında aç.',btns);
-    ST.eng='yandex'; try{ applyMode(); }catch(e){}
-    await MY.linkRun('https://yandex.com/images/search?rpt=imageview&url='+encodeURIComponent(pub),'resme göre');
-    const n=(ST.res||[]).length;
-    draw(n?('Yandex\'ten '+n+' benzer sonuç geldi. Daha fazlası için pencere düğmelerini kullanabilirsin.'):'Sunucudan sonuç alınamadı (doğrulama istemiş olabilir). Yandex / Bing / Google Lens düğmeleriyle kendi pencerende aç; eklentiyle resimleri seçip gönderebilirsin.',btns);
+    ST._img.draw=draw; ST._img.btns=btns;
+    await MY.imgRun();
   }catch(e){ toast('Resimle arama başarısız: '+(e.message||e),'error'); try{ await MY.imgClear(); }catch(_){} }
 };
 document.addEventListener('paste',e=>{
