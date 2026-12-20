@@ -673,21 +673,24 @@ async function loadStats(){
   const args=sv.startsWith('h')?{p_gun:1,p_saat:+sv.slice(1)}:{p_gun:+sv};
   const {data:d,error}=await sb.rpc('istatistik_ozet',args);
   if(error||!d){ box.textContent='İstatistikler alınamadı: '+(error?.message||'veri yok'); return; }
+  let ek={}; try{ const r2=await sb.rpc('istatistik_ziyaret_ek',args); if(!r2.error&&r2.data) ek=r2.data; }catch(e){}
   const cg=r=>({E:'👨 Erkek',K:'👩 Kadın',D:'🌈 Diğer'})[r.k]||'Belirtilmemiş';
   const grid='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem';
   const two='display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.9rem;margin-bottom:.9rem';
   box.innerHTML=`
   <div style="${grid}">
-    ${_stCard('Ziyaretçi (dönem)',d.ziyaretci_tekil,'aynı IP günde 1 kez sayılır')}
-    ${_stCard('Bugün ziyaretçi',d.bugun_tekil,'üye + üye olmayan')}
+    ${_stCard('Ziyaretçi (dönem)',d.ziyaretci_tekil,'üye '+(ek.donem_uye||0)+' · üye olmayan '+(ek.donem_uyedegil||0))}
+    ${_stCard('Bugün ziyaretçi',d.bugun_tekil,'üye '+(ek.bugun_uye||0)+' · üye olmayan '+(ek.bugun_uyedegil||0))}
     ${_stCard('Toplam üye',d.uye_toplam,'dönemde yeni: '+d.uye_yeni)}
     ${_stCard('Şu an aktif',d.uye_aktif,'son 5 dakika · bugün giren üye: '+d.uye_bugun)}
     ${_stCard('Mesaj (dönem)',d.mesaj_toplam,'bugün: '+d.mesaj_bugun)}
     ${_stCard('Oda sayısı',d.oda_toplam,'')}
   </div>
   <div id="st-aktif" style="margin-bottom:.9rem"></div>
+  ${_stBox('🕒 Bugün gelen ziyaretçiler <span style="font-weight:400;color:var(--txt2);font-size:.75rem">(günde 1 kez sayılır; üye işareti, girişten sonra düşer)</span>',(ek.bugun_liste&&ek.bugun_liste.length)?ek.bugun_liste.map(v=>`<div style="display:flex;gap:.6rem;flex-wrap:wrap;padding:.35rem 0;border-top:1px solid var(--brd);font-size:.85rem"><b>${new Date(v.tarih).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Istanbul'})}</b><span>${esc(_stCountry(v.ulke))}</span><span style="color:var(--txt2)">${esc(v.cihaz||'')} · ${esc(v.kaynak||'')} · ${esc(v.dil||'')}</span><span style="margin-left:auto;font-weight:700;color:${v.uye?'#3fb950':'var(--txt2)'}">${v.uye?'👤 üye':'üye değil'}</span></div>`).join(''):'<span style="color:var(--txt2)">Bugün ziyaretçi yok</span>')}
+  <div style="height:.9rem"></div>
   <div style="${two}">
-    ${_stBox('🌍 Ziyaretçi ülkeleri <span style="font-weight:400;color:var(--txt2);font-size:.75rem">(günlük tekil ziyaretçi)</span>',_stBars(d.ziyaret_ulke,r=>_stCountry(r.k),'tekil'))}
+    ${_stBox('🌍 Ziyaretçi ülkeleri <span style="font-weight:400;color:var(--txt2);font-size:.75rem">('+(d.saat_modu?'bugün, günlük tekil':'günlük tekil ziyaretçi')+')</span>',_stBars(d.saat_modu?(ek.bugun_ulke||[]):d.ziyaret_ulke,r=>_stCountry(r.k),'tekil'))}
     ${_stBox('👥 Üyelerin ülkeleri',_stBars(d.uye_ulke,r=>_stCountry(r.k),'n'))}
   </div>
   <div style="${two}">

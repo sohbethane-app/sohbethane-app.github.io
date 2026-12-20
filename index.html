@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261220d">
+<meta name="sh-build" content="20261220e">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3886,7 +3886,16 @@ async function kalipSend(i){ const it=(window._kalipItems||[])[i]; if(!it||!S.cu
     new MutationObserver(function(){ if(!_kalipAuto||!(S.profile&&S.profile.yonetici)||!S.currentRoom) return; clearTimeout(tm); tm=setTimeout(function(){ const last=(S.messages||[]).slice(-1)[0]; if(last&&last.gonderen_id!==S.user.id) kalipOpen(); },700); }).observe(c,{childList:true}); }
   setInterval(arm,3000);
 })();
+function _ziyaretUyeIsaretle(n){
+  try{
+    const vid=localStorage.getItem('sh_vid')||'', ip=localStorage.getItem('sh_trk_ip')||null;
+    if(!ip&&!vid){ return; }
+    if(!ip&&n<6){ return setTimeout(function(){ _ziyaretUyeIsaretle((n||0)+1); },2500); }
+    Promise.resolve(sb.rpc('ziyaret_uye_isaretle',{p_ziyaretci:vid,p_ip:ip})).catch(function(){});
+  }catch(e){}
+}
 async function startApp(){
+  try{ setTimeout(function(){ _ziyaretUyeIsaretle(0); },2500); }catch(e){}
   try{ if(S.profile&&S.profile.yonetici) localStorage.setItem('sh_no_track','1'); }catch(e){}
   setTimeout(_medyaButtons,0);
   setTimeout(()=>{try{initNotifs();}catch(e){}},1500);
