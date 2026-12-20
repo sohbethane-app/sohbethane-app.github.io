@@ -997,7 +997,7 @@ function renderTopla(){
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
         <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
-        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21c</span>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21e</span>
       </div>
       <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
     </section>
@@ -1748,6 +1748,19 @@ MY.imgRun=async function(){
   }
   drawRes(false); im.draw(items.length+' benzer sonuç geldi.',im.btns);
 };
+MY.imgSearchUrl=async function(url){
+  try{
+    if(ST.busy){ toast('Önceki arama bitsin','info'); return; }
+    if(ST.tab!=='topla'){ try{ MY.tab('topla'); }catch(e){} }
+    await MY.imgClear();
+    const thumb=url;
+    const draw=(msg,btns)=>{ const el=$('my-imgchip'); if(el) el.innerHTML='<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0;padding:.5rem .65rem;border:1px solid var(--brd,#30363d);border-radius:10px;background:var(--bg2,#161b22)"><img src="'+esc(thumb)+'" referrerpolicy="no-referrer" style="width:52px;height:52px;object-fit:cover;border-radius:8px"><div style="flex:1;min-width:160px;font-size:.82rem"><b>🖼 Resme göre arama</b><div class="my-muted">'+msg+'</div></div>'+(btns||'')+'<button class="btn btn-secondary btn-sm" onclick="MY.imgClear()">✕ Kaldır</button></div>'; };
+    ST._img={thumb,pub:url,path:''};
+    const btns='<button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'yandex\')">🪟 Yandex</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'bing\')">🪟 Bing</button><button class="btn btn-secondary btn-sm" onclick="MY.imgWin(\'google\')">🪟 Google Lens</button>';
+    ST._img.draw=draw; ST._img.btns=btns;
+    await MY.imgRun();
+  }catch(e){ toast('Resimle arama başarısız: '+(e.message||e),'error'); }
+};
 MY.imgSearch=async function(f){
   try{
     if(!f||!/^image\//.test(f.type||'')){ toast('Bir resim dosyası seç','info'); return; }
@@ -1785,12 +1798,12 @@ document.addEventListener('paste',e=>{
     const mm=html.match(/<img[^>]+src=["']([^"']+)["']/i);
     if(mm){
       let src=mm[1].replace(/&amp;/g,'&');
-      if(/^https?:\/\//i.test(src)){ e.preventDefault(); pasteUrls([src]); return; }
+      if(/^https?:\/\//i.test(src)){ e.preventDefault(); if(ST.tab==='topla') MY.imgSearchUrl(src); else pasteUrls([src]); return; }
       const dm=src.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
-      if(dm){ try{ const bin=atob(dm[2]); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); e.preventDefault(); pasteImages([new File([u8],'yapistirilan.'+(dm[1].split('/')[1]||'png').replace('jpeg','jpg'),{type:dm[1]})]); return; }catch(x){} }
+      if(dm){ try{ const bin=atob(dm[2]); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); e.preventDefault(); { const _f=new File([u8],'yapistirilan.'+(dm[1].split('/')[1]||'png').replace('jpeg','jpg'),{type:dm[1]}); if(ST.tab==='topla') MY.imgSearch(_f); else pasteImages([_f]); } return; }catch(x){} }
     }
     const plain=(cd.getData&&cd.getData('text/plain')||'').trim();
-    if(/^https?:\/\/\S+\.(gif|png|jpe?g|webp)(\?\S*)?$/i.test(plain)&&!(cd.files&&cd.files.length)){ e.preventDefault(); pasteUrls([plain]); return; }
+    if(/^https?:\/\/\S+\.(gif|png|jpe?g|webp)(\?\S*)?$/i.test(plain)&&!(cd.files&&cd.files.length)){ e.preventDefault(); if(ST.tab==='topla') MY.imgSearchUrl(plain); else pasteUrls([plain]); return; }
     const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
     if(!files.length) for(const it of (cd.items||[])){ if(it.kind==='file'&&/^image\//.test(it.type)){ const f=it.getAsFile(); if(f) files.push(f); } }
     if(!files.length) return;
