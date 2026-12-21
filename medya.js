@@ -997,7 +997,7 @@ function renderTopla(){
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
         <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
-        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21e</span>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21f</span>
       </div>
       <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
     </section>
@@ -1839,6 +1839,7 @@ async function _collect(reset){
   for(let i=0;i<mx;i++) lists.forEach(l=>{ const x=l[i]; if(x){ const key=x.url||x.metin; if(seen.has(key)) return; const ks=_isMedia(x)?_ik(x):[]; if(ks.some(k=>seen.has(k))) return; seen.add(key); ks.forEach(k=>seen.add(k)); mixed.push(x); } });
   if(ST.seenSnap) mixed.forEach(x=>{ if(_isMedia(x)) x._seen=ST.seenSnap.has(_sk(x.url)); });
   mixed.sort((a,b)=>(a._seen?1:0)-(b._seen?1:0));
+  try{ const _md=ST.modes||new Set(['resim']); const _gifU=x=>/\.gif(\?|#|$)|[?&/=]gif|giphy|tenor/i.test(x.url||''); for(let _k=mixed.length-1;_k>=0;_k--){ const x=mixed[_k]; if(x.tur==='emoji'||x.tur==='soz') continue; const t=x.tur||'resim'; let ok; if(t==='video') ok=_md.has('video'); else if(t==='gif'||_gifU(x)) ok=_md.has('gif')||_md.has('resim'); else ok=_md.has('resim'); if(!ok) mixed.splice(_k,1); } }catch(_e){}
   { const q0=ST.lastQuery||q; const keep=mixed.filter(x=>_relOK(x,q0)); const drop=mixed.length-keep.length; if(drop>0){ ST._relDrop=(reset?0:(ST._relDrop||0))+drop; ST.notes=(ST.notes||[]).filter(n=>!/alakasız/.test(n)); ST.notes.push('🎯 '+ST._relDrop+' alakasız sonuç elendi (adı/kaynağı aramana uymuyor). Süzmeyi kapatmak için arama çubuğundaki "🎯 Alakasızları ele" kutusunu kaldır.'); mixed.length=0; keep.forEach(x=>mixed.push(x)); } else if(reset) ST._relDrop=0; }
   if(!reset&&!mixed.length&&more&&(ST._empty=(ST._empty||0)+1)<=4){ ST.busy=false; return _collect(false); }
   if(!reset&&!mixed.length&&!ST.autoFill){ toast(more?'Yeni sonuç gelmedi, biraz sonra tekrar dene':'Bu aramada başka sonuç kalmadı','info'); }
@@ -1868,8 +1869,8 @@ function ic(n){ return '<svg viewBox="0 0 24 24" width="15" height="15" fill="no
 function resCard(r,i){
   let prev; const _ar=(r.w&&r.h)?Math.max(.55,Math.min(3,r.w/r.h)):((r.tur==='emoji'||r.tur==='soz')?1.2:1.4); const _fw=Math.round(_ar*170);
   if(r.tur==='emoji'||r.tur==='soz') prev=`<div class="my-prev txt" style="font-size:${r.tur==='emoji'?'1.8rem':'.82rem'}">${esc(r.metin)}</div>`;
-  else if(r.link) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();window.open('${esc(r.url)}','_blank','noopener,noreferrer')">${r.thumb?`<img data-turl="${esc(r.thumb)}" data-tfb="" alt="">`:'<div class="txt" style="font-size:1.6rem">🎬</div>'}<span class="my-play">↗</span></div>`;
-  else if(r.tur==='video'&&r.thumb) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb)}" data-tfb="" alt=""><span class="my-play">▶</span></div>`;
+  else if(r.link) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();${/youtube\.com\/watch\?v=[\w-]{11}/.test(r.url||'')?'MY.playRes('+i+',this)':'window.open(\''+esc(r.url)+'\',\'_blank\',\'noopener,noreferrer\')'}">${r.thumb?`<img data-turl="${esc(r.thumb)}" data-tfb="" alt="">`:'<div class="txt" style="font-size:1.6rem">🎬</div>'}<span class="my-play">↗</span></div>`;
+  else if(r.tur==='video'&&r.thumb) prev=`<div class="my-prev" style="position:relative;cursor:pointer" onclick="event.stopPropagation();MY.playRes(${i},this)"><img data-turl="${esc(r.thumb)}" data-tfb="" alt=""><span class="my-play">▶</span></div>`;
   else if(r.tur==='video') prev=`<div class="my-prev"><video data-vurl="${esc(r.url)}" ${r.thumb?'poster="'+esc(r.thumb)+'"':''} controls muted playsinline preload="metadata" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000" onclick="event.stopPropagation()"></video></div>`;
   else prev=`<div class="my-prev" style="cursor:zoom-in;aspect-ratio:${_ar}" onclick="event.stopPropagation();MY.zoom(${i})"><img data-turl="${esc(r.thumb||r.url)}" data-tfb="${esc(r.thumbFb||'')}" alt=""></div>`;
   const _fn=(ST.folders.find(f=>f.id===(ST.tf||ST.folderId))||{}).ad||'';
@@ -1907,7 +1908,7 @@ function drawRes(more){
     requestAnimationFrame(()=>{ if(!hadFocus) body.scrollTop=keep; requestAnimationFrame(()=>{ if(wrap) wrap.style.minHeight=''; if(!hadFocus) body.scrollTop=keep; }); });
   } else if(wrap) wrap.style.minHeight='';
 }
-MY.playRes=function(i,el){ const r=ST.res[i]; if(!r) return; el.onclick=null; el.style.cursor='default'; el.innerHTML=`<video data-vurl="${esc(r.url)}" controls autoplay playsinline referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000"></video>`; hydrateVideos(el); };
+MY.playRes=function(i,el){ const r=ST.res[i]; if(!r) return; el.onclick=null; el.style.cursor='default'; const _yt=String(r.url||'').match(/youtube\.com\/watch\?v=([\w-]{11})/); if(r.link&&_yt){ el.style.aspectRatio='16/9'; el.innerHTML='<iframe src="https://www.youtube.com/embed/'+_yt[1]+'?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="width:100%;height:100%;border:0;background:#000"></iframe>'; return; } el.innerHTML=`<video data-vurl="${esc(r.url)}" controls autoplay playsinline referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#000"></video>`; hydrateVideos(el); };
 MY.simClose=function(k){ delete ST.sims[k]; ST.res.forEach(r=>{ if(r._simOf===k) r._dead=1; }); drawRes(ST.more); };
 const _STOP=new Set(['the','and','for','with','gif','jpg','png','jpeg','mp4','webp','video','resim','image','photo']);
 MY.similar=async function(i,quiet){
