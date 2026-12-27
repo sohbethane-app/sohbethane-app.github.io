@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261220e">
+<meta name="sh-build" content="20261227a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -4184,6 +4184,7 @@ async function loadRooms(){
       }
     }
   }
+  S.rooms.forEach(r=>{ if(r._unread>0&&r.tur==='arsiv') _autoUnarchive(r); });
   S.rooms.sort((a,b)=>{
     const ta = a._lastMsg?.olusturma_tarihi||a.olusturma_tarihi;
     const tb = b._lastMsg?.olusturma_tarihi||b.olusturma_tarihi;
@@ -5248,7 +5249,7 @@ function subscribeRooms(){
       const name=S.profiles[m.gonderen_id]?.goruntu_adi||S.profiles[m.gonderen_id]?.kullanici_adi||'Biri';
       if(S.currentRoom?.id===m.oda_id){
         if(document.hidden&&_dedupNotify(r)){
-          r._unread=(r._unread||0)+1;
+          r._unread=(r._unread||0)+1; _autoUnarchive(r);
           renderRoomList(S.rooms);
           notifyMsg(r,name);
           updateTabBadge();
@@ -5256,7 +5257,7 @@ function subscribeRooms(){
         return;
       }
       if(_dedupNotify(r)){
-        r._unread=(r._unread||0)+1;
+        r._unread=(r._unread||0)+1; _autoUnarchive(r);
         renderRoomList(S.rooms);
         notifyMsg(r,name);
         updateTabBadge();
@@ -5307,7 +5308,7 @@ function subscribeRooms(){
             }
           }
           if(!mine&&document.hidden&&_dedupNotify(r)){
-            r._unread=(r._unread||0)+1;
+            r._unread=(r._unread||0)+1; _autoUnarchive(r);
             renderRoomList(S.rooms);
             notifyMsg(r,name);
           }
@@ -5316,7 +5317,7 @@ function subscribeRooms(){
           const msgs=await fetchMsg();
           if(msgs[0]) r._lastMsg=msgs[0];
           if(mine){ renderRoomList(S.rooms); } else if(_dedupNotify(r)){
-            r._unread=(r._unread||0)+1;
+            r._unread=(r._unread||0)+1; _autoUnarchive(r);
             renderRoomList(S.rooms);
             notifyMsg(r,name);
           }
@@ -6056,6 +6057,17 @@ async function renameRoom(roomId){
 }
 // --- Per-kullanıcı arşiv/silindi takibi (localStorage) ---
 function _userKey(suffix){ return `sh_${S.user?.id||'x'}_${suffix}`; }
+// Arşive alınan kişi mesaj atınca sohbet otomatik ana listeye döner
+function _autoUnarchive(r){
+  try{
+    if(!r) return false;
+    const arc=_getArchivedRooms(); if(!arc.has(r.id)) return false;
+    arc.delete(r.id); _setArchivedRooms(arc);
+    r.tur=r._originalTur&&r._originalTur!=='arsiv'?r._originalTur:'dm';
+    if(S.currentRoom&&S.currentRoom.id===r.id) S.currentRoom.tur=r.tur;
+    return true;
+  }catch(e){ return false; }
+}
 function _getArchivedRooms(){ try{ return new Set(JSON.parse(localStorage.getItem(_userKey('arsiv'))||'[]')); }catch(e){ return new Set(); } }
 function _setArchivedRooms(set){ try{ localStorage.setItem(_userKey('arsiv'),JSON.stringify([...set])); }catch(e){} }
 function _getDeletedRooms(){ try{ return new Set(JSON.parse(localStorage.getItem(_userKey('silindi'))||'[]')); }catch(e){ return new Set(); } }
