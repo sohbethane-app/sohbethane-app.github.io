@@ -3752,7 +3752,7 @@ async function doLogout(){
 function _ayrLoad(sec,arg){
   const go=()=>window.AYR&&window.AYR.open(sec,arg);
   if(window.AYR){ go(); return; }
-  const sc=document.createElement('script'); sc.src='ayarlar.js?v=20261227b'; sc.onload=go; sc.onerror=()=>toast('Ayarlar yüklenemedi','error');
+  const sc=document.createElement('script'); sc.src='ayarlar.js?v=20261227c'; sc.onload=go; sc.onerror=()=>toast('Ayarlar yüklenemedi','error');
   document.head.appendChild(sc);
 }
 // Gizlilik tercihleri (bu cihazda): okundu bilgisi, yazıyor göstergesi, arka planda ekranı gizle
