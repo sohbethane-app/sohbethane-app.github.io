@@ -10,7 +10,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.mymemory.translated.net https://translate.googleapis.com https://lingva.ml https://lingva.thedaviddelta.com https://ipapi.co https://ipwho.is https://www.cloudflare.com;">
 <meta name="referrer" content="no-referrer">
 <title>SohbetHane – Uçtan Uca Şifreli +18 Sohbet</title>
-<script>try{if(JSON.parse(localStorage.getItem('sh_priv')||'{}').baslik)document.title='Yeni Sekme';}catch(e){}</script>
+<script>try{if(JSON.parse(localStorage.getItem('sh_priv')||'{}').baslik){document.title='Yeni Sekme';var _f=document.createElement('link');_f.rel='icon';_f.href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="6" y="2" width="20" height="28" rx="3" fill="#dfe3e8"/><g fill="#9aa4b0"><rect x="10" y="9" width="12" height="2"/><rect x="10" y="14" width="12" height="2"/><rect x="10" y="19" width="12" height="2"/><rect x="10" y="24" width="12" height="2"/></g></svg>');document.head.appendChild(_f);window._noFav=1;}}catch(e){}</script>
 <meta name="description" content="SohbetHane: uçtan uca şifreli, +18 yetişkin sohbet uygulaması. Dünyanın her yerinden insanlarla özel sohbet, otomatik çeviri, konuya göre sohbet ortamı. Ücretsiz."><meta name="robots" content="noindex,follow"><meta name="rating" content="adult">
 <link rel="canonical" href="https://sohbethane-app.github.io/"><link rel="alternate" hreflang="id" href="https://sohbethane-app.github.io/id/"><link rel="alternate" hreflang="en" href="https://sohbethane-app.github.io/en/"><link rel="alternate" hreflang="x-default" href="https://sohbethane-app.github.io/en/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="SohbetHane"><meta property="og:title" content="SohbetHane – Uçtan Uca Şifreli +18 Sohbet"><meta property="og:description" content="SohbetHane: uçtan uca şifreli, +18 yetişkin sohbet uygulaması. Dünyanın her yerinden insanlarla özel sohbet, otomatik çeviri, konuya göre sohbet ortamı. Ücretsiz."><meta property="og:url" content="https://sohbethane-app.github.io/"><meta property="og:image" content="https://sohbethane-app.github.io/img/hero.jpg"><meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image">
@@ -3244,8 +3244,14 @@ function updateTabBadge(){
   try{
     const sz=32,cv=document.createElement('canvas');cv.width=sz;cv.height=sz;
     const cx=cv.getContext('2d');
+    if(_priv('baslik')){
+      // Sohbet olduğu anlaşılmasın: sade gri belge simgesi
+      cx.fillStyle='#dfe3e8';_rrect(cx,6,2,20,28,3);cx.fill();
+      cx.fillStyle='#9aa4b0';[9,14,19,24].forEach(y=>cx.fillRect(10,y,12,2));
+    } else {
     const gr=cx.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,'#ff5a6e');gr.addColorStop(1,'#ff9a62');cx.fillStyle=gr;_rrect(cx,0,0,sz,sz,8);cx.fill();
     cx.fillStyle='#fff';cx.font=`bold ${Math.round(sz*.58)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('S',sz/2,sz/2+1);
+    }
     if(n>0){
       cx.fillStyle='#e53e3e';cx.beginPath();cx.arc(sz*.76,sz*.26,sz*.28,0,2*Math.PI);cx.fill();
       cx.fillStyle='#fff';cx.font=`bold ${Math.round(sz*.22)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
