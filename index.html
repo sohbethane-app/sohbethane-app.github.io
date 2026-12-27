@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261227b">
+<meta name="sh-build" content="20261227c">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -1248,6 +1248,7 @@ body{height:100vh;height:var(--app-h,100dvh)}
       <button class="icon-btn" id="gizli-quick-btn" style="display:none" onclick="toggleGizliQuick()">🟢</button>
       <button class="icon-btn" title="Yeni sohbet" onclick="openModal('new-room-modal')">✏️</button>
       <button class="icon-btn" title="Davet" onclick="openModal('invite-modal')">✉️</button>
+      <button class="icon-btn" title="Story paylaş" onclick="_storyCreate()" style="background:linear-gradient(135deg,#ff5a6e,#ff9a62);border-radius:50%">📸</button>
       <button class="icon-btn" title="Ayarlar" onclick="_ayrLoad('main')">⚙️</button>
     </div>
     <!-- Invite link popup -->
@@ -3893,6 +3894,13 @@ async function kalipSend(i){ const it=(window._kalipItems||[])[i]; if(!it||!S.cu
     new MutationObserver(function(){ if(!_kalipAuto||!(S.profile&&S.profile.yonetici)||!S.currentRoom) return; clearTimeout(tm); tm=setTimeout(function(){ const last=(S.messages||[]).slice(-1)[0]; if(last&&last.gonderen_id!==S.user.id) kalipOpen(); },700); }).observe(c,{childList:true}); }
   setInterval(arm,3000);
 })();
+function _storyLoad(){
+  return new Promise((res)=>{
+    if(window.SH_STORY) return res();
+    const sc=document.createElement('script'); sc.src='story.js?v=20261227a'; sc.onload=()=>res(); sc.onerror=()=>res(); document.head.appendChild(sc);
+  });
+}
+function _storyCreate(){ _storyLoad().then(()=>{ if(window.SH_STORY){ SH_STORY.create(); } else toast('Story yüklenemedi','error'); }); }
 function _ziyaretUyeIsaretle(n){
   try{
     const vid=localStorage.getItem('sh_vid')||'', ip=localStorage.getItem('sh_trk_ip')||null;
@@ -3905,6 +3913,7 @@ async function startApp(){
   try{ setTimeout(function(){ _ziyaretUyeIsaretle(0); },2500); }catch(e){}
   try{ if(S.profile&&S.profile.yonetici) localStorage.setItem('sh_no_track','1'); }catch(e){}
   setTimeout(_medyaButtons,0);
+  setTimeout(()=>{ try{ _storyLoad().then(()=>window.SH_STORY&&SH_STORY.init()); }catch(e){} },1200);
   setTimeout(()=>{try{initNotifs();}catch(e){}},1500);
   // Yönetici "online kullanıcıları yenile" dediğinde: sürüm kontrolü hemen yapılır (yalnızca yeni sürüm varsa yenilenir)
   try{ sb.channel('sh_update').on('broadcast',{event:'reload'},()=>{ try{ window._shCheckUpdate&&window._shCheckUpdate(); }catch(_){} }).subscribe(); }catch(e){}
