@@ -96,7 +96,7 @@ async function loadServer(){
 }
 
 // ───────── gizlilik (bu cihazda) ─────────
-function privGet(){ try{ return Object.assign({okundu:true,yaziyor:true,blur:false},JSON.parse(localStorage.getItem('sh_priv')||'{}')); }catch(e){ return {okundu:true,yaziyor:true,blur:false}; } }
+function privGet(){ try{ return Object.assign({okundu:true,yaziyor:true,blur:false,baslik:false},JSON.parse(localStorage.getItem('sh_priv')||'{}')); }catch(e){ return {okundu:true,yaziyor:true,blur:false,baslik:false}; } }
 function privSet(k,v){ const p=privGet(); p[k]=v; try{ localStorage.setItem('sh_priv',JSON.stringify(p)); }catch(e){} }
 
 // ───────── yardımcılar ─────────
@@ -209,6 +209,7 @@ function secGizlilik(){
   <div class="ay-card">
   ${row('🔒 Uygulama kilidi','Parmak izi, PIN veya desenle aç. Telefon başkasının eline geçse bile sohbetlerin güvende','<button class="ay-btn" onclick="alOpenSetup()">Ayarla</button>')}
   ${row('🙈 Arka planda ekranı gizle','Başka uygulamaya geçtiğinde / sekmeyi gizlediğinde sohbetlerin ekranda görünmez (en iyi çaba)',sw('ay-p-blur',pv.blur))}
+  ${row('🏷️ Sekme / görev çubuğu adını gizle','Tarayıcı sekmesinde ve Windows görev çubuğunda "SohbetHane" yazmaz, "Yeni Sekme" görünür (okunmamış mesaj sayısı (1) şeklinde kalır)',sw('ay-p-baslik',pv.baslik))}
   ${row('🕵️ Siteyi bu IP adresimden gizle','Açıkken bu internet bağlantısından (IP) siteyi açan herkes "404 Sayfa bulunamadı" görür. Sen girmek için 404 yazısına 5 kez hızlıca dokunup kullanıcı adı ve şifreni girersin. IP değişirse (mobil veri, başka ağ) koruma o ağda geçerli olmaz',sw('ay-p-ip',false))}
   ${row('📲 Tüm cihazlardan çıkış yap','Açık olan bütün oturumları kapatır (telefon, bilgisayar). Tekrar giriş yapman gerekir','<button class="ay-btn dng" id="ay-global">Çıkış</button>')}</div>
   <div class="ay-ct">Şifreleme anahtarın</div>
@@ -229,6 +230,7 @@ function secGizlilik(){
       toast(v?'Site bu IP adresinden gizlendi 🕵️':'Site bu IP adresine tekrar açıldı','success');
     }catch(x){ el.checked=!v; toast('İşlem yapılamadı: '+(x.message||x),'error'); }
   };
+  g('ay-p-baslik').onchange=e=>{ privSet('baslik',e.target.checked); try{ updateTabBadge(); }catch(x){} toast(e.target.checked?'Sekme adı gizlendi':'Sekme adı gösteriliyor','info'); };
   g('ay-p-blur').onchange=e=>{ privSet('blur',e.target.checked); toast(e.target.checked?'Ekran gizleme açık 🙈':'Ekran gizleme kapalı','info'); };
   g('ay-p-tak').onchange=async e=>{ const v=e.target.checked; const {error}=await sb.from('profiller').update({takipci_gizli:v}).eq('id',S.user.id); if(error){ toast(error.message,'error'); e.target.checked=!v; return; } if(S.profile) S.profile.takipci_gizli=v; toast(v?'Takipçilerin gizlendi':'Takipçi listen görünür','success'); };
   g('ay-global').onclick=async()=>{ if(!confirm('Tüm cihazlardaki oturumlar kapatılacak. Devam edilsin mi?')) return; try{ await sb.auth.signOut({scope:'global'}); }catch(e){} location.reload(); };

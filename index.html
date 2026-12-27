@@ -10,13 +10,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.mymemory.translated.net https://translate.googleapis.com https://lingva.ml https://lingva.thedaviddelta.com https://ipapi.co https://ipwho.is https://www.cloudflare.com;">
 <meta name="referrer" content="no-referrer">
 <title>SohbetHane – Uçtan Uca Şifreli +18 Sohbet</title>
+<script>try{if(JSON.parse(localStorage.getItem('sh_priv')||'{}').baslik)document.title='Yeni Sekme';}catch(e){}</script>
 <meta name="description" content="SohbetHane: uçtan uca şifreli, +18 yetişkin sohbet uygulaması. Dünyanın her yerinden insanlarla özel sohbet, otomatik çeviri, konuya göre sohbet ortamı. Ücretsiz."><meta name="robots" content="noindex,follow"><meta name="rating" content="adult">
 <link rel="canonical" href="https://sohbethane-app.github.io/"><link rel="alternate" hreflang="id" href="https://sohbethane-app.github.io/id/"><link rel="alternate" hreflang="en" href="https://sohbethane-app.github.io/en/"><link rel="alternate" hreflang="x-default" href="https://sohbethane-app.github.io/en/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="SohbetHane"><meta property="og:title" content="SohbetHane – Uçtan Uca Şifreli +18 Sohbet"><meta property="og:description" content="SohbetHane: uçtan uca şifreli, +18 yetişkin sohbet uygulaması. Dünyanın her yerinden insanlarla özel sohbet, otomatik çeviri, konuya göre sohbet ortamı. Ücretsiz."><meta property="og:url" content="https://sohbethane-app.github.io/"><meta property="og:image" content="https://sohbethane-app.github.io/img/hero.jpg"><meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261227a">
+<meta name="sh-build" content="20261227b">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3238,7 +3239,7 @@ function _rrect(cx,x,y,w,h,r){
 function updateTabBadge(){
   try{ updateNavBadges(); }catch(_){}
   const n=(S.rooms||[]).reduce((s,r)=>s+(r._unread||0),0);
-  document.title=n>0?`(${n}) SohbetHane`:'SohbetHane';
+  document.title=_priv('baslik')?(n>0?`(${n})`:'Yeni Sekme'):(n>0?`(${n}) SohbetHane`:'SohbetHane');
   try{ _badgeSet(n); }catch(_){}
   try{
     const sz=32,cv=document.createElement('canvas');cv.width=sz;cv.height=sz;
@@ -3745,11 +3746,11 @@ async function doLogout(){
 function _ayrLoad(sec,arg){
   const go=()=>window.AYR&&window.AYR.open(sec,arg);
   if(window.AYR){ go(); return; }
-  const sc=document.createElement('script'); sc.src='ayarlar.js?v=20261227a'; sc.onload=go; sc.onerror=()=>toast('Ayarlar yüklenemedi','error');
+  const sc=document.createElement('script'); sc.src='ayarlar.js?v=20261227b'; sc.onload=go; sc.onerror=()=>toast('Ayarlar yüklenemedi','error');
   document.head.appendChild(sc);
 }
 // Gizlilik tercihleri (bu cihazda): okundu bilgisi, yazıyor göstergesi, arka planda ekranı gizle
-function _priv(k){ try{ const p=JSON.parse(localStorage.getItem('sh_priv')||'{}'); return k==='blur'?!!p.blur:p[k]!==false; }catch(e){ return k!=='blur'; } }
+function _priv(k){ try{ const p=JSON.parse(localStorage.getItem('sh_priv')||'{}'); return (k==='blur'||k==='baslik')?!!p[k]:p[k]!==false; }catch(e){ return k!=='blur'; } }
 (function(){
   let ov=null;
   const on=()=>{ if(!_priv('blur')||ov) return; ov=document.createElement('div'); ov.id='priv-blur'; ov.style.cssText='position:fixed;inset:0;z-index:2147482000;background:#0d0a12;display:flex;align-items:center;justify-content:center;font-size:3.2rem;color:#fff'; ov.textContent='🔒'; document.body.appendChild(ov); };
