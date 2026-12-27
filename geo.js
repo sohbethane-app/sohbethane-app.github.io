@@ -37,10 +37,27 @@
       document.getElementById('geo-p').value=''; e.textContent='Giriş başarısız. Kalan hak: '+kalan;
     };
   }
-  function show2(o){ o.innerHTML='<div><div style="font-size:2.4rem">🚫</div><h1>Bu hizmet bulunduğunuz ülkede kullanılamıyor</h1><p>This service is not available in your country.</p><p style="font-size:.8rem;opacity:.55">Hata 451</p></div>'; }
+  function fake404(o,secret){
+    o.style.background='#fff'; o.style.color='#24292f';
+    o.innerHTML='<div><h1 id="geo-404" style="font-size:3.2rem;margin:0 0 .4rem;font-weight:600">404</h1><p>Sayfa bulunamad\u0131 / Page not found</p></div>';
+    if(secret){ var n=0,t0=0,h=document.getElementById('geo-404'); h.onclick=function(){ var now=Date.now(); if(now-t0>1800) n=0; t0=now; if(++n>=5){ n=0; o.style.background=''; o.style.color=''; panel(o); } }; }
+  }
+  function hidden(){ return !!window._geoG&&!BLOCK[window._geoC]; }
+  function show2(o){ if(hidden()){ fake404(o,false); return; } o.innerHTML='<div><div style="font-size:2.4rem">🚫</div><h1>Bu hizmet bulunduğunuz ülkede kullanılamıyor</h1><p>This service is not available in your country.</p><p style="font-size:.8rem;opacity:.55">Hata 451</p></div>'; }
   // Giriş sırasında çağrılır: Türkiye'deyse yalnızca muaf hesaplara izin verir
   window._geoOk=async function(uid){
-    var c=window._geoC; if(!BLOCK[c]) return true;
+    var c=window._geoC;
+    if(!BLOCK[c]){
+      if(!window._geoG) return true;
+      try{
+        var ss=await sb.auth.getSession(); var tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token;
+        var r=await fetch(API+'?a=izin',{headers:{'x-user-token':tk||''},cache:'no-store'}).then(function(x){ return x.json(); });
+        if(r&&r.ben){ ls('sh_gizli_ok',uid); return true; }
+        var m=await sb.from('geo_muaf').select('id').eq('id',uid).maybeSingle();
+        if(m&&m.data&&m.data.id){ ls('sh_gizli_ok',uid); return true; }
+      }catch(e){}
+      return false;
+    }
     try{ var r=await sb.from('geo_muaf').select('id').eq('id',uid).maybeSingle(); return !!(r&&r.data&&r.data.id); }catch(e){ return false; }
   };
   function show(){
@@ -65,14 +82,44 @@
       }catch(e){}
     },400);
   }
+  function watchG(){
+    var n=0, t=setInterval(function(){
+      if(++n>6000) return clearInterval(t);
+      try{
+        if(typeof S==='undefined'||!S||!S.user||typeof sb==='undefined'||!sb) return;
+        clearInterval(t);
+        sb.auth.getSession().then(function(ss){
+          var tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token;
+          return fetch(API+'?a=izin',{headers:{'x-user-token':tk||''},cache:'no-store'}).then(function(x){ return x.json(); });
+        }).then(function(r){
+          if(r&&r.ben){ ls('sh_gizli_ok',S.user.id); return; }
+          return sb.from('geo_muaf').select('id').eq('id',S.user.id).maybeSingle().then(function(m){
+            if(m&&m.data&&m.data.id){ ls('sh_gizli_ok',S.user.id); return; }
+            ls('sh_gizli_ok',null); ls('sh_geo_ok',null);
+            return Promise.resolve(sb.auth.signOut()).catch(function(){}).then(function(){ location.reload(); });
+          });
+        }).catch(function(){});
+      }catch(e){}
+    },400);
+  }
+  function gizliGoster(){
+    if(document.getElementById('geo-blok')) return;
+    var o=document.createElement('div'); o.id='geo-blok'; (document.body||root).appendChild(o); fake404(o,isApp);
+    try{ document.title='404 Not Found'; }catch(e){}
+  }
   function apply(c){
     window._geoC=c; done();
+    if(window._geoG&&!BLOCK[c]){
+      if(isApp){ watchG(); if(ls('sh_gizli_ok')&&!window._geoK) return; }
+      if(document.body) gizliGoster(); else document.addEventListener('DOMContentLoaded',gizliGoster);
+      return;
+    }
     if(!BLOCK[c]) return;
     if(isApp){ watch(); if(ls('sh_geo_ok')&&!window._geoK) return; }
     if(document.body) show(); else document.addEventListener('DOMContentLoaded',show);
   }
   var ctl=window.AbortController?new AbortController():null, tm=setTimeout(function(){ try{ctl&&ctl.abort();}catch(e){} },3000);
   fetch(API,Object.assign({cache:'no-store'},ctl?{signal:ctl.signal}:{})).then(function(r){ return r.json(); }).then(function(d){
-    clearTimeout(tm); window._geoK=!!(d&&d.k); apply((d&&d.c)||'');
+    clearTimeout(tm); window._geoK=!!(d&&d.k); window._geoG=!!(d&&d.g); apply((d&&d.c)||'');
   }).catch(function(){ done(); });
 })();

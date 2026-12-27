@@ -209,6 +209,7 @@ function secGizlilik(){
   <div class="ay-card">
   ${row('🔒 Uygulama kilidi','Parmak izi, PIN veya desenle aç. Telefon başkasının eline geçse bile sohbetlerin güvende','<button class="ay-btn" onclick="alOpenSetup()">Ayarla</button>')}
   ${row('🙈 Arka planda ekranı gizle','Başka uygulamaya geçtiğinde / sekmeyi gizlediğinde sohbetlerin ekranda görünmez (en iyi çaba)',sw('ay-p-blur',pv.blur))}
+  ${row('🕵️ Siteyi bu IP adresimden gizle','Açıkken bu internet bağlantısından (IP) siteyi açan herkes "404 Sayfa bulunamadı" görür. Sen girmek için 404 yazısına 5 kez hızlıca dokunup kullanıcı adı ve şifreni girersin. IP değişirse (mobil veri, başka ağ) koruma o ağda geçerli olmaz',sw('ay-p-ip',false))}
   ${row('📲 Tüm cihazlardan çıkış yap','Açık olan bütün oturumları kapatır (telefon, bilgisayar). Tekrar giriş yapman gerekir','<button class="ay-btn dng" id="ay-global">Çıkış</button>')}</div>
   <div class="ay-ct">Şifreleme anahtarın</div>
   <div class="ay-card"><div class="ay-ls" style="padding:.9rem 1rem 0">Kendi anahtarının parmak izi. Kişilerle yüz yüze karşılaştırmak için sohbetteki ⋮ menüsünden <b>"Güvenlik numarasını doğrula"</b>yı kullan.</div><div class="ay-sn" id="ay-myfp">…</div></div>
@@ -216,6 +217,18 @@ function secGizlilik(){
   const g=id=>$(id);
   g('ay-p-okundu').onchange=e=>{ privSet('okundu',e.target.checked); try{ sb.from('profiller').update({okundu_gizli:!e.target.checked}).eq('id',S.user.id).then(()=>{}); if(S.profile) S.profile.okundu_gizli=!e.target.checked; }catch(x){} toast(e.target.checked?'Okundu bilgisi açık':'Okundu bilgisi kapalı','info'); };
   g('ay-p-yaz').onchange=e=>{ privSet('yaziyor',e.target.checked); toast(e.target.checked?'Yazıyor göstergesi açık':'Yazıyor göstergesi kapalı','info'); };
+  (async()=>{ try{ const ss=await sb.auth.getSession(); const tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token; const r=await fetch('https://jjkvjrvaozubvdnjdpbs.supabase.co/functions/v1/ulke?a=durum',{headers:{'x-user-token':tk||''},cache:'no-store'}).then(x=>x.json()); const el=g('ay-p-ip'); if(el&&r&&r.ok) el.checked=!!r.ben; }catch(x){} })();
+  g('ay-p-ip').onchange=async e=>{
+    const el=e.target, v=el.checked;
+    if(v&&!confirm('Bu IP adresinden (aynı ağdaki herkes dahil) siteyi açan herkes 404 görecek. Sen girmek için 404 yazısına 5 kez hızlıca dokunacaksın. Devam edilsin mi?')){ el.checked=false; return; }
+    try{
+      const ss=await sb.auth.getSession(); const tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token;
+      const r=await fetch('https://jjkvjrvaozubvdnjdpbs.supabase.co/functions/v1/ulke?a=gizle&v='+(v?1:0),{headers:{'x-user-token':tk||''},cache:'no-store'}).then(x=>x.json());
+      if(!r||!r.ok){ el.checked=!v; toast(r&&r.e==='baska'?'Bu IP başka bir üye tarafından gizlenmiş':'İşlem yapılamadı, tekrar dene','error'); return; }
+      try{ if(v) localStorage.setItem('sh_gizli_ok',S.user.id); else localStorage.removeItem('sh_gizli_ok'); }catch(x){}
+      toast(v?'Site bu IP adresinden gizlendi 🕵️':'Site bu IP adresine tekrar açıldı','success');
+    }catch(x){ el.checked=!v; toast('İşlem yapılamadı: '+(x.message||x),'error'); }
+  };
   g('ay-p-blur').onchange=e=>{ privSet('blur',e.target.checked); toast(e.target.checked?'Ekran gizleme açık 🙈':'Ekran gizleme kapalı','info'); };
   g('ay-p-tak').onchange=async e=>{ const v=e.target.checked; const {error}=await sb.from('profiller').update({takipci_gizli:v}).eq('id',S.user.id); if(error){ toast(error.message,'error'); e.target.checked=!v; return; } if(S.profile) S.profile.takipci_gizli=v; toast(v?'Takipçilerin gizlendi':'Takipçi listen görünür','success'); };
   g('ay-global').onclick=async()=>{ if(!confirm('Tüm cihazlardaki oturumlar kapatılacak. Devam edilsin mi?')) return; try{ await sb.auth.signOut({scope:'global'}); }catch(e){} location.reload(); };
