@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="sh-build" content="20261227c">
+<meta name="sh-build" content="20261230a">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SohbetHane">
 <meta name="theme-color" content="#0c0a10">
@@ -3264,6 +3264,15 @@ function updateTabBadge(){
   }catch(e){}
 }
 // When user switches back to this tab, clear unread for the open room
+function _clearCurUnread(){
+  try{
+    if(document.hidden||!S.currentRoom) return;
+    const r=S.rooms.find(r=>r.id===S.currentRoom.id);
+    if(r&&r._unread){ r._unread=0; renderRoomList(S.rooms); updateTabBadge(); }
+  }catch(_){}
+}
+window.addEventListener('focus',_clearCurUnread);
+setInterval(()=>{ _clearCurUnread(); try{ updateTabBadge(); }catch(_){} },20000);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&S.currentRoom){
     const r=S.rooms.find(r=>r.id===S.currentRoom.id);
@@ -5278,6 +5287,15 @@ function subscribeRooms(){
         notifyMsg(r,name);
         updateTabBadge();
       }
+    })
+    // Mesaj başka cihazda (telefon vb.) okunduysa bu cihazdaki sayaç da sıfırlansın
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'oda_uyeleri',filter:`kullanici_id=eq.${S.user.id}`},payload=>{
+      try{
+        const n=payload.new||{}; const r=S.rooms.find(x=>x.id===n.oda_id);
+        if(!r||!r._unread||!n.son_gorulme) return;
+        const last=r._lastMsg?new Date(r._lastMsg.olusturma_tarihi):null;
+        if(!last||new Date(n.son_gorulme)>=last){ r._unread=0; renderRoomList(S.rooms); updateTabBadge(); }
+      }catch(_){}
     })
     .subscribe();
   S.globalSubs.push(pgCh);
