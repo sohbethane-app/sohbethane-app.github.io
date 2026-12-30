@@ -816,6 +816,13 @@ const SRC={
   bing_pin:{ad:'Pinterest — Bing üzerinden (anahtarsız)',tur:'resim',free:true},
   bing_pin_gif:{ad:'GIF — Pinterest, Bing üzerinden (anahtarsız)',tur:'gif',free:true},
   bing_giphy:{ad:'GIF — Giphy/Tenor (anahtarsız)',tur:'gif',free:true},
+  bing_vk_vid:{ad:'Video — VK (Bing üzerinden, bağlantı, anahtarsız)',tur:'video',free:true},
+  yandex_vk_vid:{ad:'Video — VK (Yandex üzerinden, bağlantı, anahtarsız)',tur:'video',free:true},
+  bing_vk_img:{ad:'Resim — VK (Bing üzerinden, anahtarsız)',tur:'resim',free:true},
+  bing_sexcom:{ad:'Resim — sex.com (Bing üzerinden, anahtarsız)',tur:'resim',free:true},
+  bing_sexcom_gif:{ad:'GIF — sex.com (Bing üzerinden, anahtarsız)',tur:'gif',free:true},
+  bing_sexcom_vid:{ad:'Video — sex.com (Bing üzerinden, bağlantı, anahtarsız)',tur:'video',free:true},
+  yandex_sexcom_vid:{ad:'Video — sex.com (Yandex üzerinden, bağlantı, anahtarsız)',tur:'video',free:true},
   giphy:{ad:'GIF — Giphy',tur:'gif',key:'giphy',link:'developers.giphy.com'},
   pexels_img:{ad:'Resim — Pexels',tur:'resim',key:'pexels',link:'pexels.com/api'},
   pexels_vid:{ad:'Video — Pexels',tur:'video',key:'pexels',link:'pexels.com/api'},
@@ -981,7 +988,7 @@ MY.tarz=function(i){
 function tarzRow(){ return '<div class="my-row" style="gap:.35rem"><span class="my-muted">Tarz:</span>'+TARZ.map((t,i)=>`<button class="btn btn-secondary btn-sm" style="border-radius:999px" onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')+'</div>'; }
 const BM_CODE="javascript:(async()=>{for(let i=0;i<6;i++){scrollTo(0,document.body.scrollHeight);await new Promise(r=>setTimeout(r,800));}const h=document.documentElement.innerHTML.replace(/&quot;/g,'\"').replace(/&amp;/g,'&');const s=new Set();for(const m of h.matchAll(/\"img_href\":\"(https?:[^\"]+)\"/g))s.add(m[1].replace(/^http:/,'https:'));for(const i of document.images){if(i.naturalWidth>200&&/^https?:/.test(i.src)&&!/yandex|ya\\.ru|bing\\.com|gstatic/.test(i.src))s.add(i.src);}const t=[...s].join(' ');try{await navigator.clipboard.writeText(t);alert(s.size+' resim adresi kopyalandı. SohbetHane Multimedya arama kutusuna yapıştır (Ctrl+V).');}catch(e){prompt(s.size+' adres: hepsini kopyala (Ctrl+A, Ctrl+C):',t);}})();";
 function _tzTabs(){ return [['resim','🖼','Resim'],['gif','🎞','GIF'],['video','🎬','Video']].map(([k,ic,l])=>`<button class="${ST.modes.has(k)?'on':''}" onclick="MY.setMode('${k}')"><span>${ic}</span>${l}</button>`).join(''); }
-function _tzEng(){ return [['yandex','Yandex'],['ddg','DuckDuckGo'],['bing','Bing'],['google','Google'],['hepsi','Hepsi']].map(([v,l])=>`<button class="${ST.eng===v?'on':''}" onclick="MY.setEng('${v}')">${l}</button>`).join(''); }
+function _tzEng(){ return [['yandex','Yandex'],['ddg','DuckDuckGo'],['bing','Bing'],['google','Google'],['vk','VK'],['sexcom','Sex.com'],['hepsi','Hepsi']].map(([v,l])=>`<button class="${ST.eng===v?'on':''}" onclick="MY.setEng('${v}')">${l}</button>`).join(''); }
 function renderTopla(){
   const body=$('my-body');
   const fopts=`<option value="__auto__" ${(ST.tf||'__auto__')==='__auto__'?'selected':''}>🤖 Otomatik — içeriğe göre klasöre koy (yoksa yeni klasör aç)</option>`+ST.folders.map(f=>`<option value="${f.id}" ${f.id===ST.tf?'selected':''}>${esc(f.ad)}</option>`).join('');
@@ -997,7 +1004,7 @@ function renderTopla(){
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
         <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
-        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21f</span>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21g</span>
       </div>
       <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
     </section>
@@ -1325,9 +1332,9 @@ MY.pinPlace=async function(){
   ST.lastQuery=lq; drawRes(false);
   toast('📌 Yerleştirildi: '+summary.join(', '),'success');
 };
-const ENG={resim:{yandex:['yandex_free_img'],ddg:['ddg_img'],bing:['bing_img'],google:['google_free_img'],hepsi:['yandex_free_img','ddg_img','bing_img','google_free_img']},
-  gif:{yandex:['yandex_free_gif'],ddg:['ddg_gif'],bing:['bing_gif'],google:['google_free_gif'],hepsi:['yandex_free_gif','ddg_gif','bing_gif','google_free_gif']},
-  video:{yandex:['yandex_free_vid'],ddg:['bing_vid'],bing:['bing_vid'],google:['bing_vid'],hepsi:['yandex_free_vid','bing_vid']}};
+const ENG={resim:{yandex:['yandex_free_img'],ddg:['ddg_img'],bing:['bing_img'],google:['google_free_img'],vk:['bing_vk_img'],sexcom:['bing_sexcom'],hepsi:['yandex_free_img','ddg_img','bing_img','google_free_img','bing_sexcom']},
+  gif:{yandex:['yandex_free_gif'],ddg:['ddg_gif'],bing:['bing_gif'],google:['google_free_gif'],vk:['bing_vk_img'],sexcom:['bing_sexcom_gif'],hepsi:['yandex_free_gif','ddg_gif','bing_gif','google_free_gif','bing_sexcom_gif']},
+  video:{yandex:['yandex_free_vid'],ddg:['bing_vid'],bing:['bing_vid'],google:['bing_vid'],vk:['bing_vk_vid','yandex_vk_vid'],sexcom:['bing_sexcom_vid','yandex_sexcom_vid'],hepsi:['yandex_free_vid','bing_vid','bing_vk_vid','bing_sexcom_vid']}};
 function applyMode(){ const l=[]; ST.modes.forEach(m=>{ ((ENG[m]&&ENG[m][ST.eng])||[]).forEach(k=>{ if(l.indexOf(k)<0) l.push(k); }); }); ST.srcs=new Set(l.length?l:['yandex_free_img']); srcRefresh(); }
 function _again(){ const q=($('my-tq')?.value||'').trim(); if(q) MY.collect(true); }
 MY.setMode=function(m){ if(ST.modes.has(m)){ if(ST.modes.size>1) ST.modes.delete(m); else { toast('En az bir tür seçili olmalı','info'); return; } } else ST.modes.add(m); ST.lastQuery=($('my-tq')?.value||ST.lastQuery||'').trim(); applyMode(); renderTopla(); _again(); };
@@ -1516,14 +1523,14 @@ function linkVideos(html,q,pfx,page,max){
   }
   return out;
 }
-async function yandexVideo(q,page){
-  const j=await PH('https://yandex.com/video/search?text='+encodeURIComponent(q)+'&p='+page); const html=j.text||'';
+async function yandexVideo(q,page,site){
+  const j=await PH('https://yandex.com/video/search?text='+encodeURIComponent(site?q+' '+site:q)+'&p='+page); const html=j.text||'';
   const out=linkVideos(html,q,'yv',page);
   if(!out.length){ if(/showcaptcha|smartcaptcha|checkcaptcha/i.test(html.slice(0,12000))) throw new Error('Yandex doğrulama (captcha) istedi: sunucu adresi geçici engellenmiş olabilir. Biraz sonra dene.'); throw new Error('Yandex video sonucu bulunamadı (sayfa yapısı değişmiş olabilir)'); }
   return out;
 }
-async function bingVideo(q,page){
-  const j=await PH('https://www.bing.com/videos/search?q='+encodeURIComponent(q)+'&first='+(page*35+1)+'&setlang=tr'); const html=j.text||'';
+async function bingVideo(q,page,site){
+  const j=await PH('https://www.bing.com/videos/search?q='+encodeURIComponent(site?q+' '+site:q)+'&first='+(page*35+1)+'&setlang=tr'); const html=j.text||'';
   const out=linkVideos(html,q,'bv',page);
   if(!out.length) throw new Error('Bing video sonucu bulunamadı (sayfa yapısı değişmiş olabilir)');
   return out;
@@ -1561,6 +1568,10 @@ async function searchSrc(src,q,page){
   if(src==='archive_vid') return archiveVideos(q,page);
   if(src==='yandex_free_vid') return yandexVideo(q,page);
   if(src==='bing_vid') return bingVideo(q,page);
+  if(src==='bing_vk_vid') return bingVideo(q,page,'(site:vk.com OR site:vk.ru OR site:vkvideo.ru)');
+  if(src==='yandex_vk_vid') return yandexVideo(q,page,'(site:vk.com | site:vkvideo.ru | site:vk.ru)');
+  if(src==='bing_sexcom_vid') return bingVideo(q,page,'site:sex.com');
+  if(src==='yandex_sexcom_vid') return yandexVideo(q,page,'site:sex.com');
   if(src==='commons_vid'){
     q=await toEn(q);
     const one=async mime=>{
@@ -1616,6 +1627,9 @@ async function searchSrc(src,q,page){
   if(src==='ddg_img') return ddgSearch(q,page,false);
   if(src==='ddg_gif') return ddgSearch(q,page,true);
   if(src==='bing_gif') return bingSearch(q,page,true);
+  if(src==='bing_vk_img') return bingSearch(q,page,false,'(site:vk.com OR site:vk.ru OR site:vkvideo.ru)');
+  if(src==='bing_sexcom') return bingSearch(q,page,false,'site:sex.com');
+  if(src==='bing_sexcom_gif') return bingSearch(q,page,true,'site:sex.com');
   if(src==='bing_pin') return bingSearch(q,page,false,'site:pinterest.com');
   if(src==='bing_pin_gif') return bingSearch(q,page,true,'site:pinterest.com');
   if(src==='bing_giphy') return bingSearch(q,page,true,'(site:giphy.com OR site:tenor.com)');
