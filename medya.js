@@ -611,6 +611,7 @@ async function drawGrid(){
   const bar=`<div class="my-row" style="position:sticky;top:0;z-index:5;background:var(--bg2,#0d1117);padding:.3rem 0">
       <button class="btn btn-secondary btn-sm" onclick="MY.lSelAll()">${nsel&&nsel===items.length?'Seçimi bırak':'☑ Tümünü seç ('+items.length+')'}</button>
       <button class="btn btn-danger btn-sm" ${nsel?'':'disabled'} onclick="MY.lDelSel()">🗑 Seçilenleri sil (${nsel})</button>
+      ${ST.folderId&&!ST.q?`<button class="btn btn-secondary btn-sm" title="Bu klasördeki yanlış yerdeki resim/GIF/videoları etiketine göre uygun klasöre taşı" onclick="MY.fixScan('klasor')">🧭 Bu klasörü düzelt</button>`:''}
       <select class="btn btn-secondary btn-sm" ${nsel?'':'disabled'} onchange="MY.lMoveSel(this.value)"><option value="">Seçilenleri taşı…</option>${fopts}</select>
     </div>`;
   const card=it=>{
@@ -1006,7 +1007,7 @@ function renderTopla(){
         <details class="tz-det"><summary>🎚 Filtreler</summary><div class="tz-flt">${vidOnly?'<span class="my-muted">Video aramasında filtre yok</span>':`${sel("MY.setFlt('size',this.value)",[['','Boyut: hepsi'],['large','Büyük'],['medium','Orta'],['small','Küçük']],ST.yf.size)}${sel("MY.setFlt('orient',this.value)",[['','Yön: hepsi'],['horizontal','Yatay'],['vertical','Dikey'],['square','Kare']],ST.yf.orient)}${sel("MY.setFlt('type',this.value)",[['','Tür: hepsi'],['photo','Fotoğraf'],['clipart','Çizim/Clipart'],['lineart','Karakalem'],['face','Yüz'],['demotivator','Demotivatör']],ST.yf.type)}${sel("MY.setFlt('color',this.value)",[['','Renk: hepsi'],['color','Renkli'],['gray','Siyah-beyaz'],['red','Kırmızı'],['orange','Turuncu'],['yellow','Sarı'],['green','Yeşil'],['cyan','Turkuaz'],['blue','Mavi'],['violet','Mor'],['white','Beyaz'],['black','Siyah']],ST.yf.color)}`}</div></details>
         <label class="tz-chk" title="Adı ve kaynağı aradığın kelimeyle uyuşmayan sonuçları listeden çıkarır"><input type="checkbox" ${ST.relOn===false?'':'checked'} onchange="MY.setRel(this.checked)"> 🎯 Alakasızları ele</label>
         <details class="tz-det"><summary>⚙ Gelişmiş kaynaklar</summary><div id="my-srcs" class="tz-flt">${srcChips()}</div></details>
-        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21i</span>
+        <span class="tz-hint">İpucu: kopyaladığın resmi <kbd>Ctrl+V</kbd> ile yapıştır, benzerlerini aransın (🖼 ile dosya da seçebilirsin) · Multimedya sürümü 21j</span>
       </div>
       <div class="tz-tarz">${TARZ.map((t,i)=>`<button onclick="MY.tarz(${i})">${esc(t[0])}</button>`).join('')}</div>
     </section>
@@ -1189,13 +1190,15 @@ function _fscore(f,toks,raw,qm){
   toks.forEach(t=>{ if(qm[t]===f.id) sc+=1; });
   return {sc,why};
 }
-MY.fixScan=async function(){
+MY.fixScan=async function(scope){
+  ST._fixScope=(scope==='klasor'&&ST.folderId&&!ST.q)?ST.folderId:null;
   const body=document.createElement('div'); body.id='my-fix'; body.setAttribute('translate','no'); body.classList.add('notranslate'); body.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:1rem';
   body.innerHTML='<div style="background:var(--bg2,#0d1117);border:1px solid #30363d;border-radius:12px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:1rem"><div class="my-muted">⏳ Klasör adları İngilizceye çevriliyor, öğeler taranıyor…</div></div>'; document.body.appendChild(body);
   const box=body.firstChild; body.onclick=e=>{ if(e.target===body) body.remove(); };
   try{
     for(const f of ST.folders){ if(!f.ing){ try{ await _ensureEn(f); }catch(e){} } }
     let all=[]; for(let p=0;p<10;p++){ const {data,error}=await sb.from('medya_ogeler').select('id,klasor_id,etiket,aciklama,metin,kaynak,tur').order('id').range(p*1000,p*1000+999); if(error) throw error; all=all.concat(data||[]); if((data||[]).length<1000) break; }
+    if(ST._fixScope) all=all.filter(x=>x.klasor_id===ST._fixScope);
     ST._fixAll=all; ST._fixMode=ST._fixMode||'hepsi'; MY.fixRender();
   }catch(e){ box.innerHTML='<div style="color:#f85149">Tarama başarısız: '+esc(e.message||e)+'</div>'; }
 };
@@ -1220,7 +1223,7 @@ MY.fixRender=function(){
   ST._fix=moves; ST._fixNew=newG; ST._fixNone=none;
   const g={}; moves.forEach((m,i)=>{ (g[m.toAd]=g[m.toAd]||[]).push(i); });
   const seg=`<div class="oto-seg" style="margin:.4rem 0"><button class="${mode==='hepsi'?'on':''}" onclick="MY.fixMode('hepsi')">Hepsini yerleştir</button><button class="${mode==='kesin'?'on':''}" onclick="MY.fixMode('kesin')">Yalnız kesin olanlar</button></div>`;
-  let h='<b>🧭 Yerleştirme önerisi</b><div class="my-muted" style="font-size:.8rem">'+all.length+' öğe tarandı · <b>'+moves.length+'</b> taşınacak · '+ok+' zaten doğru yerde · '+(unk.length+none.length)+' eşleşmedi</div>'+seg;
+  let h='<b>🧭 Yerleştirme önerisi</b><div class="my-muted" style="font-size:.8rem">'+(ST._fixScope?'«'+esc((ST.folders.find(f=>f.id===ST._fixScope)||{}).ad||'')+'» klasöründe ':'')+all.length+' öğe tarandı · <b>'+moves.length+'</b> taşınacak · '+ok+' zaten doğru yerde · '+(unk.length+none.length)+' eşleşmedi</div>'+seg;
   h+=Object.keys(g).sort((a,b)=>a.localeCompare(b,'tr')).map(k=>'<div style="margin-top:.6rem"><b>→ 📁 '+esc(k)+'</b> <span class="my-muted">('+g[k].length+')</span>'+g[k].map(i=>{ const m=moves[i]; return '<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" checked data-fx="'+i+'"><span>'+esc(m.tur)+' · '+esc(m.et.slice(0,60))+' <span class="my-muted">(şu an: '+esc(m.fromAd)+' · eşleşen: '+esc(m.why)+')</span></span></label>'; }).join('')+'</div>').join('');
   const ng=Object.keys(newG); if(ng.length){ h+='<div style="margin-top:.9rem"><b>🆕 Klasörü olmayan gruplar</b> <span class="my-muted">işaretlersen bu adla yeni klasör açılır</span>'+ng.map((k,j)=>'<label style="display:flex;gap:.4rem;font-size:.82rem;padding:.15rem 0"><input type="checkbox" data-fn="'+j+'"><span>📁 '+esc(k)+' <span class="my-muted">('+newG[k].length+' öğe)</span></span></label>').join('')+'</div>'; }
   if(none.length){ const byF={}; none.forEach(it=>{ const n=(ST.folders.find(f=>f.id===it.klasor_id)||{}).ad||'?'; byF[n]=(byF[n]||0)+1; });
